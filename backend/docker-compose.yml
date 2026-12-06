@@ -250,8 +250,13 @@ services:
       API_PORT: "3000"
       LOG_LEVEL: ${API_LOG_LEVEL:-info}
       CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS in .env}
-      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+      # Empty = off when NODE_ENV=production, on otherwise.
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-}
       BODY_LIMIT: ${BODY_LIMIT:-1mb}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      AUTH_THROTTLE_LIMIT: ${AUTH_THROTTLE_LIMIT:-5}
+      AUTH_THROTTLE_TTL_SECONDS: ${AUTH_THROTTLE_TTL_SECONDS:-60}
+      AUTH_THROTTLE_IP_LIMIT: ${AUTH_THROTTLE_IP_LIMIT:-30}
       # Runtime role app_user (created by migration 20260926030000): not a
       # superuser, not an owner, subject to RLS and the audit_logs REVOKE.
       DATABASE_URL: postgresql://app_user:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD in .env}@postgres:5432/${POSTGRES_DB}?schema=public

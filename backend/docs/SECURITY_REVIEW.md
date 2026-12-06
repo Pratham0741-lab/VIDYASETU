@@ -76,7 +76,7 @@ Findings marked **OPEN** are not fixed in Phase 17. Each is listed in `docs/KNOW
 | SEARCH | `GET /applications`, `GET /applications/queue` (the list / filter endpoints; there is no free-text search) | 60 / minute |
 | FILE (Phase 17.2) | `GET /documents/:id/file` | 60 / minute |
 | READ (Phase 17.2) | `GET /applications/:id/history`, `GET /selection-lists/:id/objections` | 120 / minute |
-| (existing) login | `POST /auth/login`, `POST /auth/register` | 5 / minute |
+| login | `POST /auth/login`, `POST /auth/register` | 5 / minute per e-mail + IP, 30 / minute per IP (env-configurable) |
 | (existing) public eligibility | the three public scheme routes | 30-60 / minute |
 | public catalogue (Phase 17.2) | `GET /schemes`, per client IP | 60 / minute |
 
@@ -107,10 +107,11 @@ CORS:
 - `Access-Control-Allow-Credentials: true` is sent on every response. It is harmless without a matching `Allow-Origin`, and the API uses bearer tokens, not cookies.
 - A preflight asking for a header that is not allowed (`X-Evil`) gets the fixed allowed list, which excludes it.
 
-Open points for deployment (unchanged from earlier phases, restated):
-- set `trust proxy` once the reverse proxy is known, so rate limits and logs see the client IP;
-- turn the Swagger UI off in production (`SWAGGER_ENABLED=false`);
-- terminate TLS in front of the API (HSTS becomes effective).
+Deployment points (updated after the finish-line audit, 2026-12):
+- **Done:** `trust proxy` is set from `TRUST_PROXY` (default `false`; `true` is refused). Behind Tailscale Funnel or another proxy on the same host use `loopback, linklocal, uniquelocal`, so rate limits and logs see the client IP.
+- **Done:** the Swagger UI is off when `NODE_ENV=production` unless `SWAGGER_ENABLED=true` is set explicitly.
+- **Done:** sign-in and registration are limited per e-mail address + client IP (`AUTH_THROTTLE_LIMIT`, default 5 per `AUTH_THROTTLE_TTL_SECONDS`=60), plus `AUTH_THROTTLE_IP_LIMIT` (default 30) per client IP across all addresses. Before, the limit was 5 per IP, so everyone behind one proxy shared it.
+- Open: terminate TLS in front of the API (HSTS becomes effective). Tailscale Funnel does this.
 
 ## 3. Dependencies (F3)
 

@@ -1,15 +1,12 @@
 import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Actor } from './actor';
 import { AccessToken, AuthService, TokenPair } from './auth.service';
 import { CurrentActor, Public, Roles } from './decorators';
 import { LoginDto, RefreshTokenDto, RegisterDto } from './dto';
+import { LoginThrottlerGuard } from './login-throttler.guard';
 import { MeDto, MeService } from './me';
 import { ALL_ROLES } from './roles';
-
-/** Per client IP, per route: 5 requests per 60 s on login and register. */
-export const AUTH_THROTTLE = { auth: { limit: 5, ttl: 60_000 } };
 
 @ApiTags('auth')
 @Controller('api/v1/auth')
@@ -21,8 +18,7 @@ export class AuthController {
 
   @Post('register')
   @Public()
-  @UseGuards(ThrottlerGuard)
-  @Throttle(AUTH_THROTTLE)
+  @UseGuards(LoginThrottlerGuard)
   @HttpCode(201)
   @ApiOperation({ summary: 'Applicant self-registration (account + applicant profile).' })
   register(@Body() dto: RegisterDto): Promise<{ account_id: string; applicant_id: string }> {
@@ -31,8 +27,7 @@ export class AuthController {
 
   @Post('login')
   @Public()
-  @UseGuards(ThrottlerGuard)
-  @Throttle(AUTH_THROTTLE)
+  @UseGuards(LoginThrottlerGuard)
   @HttpCode(200)
   @ApiOperation({ summary: 'Exchange email + password for an access token and a refresh token.' })
   login(@Body() dto: LoginDto): Promise<TokenPair> {
