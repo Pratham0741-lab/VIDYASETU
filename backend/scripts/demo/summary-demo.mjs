@@ -24,15 +24,25 @@ const ENV = Object.fromEntries(
 );
 const API = ENV.API_BASE ?? 'http://127.0.0.1:3000/api/v1';
 
-/** What docs/DEMO.md promises. */
+/**
+ * What docs/DEMO.md promises. A list means "one of these".
+ * demo_documents: DOCS_NOW for a build made today; 644 for a backup made before the
+ * checklists listed each document once (2026-12-06): those applicants uploaded one file per
+ * row of the old, longer checklists, and a restore brings those files back as they were.
+ */
+const DOCS_NOW = 402; // measured on a fresh rebuild, 2026-12-06
 const EXPECTED = {
   demo_accounts: 77, // 17 officers + 60 applicants (the SUPER_ADMIN is not counted)
   demo_applications: 60,
-  demo_documents: 644,
+  demo_documents: [DOCS_NOW, 644],
   funnel_submitted: 60,
   funnel_selected: 28,
   funnel_sanctioned: 11,
   funnel_held: 4,
+  orphaned_applications: 0, // waiting at INO/DNO/SNO with no active officer of that role in scope
+  no_district: 0, // applications without a district reach no INO or DNO
+  unassigned_district: 0, // the state officer's "Unassigned district" list (no active INO and DNO there)
+  unassigned_district_sql: 0, // the same, counted in the database for every demo application
 };
 
 function sql(q) {
@@ -65,6 +75,26 @@ SELECT count(*) FROM documents d JOIN applications a ON a.id=d.application_id JO
 SELECT d.id FROM documents d JOIN applications a ON a.id=d.application_id JOIN applicants p ON p.id=a.applicant_id
   JOIN accounts u ON u.id=p.user_id WHERE u.email LIKE '%.demo@example.org' ORDER BY d.created_at LIMIT 1;
 `).split('\n');
+const [orphans, noDistrict, unassignedSql] = sql(`
+SELECT count(*) FROM applications a
+ WHERE a.current_stage IN ('INO_VERIFIED', 'DNO_VERIFIED', 'SNO_VERIFIED')
+   AND NOT EXISTS (
+     SELECT 1 FROM officers o JOIN roles r ON r.id = o.role_id JOIN accounts u ON u.id = o.user_id
+      WHERE u.is_active
+        AND r.name = CASE a.current_stage WHEN 'INO_VERIFIED' THEN 'INSTITUTE_NODAL_OFFICER'
+                                          WHEN 'DNO_VERIFIED' THEN 'DISTRICT_NODAL_OFFICER'
+                                          ELSE 'STATE_NODAL_OFFICER' END
+        AND (o.jurisdiction_state IS NULL
+             OR (o.jurisdiction_state = a.jurisdiction_state
+                 AND (o.jurisdiction_district IS NULL OR o.jurisdiction_district = a.jurisdiction_district))));
+SELECT count(*) FROM applications WHERE jurisdiction_district IS NULL;
+SELECT count(*) FROM applications
+ WHERE current_stage IN ('SUBMITTED', 'INO_VERIFIED', 'DNO_VERIFIED', 'DEFECTIVE')
+   AND district_reviewers_available(jurisdiction_state, jurisdiction_district) IS NOT TRUE;
+`).split('\n');
+actual.orphaned_applications = Number(orphans);
+actual.no_district = Number(noDistrict);
+actual.unassigned_district_sql = Number(unassignedSql);
 actual.demo_accounts = Number(acc);
 actual.demo_applications = Number(apps);
 actual.demo_documents = Number(docs);
@@ -85,14 +115,17 @@ actual.funnel_submitted = step('submitted');
 actual.funnel_selected = step('selected');
 actual.funnel_sanctioned = step('sanctioned');
 actual.funnel_held = funnel.held?.count;
+const queue = await (await call('GET', '/applications/queue', token)).json();
+actual.unassigned_district = queue.unassigned?.count;
 
 let ok = true;
 console.log('\n== Demo summary (expected values from docs/DEMO.md)');
 for (const [k, want] of Object.entries(EXPECTED)) {
   const got = actual[k];
-  const pass = got === want;
+  const pass = Array.isArray(want) ? want.includes(got) : got === want;
   ok &&= pass;
-  console.log(`  ${pass ? 'ok  ' : 'FAIL'} ${k.padEnd(20)} ${String(got).padStart(4)}  (expected ${want})`);
+  const shown = Array.isArray(want) ? want.join(' or ') : want;
+  console.log(`  ${pass ? 'ok  ' : 'FAIL'} ${k.padEnd(22)} ${String(got).padStart(4)}  (expected ${shown})`);
 }
 
 const file = docId ? await call('GET', `/documents/${docId}/file`, token) : null;
@@ -100,7 +133,7 @@ const bytes = file?.ok ? (await file.arrayBuffer()).byteLength : 0;
 const fileOk = !!file?.ok && bytes > 0;
 ok &&= fileOk;
 console.log(
-  `  ${fileOk ? 'ok  ' : 'FAIL'} demo document opens   ${file ? `HTTP ${file.status}, ${file.headers.get('content-type')}, ${bytes} bytes` : 'no document row'}`,
+  `  ${fileOk ? 'ok  ' : 'FAIL'} demo document opens     ${file ? `HTTP ${file.status}, ${file.headers.get('content-type')}, ${bytes} bytes` : 'no document row'}`,
 );
 console.log(ok ? '\nDemo state matches docs/DEMO.md.' : '\nDemo state does NOT match docs/DEMO.md.');
 process.exit(ok ? 0 : 1);

@@ -1,6 +1,7 @@
 import { deriveFormSchema } from '../schemes/form-schema';
 import { readSchemeConfig } from '../schemes/scheme-config';
 import type { CanonicalDocumentType } from './document-types';
+import { normalizePlaceName } from '../common/place-names';
 
 /**
  * Per-document-type verification: OCR extracts, these rules decide. Pure (no
@@ -44,6 +45,9 @@ export interface Verification {
 export interface VerificationContext {
   applicant_name: string | null;
   category: string | null;
+  /** The applicant's recorded domicile (normalised; common/place-names.ts). */
+  domicile_state?: string | null;
+  domicile_district?: string | null;
   /** The income the applicant entered (annual, rupees). */
   entered_income: number | null;
   /** The marks the applicant entered: a percentage or raw marks. */
@@ -626,6 +630,93 @@ function bonafide(
   return checks;
 }
 
+/** Normalised place name, as stored (common/place-names.ts). */
+function place(value: unknown): string | null {
+  return normalizePlaceName(text(value));
+}
+
+function placeCheck(
+  rule: string,
+  field: string,
+  read: string | null,
+  expected: string | null | undefined,
+): RuleCheck {
+  if (!read) return check(rule, field, true, 'NOT_READ', null, expected ?? null);
+  if (!expected) return check(rule, field, true, 'UNAVAILABLE', read, null);
+  return check(rule, field, true, read === expected ? 'PASS' : 'FAIL', read, expected);
+}
+
+/** Domicile certificate: the person, and the state and district on record. */
+function domicile(
+  fields: Readonly<Record<string, unknown>>,
+  ctx: VerificationContext,
+): RuleCheck[] {
+  return [
+    nameCheck('applicant_name', fields, ctx),
+    placeCheck('domicile_state_match', 'state', place(fields.state), ctx.domicile_state),
+    placeCheck(
+      'domicile_district_match',
+      'district',
+      place(fields.district),
+      ctx.domicile_district,
+    ),
+  ];
+}
+
+/** NET / CSIR-NET scorecard: the candidate, and a qualifying result. */
+function netScorecard(
+  fields: Readonly<Record<string, unknown>>,
+  ctx: VerificationContext,
+): RuleCheck[] {
+  const result = text(fields.result);
+  const qualified =
+    result !== null && /qualif|jrf/i.test(result) && !/not\s+qualif|disqualif/i.test(result);
+  return [
+    nameCheck('candidate_name', fields, ctx),
+    result === null
+      ? check('net_qualified', 'result', true, 'NOT_READ', null, 'Qualified')
+      : check('net_qualified', 'result', true, qualified ? 'PASS' : 'FAIL', result, 'Qualified'),
+  ];
+}
+
+/** Research progress report: the scholar, at this institution, for this year. */
+function progressReport(
+  fields: Readonly<Record<string, unknown>>,
+  ctx: VerificationContext,
+): RuleCheck[] {
+  const institution = text(fields.institution_name);
+  const expectedInstitution = ctx.institution_name ?? ctx.institution_code;
+  const year = academicYearStart(fields.academic_year);
+  const wantYear = academicYearStart(ctx.academic_year) ?? currentAcademicStart(ctx.now);
+  return [
+    nameCheck('scholar_name', fields, ctx),
+    !institution
+      ? check('institution_match', 'institution_name', true, 'NOT_READ', null, expectedInstitution)
+      : !expectedInstitution
+        ? check('institution_match', 'institution_name', true, 'UNAVAILABLE', institution, null)
+        : check(
+            'institution_match',
+            'institution_name',
+            true,
+            institutionMatch(institution, ctx.institution_name, ctx.institution_code)
+              ? 'PASS'
+              : 'FAIL',
+            institution,
+            expectedInstitution,
+          ),
+    year === null
+      ? check('academic_year_current', 'academic_year', false, 'NOT_READ', null, wantYear)
+      : check(
+          'academic_year_current',
+          'academic_year',
+          false,
+          year === wantYear ? 'PASS' : 'FAIL',
+          year,
+          wantYear,
+        ),
+  ];
+}
+
 const RULES: Partial<
   Record<
     CanonicalDocumentType,
@@ -636,6 +727,9 @@ const RULES: Partial<
   CASTE_CERTIFICATE: caste,
   MARKSHEET: marksheet,
   BONAFIDE: bonafide,
+  DOMICILE_CERTIFICATE: domicile,
+  NET_SCORECARD: netScorecard,
+  RESEARCH_PROGRESS_REPORT: progressReport,
 };
 
 /** Document types verified by rules (others keep the confidence-based review). */

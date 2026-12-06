@@ -396,6 +396,88 @@ describe('bonafide certificate', () => {
   });
 });
 
+describe('domicile certificate', () => {
+  const dctx = { ...ctx, domicile_state: 'Jharkhand', domicile_district: 'Gumla' };
+  const read = { applicant_name: 'SONAL KUMARI ORAON', state: 'JHARKHAND', district: ' gumla ' };
+
+  it('pass: the person, and the state and district on record (any spelling)', () => {
+    expect(verifyDocument('DOMICILE_CERTIFICATE', read, dctx)!.result).toBe('VERIFIED');
+  });
+
+  it('fail: another district, or another person', () => {
+    const other = verifyDocument('DOMICILE_CERTIFICATE', { ...read, district: 'Ranchi' }, dctx);
+    expect(other!.result).toBe('FLAGGED');
+    expect(other!.checks.find((c) => c.rule === 'domicile_district_match')).toMatchObject({
+      status: 'FAIL',
+      extracted: 'Ranchi',
+      expected: 'Gumla',
+    });
+    expect(
+      verifyDocument('DOMICILE_CERTIFICATE', { ...read, applicant_name: 'Prem Bage' }, dctx)!
+        .result,
+    ).toBe('FLAGGED');
+  });
+
+  it('unreadable: no district read', () => {
+    expect(
+      status(
+        verifyDocument('DOMICILE_CERTIFICATE', { ...read, district: null }, dctx),
+        'domicile_district_match',
+      ),
+    ).toBe('NOT_READ');
+  });
+});
+
+describe('UGC-NET scorecard', () => {
+  const read = { candidate_name: 'Sonal Kumari Oraon', result: 'Qualified for JRF' };
+
+  it('pass: the candidate, qualified (JRF or Assistant Professor)', () => {
+    expect(verifyDocument('NET_SCORECARD', read, ctx)!.result).toBe('VERIFIED');
+    expect(
+      verifyDocument(
+        'NET_SCORECARD',
+        { ...read, result: 'Qualified for Assistant Professor only' },
+        ctx,
+      )!.result,
+    ).toBe('VERIFIED');
+  });
+
+  it('fail: not qualified', () => {
+    expect(
+      status(
+        verifyDocument('NET_SCORECARD', { ...read, result: 'Not Qualified' }, ctx),
+        'net_qualified',
+      ),
+    ).toBe('FAIL');
+  });
+
+  it('unreadable: no result read', () => {
+    expect(verifyDocument('NET_SCORECARD', { ...read, result: null }, ctx)!.result).toBe('UNREAD');
+  });
+});
+
+describe('research progress report', () => {
+  const read = {
+    scholar_name: 'Sonal K. Oraon',
+    institution_name: 'Government Girls High School, Ranchi',
+    academic_year: '2026-27',
+  };
+
+  it('pass: the scholar, this institution, this year', () => {
+    expect(verifyDocument('RESEARCH_PROGRESS_REPORT', read, ctx)!.result).toBe('VERIFIED');
+  });
+
+  it('fail: another institution', () => {
+    expect(
+      verifyDocument(
+        'RESEARCH_PROGRESS_REPORT',
+        { ...read, institution_name: 'Delhi University' },
+        ctx,
+      )!.result,
+    ).toBe('FLAGGED');
+  });
+});
+
 describe('the verdict decides the checklist row', () => {
   const doc = (fields: Record<string, unknown>) => ({
     state: 'NEEDS_REVIEW',

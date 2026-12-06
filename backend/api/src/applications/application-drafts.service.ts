@@ -169,10 +169,10 @@ export class ApplicationDraftsService {
 
   /**
    * The unchanged submit path, then the draft is frozen with the application it became.
-   * awaitDocuments: the gate waits for the documents (ApplicationsService.create); the
-   * frozen draft keeps the declared answers it will then evaluate.
+   * The gate waits for the documents (ApplicationsService.create: one rule for every
+   * path); the frozen draft keeps the declared answers it will then evaluate.
    */
-  async submit(actor: Actor, id: string, awaitDocuments = false) {
+  async submit(actor: Actor, id: string) {
     const d = await this.get(id);
     this.refuseSubmitted(d);
     const missing = (['scheme_version_id', 'academic_year'] as const).filter((k) => d[k] === null);
@@ -194,7 +194,7 @@ export class ApplicationDraftsService {
       ...(d.is_hosteller !== null ? { is_hosteller: d.is_hosteller } : {}),
       declared: d.declared as Record<string, unknown>,
     };
-    const application = await this.applications.create(actor, dto, awaitDocuments);
+    const application = await this.applications.create(actor, dto, true);
     const now = new Date();
     await this.db.client.applicationDraft.update({
       where: { id: d.id },

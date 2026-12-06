@@ -1,4 +1,9 @@
 import { collectApplicantPaths, parse, PathReference, RuleError } from '../rules-engine';
+import {
+  canonicalTypeForSlot,
+  DOC_REF_SERVED_BY,
+  isOptionalSlot,
+} from '../documents/document-types';
 import { readSchemeConfig } from './scheme-config';
 
 export interface FormField {
@@ -118,9 +123,31 @@ export function deriveFormSchema(config: unknown): FormSchema {
     doc_ref,
     rule_ids: [...ids],
   }));
+  // One row per document. A rule's doc_ref (a canonical key such as
+  // `income_certificate`) adds a row only when no required document of the
+  // same canonical type is on the list already: rules find their document by
+  // canonical type (deficiency-checks.ts), so "Family Income Certificate"
+  // already serves `income_certificate`. Required documents themselves are
+  // never merged: two marksheets (10th, graduation) stay two rows. An
+  // optional "(if applicable)" row never stands in for a rule's document.
+  // doc_refs without a canonical type use DOC_REF_SERVED_BY's labels.
   const checklist = [...required_documents];
-  for (const { doc_ref } of rule_doc_refs)
-    if (!checklist.includes(doc_ref)) checklist.push(doc_ref);
+  const coveredTypes = new Set(
+    required_documents
+      .filter((slot) => !isOptionalSlot(slot))
+      .map(canonicalTypeForSlot)
+      .filter((t) => t !== null),
+  );
+  for (const { doc_ref } of rule_doc_refs) {
+    if (checklist.includes(doc_ref)) continue;
+    const type = canonicalTypeForSlot(doc_ref);
+    if (type !== null && coveredTypes.has(type)) continue;
+    // No canonical type: an explicit label for the same document (document-types.ts).
+    const servedBy = DOC_REF_SERVED_BY[doc_ref] ?? [];
+    if (servedBy.some((row) => checklist.includes(row) && !isOptionalSlot(row))) continue;
+    checklist.push(doc_ref);
+    if (type !== null) coveredTypes.add(type);
+  }
 
   return {
     fields: [...fields.values()].sort((a, b) => a.key.localeCompare(b.key)),

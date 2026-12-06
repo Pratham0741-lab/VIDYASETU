@@ -213,6 +213,7 @@ model Application {
   // Jurisdictional routing attributes
   jurisdiction_state    String
   jurisdiction_district String?
+  unassigned_district_at DateTime? @db.Timestamptz(6) // set when created in a district with no active INO and DNO (migration 20261206120000)
   institution_name      String?
   institution_code      String? // AISHE / U-DISE / NCVT / QS Rank
   course_name           String?

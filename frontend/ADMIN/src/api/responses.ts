@@ -102,10 +102,25 @@ export interface QueueItem extends WorkflowApplication {
 }
 
 /** GET /applications/queue (at most 100 rows, ordered by eligibility review, then SLA due date) */
+/** An application in a district with no active institute and district officer (state and Ministry only). */
+export interface UnassignedItem {
+  id: string;
+  application_no: string;
+  current_stage: string;
+  jurisdiction_state: string | null;
+  jurisdiction_district: string | null;
+  institution_code: string | null;
+  submitted_at: string | null;
+  unassigned_district_at: string | null;
+  reason: 'UNASSIGNED_DISTRICT';
+}
+
 export interface QueueResponse {
   role: AppRole;
   stages: string[];
   count: number;
+  /** State and Ministry officers only: applications nobody below the state can act on. */
+  unassigned?: { count: number; applications: UnassignedItem[] };
   applications: QueueItem[];
 }
 
@@ -176,6 +191,14 @@ export interface DocumentView {
   verification_status: string;
   /** Rule results (income, ST certificate, marksheet, bonafide); null for other types. */
   verification?: DocumentVerification | null;
+  /**
+   * The status to show: never AUTO_ACCEPTED when a rule failed or a mandatory value was not
+   * read (then NEEDS_REVIEW, with the reasons). Absent from older api builds.
+   */
+  review_badge?: {
+    status: FieldReview | 'VISUAL_CHECK' | null;
+    reasons: Array<{ rule: string; field: string; status: string; extracted: string | number | null; expected: string | number | null }>;
+  };
   extraction: {
     id: string;
     status: string;
@@ -208,7 +231,7 @@ export interface ApplicationDocuments {
     document_consistency_checked_at: string | null;
   };
   checklist: string[];
-  slots: Array<{ slot: string; document_id: string | null; state: string }>;
+  slots: Array<{ slot: string; document_id: string | null; state: string; outcome?: string }>;
   documents: DocumentView[];
 }
 

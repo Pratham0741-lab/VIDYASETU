@@ -11,6 +11,7 @@ import type {
   ExtractedField,
   QueueItem,
   QueueResponse,
+  UnassignedItem,
   SlaView,
 } from "../api/responses";
 import type { BulkAction, OfficerItemDto } from "../api/types";
@@ -140,6 +141,7 @@ export default function ScrutinyWorkspace() {
     </div>
     <ErrorNote error={loader.error} />
     {showBulk && canAct && <BulkPanel ids={checked} rows={rows} onDone={load} />}
+    {queue?.unassigned && queue.unassigned.count > 0 && <UnassignedPanel items={queue.unassigned.applications} onOpen={(id) => setParam("app", id)} />}
 
     <section className="card table-card scrutiny-queue">
       <div className="table-toolbar">
@@ -195,6 +197,25 @@ function QueueRow({ row, selectable, checked, active, onCheck, onOpen }: { row: 
   </tr>;
 }
 
+/** State/Ministry view: applications in a district with no institute or district officer. */
+function UnassignedPanel({ items, onOpen }: { items: UnassignedItem[]; onOpen: (id: string) => void }) {
+  const i18n = useI18n();
+  const { t, formatDate } = i18n;
+  return <section className="card table-card">
+    <div className="table-toolbar"><div><div className="section-title">{t("unassigned.title")} <Badge tone="warning">{items.length}</Badge></div><div className="section-description">{t("unassigned.note")}</div></div></div>
+    <table>
+      <thead><tr><th>{t("scrutiny.colApp")}</th><th>{t("unassigned.colDistrict")}</th><th>{t("scrutiny.colStage")}</th><th>{t("unassigned.colSince")}</th><th /></tr></thead>
+      <tbody>{items.map((a) => <tr key={a.id}>
+        <td><strong>{a.application_no}</strong></td>
+        <td><Badge tone="warning">{t("unassigned.badge")}</Badge> {[a.jurisdiction_district ?? t("unassigned.noDistrict"), a.jurisdiction_state].filter(Boolean).join(", ")}</td>
+        <td>{stageLabel(i18n, a.current_stage)}</td>
+        <td>{a.submitted_at ? formatDate(a.submitted_at, true) : "–"}</td>
+        <td><Action variant="ghost" onClick={() => onOpen(a.id)}>{t("scrutiny.open")} <Icon name="arrow" size={14} /></Action></td>
+      </tr>)}</tbody>
+    </table>
+  </section>;
+}
+
 // ------------------------------------------------------------ case view
 function CaseView({ id, position, onPrev, onNext, onChanged, canAct }: { id: string; position: { i: number; n: number } | null; onPrev?: () => void; onNext?: () => void; onChanged: () => void; canAct: boolean }) {
   const i18n = useI18n();
@@ -235,12 +256,12 @@ function CaseView({ id, position, onPrev, onNext, onChanged, canAct }: { id: str
     {docs?.mock_notice && <Note tone="warning" title={t("scrutiny.mockTitle", { mode: docs.ml_mode })}>{docs.mock_notice}</Note>}
     <div className="review-grid">
       <section className="viewer-card">
-        <div className="panel-toolbar"><div><strong>{t("scrutiny.documents")}</strong><Badge>{t("scrutiny.docCount", { n: docs?.documents?.length ?? 0, m: docs?.checklist?.length ?? 0 })}</Badge></div></div>
+        <div className="panel-toolbar"><div><strong>{t("scrutiny.documents")}</strong><Badge>{t("scrutiny.docCount", { n: (docs?.slots ?? []).filter((s) => s.document_id).length, m: docs?.checklist?.length ?? 0 })}</Badge></div></div>
         <div className="viewer-body">
           <div className="slot-list">
             {(docs?.slots ?? []).map((s) => <div key={s.slot} className={`slot-item${s.document_id && s.document_id === docId ? " active" : ""}`} role="button" tabIndex={s.document_id ? 0 : -1}
               onClick={() => s.document_id && setDocId(s.document_id)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && s.document_id && setDocId(s.document_id)}>
-              <Icon name="file" size={15} /><span>{s.slot}</span><Badge tone={s.state === "MISSING" ? "neutral" : s.state === "NEEDS_REVIEW" ? "warning" : s.state === "QUALITY_REJECTED" || s.state === "FAILED" ? "danger" : "success"}>{i18n.tk(`docState.${s.state}`, s.state)}</Badge>
+              <Icon name="file" size={15} /><span>{s.slot}</span>{s.outcome === "VISUAL_CHECK" ? <Badge tone="info">{t("docState.VISUAL_CHECK")}</Badge> : <Badge tone={s.state === "MISSING" ? "neutral" : s.state === "NEEDS_REVIEW" ? "warning" : s.state === "QUALITY_REJECTED" || s.state === "FAILED" ? "danger" : "success"}>{i18n.tk(`docState.${s.state}`, s.state)}</Badge>}
             </div>)}
           </div>
           {doc && canAct && <ScanViewer key={doc.document_id} doc={doc} />}
@@ -284,7 +305,9 @@ function Extraction({ doc, canAct, onChanged }: { doc: DocumentView; canAct: boo
   const lowest = fields.reduce<number | null>((m, f) => (typeof f.confidence !== "number" ? m : m === null ? f.confidence : Math.min(m, f.confidence)), null);
   const reasons = routingReasons(i18n, doc);
   const mm = mismatches(doc);
-  const needsReview = ext.review_status === "NEEDS_REVIEW";
+  // The api's badge: a failed rule (e.g. the name does not match) is never "Auto-accepted".
+  const badge = doc.review_badge ?? { status: ext.review_status, reasons: [] };
+  const needsReview = badge.status === "NEEDS_REVIEW";
   // Editable until an officer confirms: rules can flag values OCR auto-accepted.
   const editable = ext.review_status !== "OFFICER_CONFIRMED";
   const checks = doc.verification?.checks ?? [];
@@ -307,7 +330,8 @@ function Extraction({ doc, canAct, onChanged }: { doc: DocumentView; canAct: boo
     <div className="extraction-head">
       <div><div className="section-title">{t("scrutiny.extracted")}</div><div className="section-description">{doc.document_type} · {t("scrutiny.engine", { e: ext.engine ?? "–" })}</div></div>
       <div className="confidence"><div className="confidence-ring">{lowest === null ? "–" : Math.round(lowest * 100)}<span>%</span></div><div>
-        <Badge tone={needsReview ? "warning" : "success"}>{i18n.tk(`docState.${ext.review_status ?? doc.state}`, ext.review_status ?? doc.state)}</Badge>
+        <Badge tone={needsReview ? "warning" : "success"}>{i18n.tk(`docState.${badge.status ?? doc.state}`, badge.status ?? doc.state)}</Badge>
+        {badge.reasons.length > 0 && <small>{t("scrutiny.badgeReason", { rules: badge.reasons.map((r) => i18n.tk(`docRule.${r.rule}`, r.rule) + " · " + i18n.tk(`ruleStatus.${r.status}`, r.status)).join("; ") })}</small>}
         <small>{t("scrutiny.lowest", { t: pct(ext.review_threshold) })}</small></div></div>
     </div>
     {reasons.length > 0 && <div className="routing-reason"><div className="warning-icon"><Icon name="alert" /></div><div><strong>{t("scrutiny.whyRouted")}</strong>{reasons.map((r) => <span key={r}>{r}</span>)}<span className="muted">{t("scrutiny.whyRoutedNote")}</span></div></div>}

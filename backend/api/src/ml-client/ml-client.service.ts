@@ -16,6 +16,7 @@ import {
   QualityResult,
   RESPONSE_SHAPES,
 } from './document-api';
+import { ML_SERVICE_TYPES } from '../documents/document-types';
 
 /** Response of the ml service's GET /health. */
 export interface MlHealth {
@@ -83,7 +84,10 @@ export class MlClientService {
       'extract',
       {
         image_base64: image.toString('base64'),
-        ...(documentType === null ? {} : { document_type: documentType }),
+        // A type the ml service does not know: let it classify (ML_SERVICE_TYPES).
+        ...(documentType === null || !ML_SERVICE_TYPES.has(documentType)
+          ? {}
+          : { document_type: documentType }),
       },
       Math.max(this.defaultTimeoutMs, EXTRACT_TIMEOUT_MS),
     );

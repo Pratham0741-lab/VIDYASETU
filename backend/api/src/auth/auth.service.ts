@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AppError } from '../common/errors/app-error';
 import { ErrorCode } from '../common/errors/error-code.enum';
+import { canonicalPlace } from '../common/place-names';
 import { AppConfigService } from '../config/app-config.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AccessTokenClaims } from './actor';
@@ -61,6 +62,18 @@ export class AuthService {
   async register(dto: RegisterDto): Promise<{ account_id: string; applicant_id: string }> {
     const email = dto.email.trim().toLowerCase();
     const dob = parseDateOfBirth(dto.dob);
+    // One spelling of the state and district everywhere: officer scope matches them with `=`.
+    const place = canonicalPlace(dto.domicile_state, dto.domicile_district, {
+      districtRequired: true,
+    });
+    const domicileState = place.state;
+    if (domicileState === null) {
+      throw new AppError(ErrorCode.VALIDATION_ERROR, {
+        details: [
+          { field: 'domicile_state', constraints: { required: 'domicile_state is required' } },
+        ],
+      });
+    }
     // Phase 13D: the same supported-language list as the profile route.
     if (
       dto.preferred_language !== undefined &&
@@ -97,8 +110,8 @@ export class AuthService {
             last_name: dto.last_name,
             phone: dto.phone,
             category: dto.category,
-            domicile_state: dto.domicile_state,
-            domicile_district: dto.domicile_district,
+            domicile_state: domicileState,
+            domicile_district: place.district,
             caste_cert_number: dto.caste_cert_number as unknown as Uint8Array<ArrayBuffer>,
             income: dto.annual_income as unknown as Uint8Array<ArrayBuffer>,
             bank_account: dto.bank_account as unknown as Uint8Array<ArrayBuffer>,

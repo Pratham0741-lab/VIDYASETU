@@ -34,7 +34,10 @@ export class ApplicationsController {
   @Post()
   @Roles(AppRole.APPLICANT)
   @HttpCode(201)
-  @ApiOperation({ summary: 'Apply to a scheme version (applicant).' })
+  @ApiOperation({
+    summary:
+      'Apply to a scheme version (applicant). The application waits in SUBMITTED until its required documents are in: POST /applications/:id/documents/complete.',
+  })
   create(
     @CurrentActor() actor: Actor,
     @Body() dto: CreateApplicationDto,

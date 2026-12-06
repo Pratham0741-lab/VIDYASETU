@@ -27,8 +27,15 @@ import {
 import { DigiLockerAdapter } from '../integrations/digilocker/digilocker.adapter';
 import { SystemActor } from '../workflow/system-actor';
 import { DeficienciesService } from '../deficiencies/deficiencies.service';
-import { canonicalTypeForSlot, isOptionalSlot, slotForClassified } from './document-types';
+import {
+  canonicalTypeForSlot,
+  checklistRowFor,
+  isOptionalSlot,
+  isVisualCheckSlot,
+  slotForClassified,
+} from './document-types';
 import { officerAccepted, readiness, SlotResult, slotResult } from './document-readiness';
+import { reviewBadge } from './review-badge';
 import {
   enteredMarks,
   schemeLimits,
@@ -201,7 +208,14 @@ export class DocumentsService {
     const applicant = await this.db.client.applicant
       .findUnique({
         where: { id: app.applicant_id },
-        select: { first_name: true, last_name: true, category: true, income: true },
+        select: {
+          first_name: true,
+          last_name: true,
+          category: true,
+          income: true,
+          domicile_state: true,
+          domicile_district: true,
+        },
       })
       .catch(() => null);
     const draft = await this.db.client.applicationDraft
@@ -213,6 +227,8 @@ export class DocumentsService {
     return {
       applicant_name: name || null,
       category: applicant?.category ?? null,
+      domicile_state: applicant?.domicile_state ?? null,
+      domicile_district: applicant?.domicile_district ?? null,
       entered_income: Number.isFinite(income) ? income : null,
       entered_percentage: marks.percentage,
       entered_marks: marks.marks,
@@ -238,7 +254,8 @@ export class DocumentsService {
       });
     }
     const checklist = this.checklistFor(app.scheme_version.config);
-    if (!checklist.includes(slot)) {
+    // A retired row (checklistRowFor) is accepted: the file shows in its document's row.
+    if (checklistRowFor(slot, checklist) === null) {
       throw new AppError(ErrorCode.VALIDATION_ERROR, {
         details: [
           {
@@ -538,16 +555,15 @@ export class DocumentsService {
     const accepted = officerAccepted(app.current_stage);
     // A file uploaded to the wrong row (its content is confidently another
     // type with its own row) is shown, scanned and verified in that row.
+    // A file uploaded to a row the checklist no longer lists shows in its document's row.
     const rowOf = (v: (typeof views)[number]): string => {
+      const uploaded = checklistRowFor(v.document_type, checklist) ?? v.document_type;
       const ext = v.extraction;
-      if (!ext || ext.status !== 'COMPLETED') return v.document_type;
+      if (!ext || ext.status !== 'COMPLETED') return uploaded;
       const cls = ext.classification;
       return (
-        slotForClassified(
-          v.document_type,
-          { type: cls.type, confidence: cls.confidence },
-          checklist,
-        ) ?? v.document_type
+        slotForClassified(uploaded, { type: cls.type, confidence: cls.confidence }, checklist) ??
+        uploaded
       );
     };
     const ctx = await this.verificationContext(app);
@@ -604,11 +620,20 @@ export class DocumentsService {
       { status: app.document_consistency_status, checked_at: app.document_consistency_checked_at },
       new Date(),
     );
-    // Officers see each document's rule results next to its extracted values.
-    const verified = views.map((v) => ({
-      ...v,
-      verification: verifications.get(v.document_id) ?? null,
-    }));
+    // Officers see each document's rule results next to its extracted values,
+    // and a status that never says "accepted" when a rule failed (review-badge.ts).
+    const verified = views.map((v) => {
+      const verification = verifications.get(v.document_id) ?? null;
+      return {
+        ...v,
+        verification,
+        review_badge: reviewBadge(
+          v.extraction?.review_status ?? null,
+          verification,
+          isVisualCheckSlot(rowOf(v)),
+        ),
+      };
+    });
     return { checklist, views: verified, slots, readiness: ready };
   }
 

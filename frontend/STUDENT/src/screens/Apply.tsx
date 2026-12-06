@@ -108,7 +108,7 @@ function WizardSteps({ active }: { active: number }) {
   );
 }
 
-const STATUS_ICON: Partial<Record<SlotOutcome, IconName>> = { SCANNING: "loader", VERIFIED: "check", RECEIVED_FLAGGED: "clock", RECEIVED_REVIEW: "clock", RECEIVED_MANUAL: "clock", NEEDS_ATTENTION: "warning" };
+const STATUS_ICON: Partial<Record<SlotOutcome, IconName>> = { SCANNING: "loader", VERIFIED: "check", RECEIVED_FLAGGED: "clock", RECEIVED_REVIEW: "clock", RECEIVED_MANUAL: "clock", VISUAL_CHECK: "clock", NEEDS_ATTENTION: "warning" };
 
 /** One checklist row: title and status pill (reason when it must be uploaded again, neutral notes when an officer checks it); after an upload a status icon and a Replace link. */
 function UploadRow({ title, file, issues, notes = [], outcome, tag, action }: { title: string; file?: string; issues: string[]; notes?: string[]; outcome: SlotOutcome; tag: { tone: Tone; text: string }; action: ReactNode }) {
@@ -367,8 +367,8 @@ export default function ApplicationScreen() {
   );
 }
 
-const OUTCOME_TONE: Record<SlotOutcome, Tone> = { MISSING: "gray", SCANNING: "blue", VERIFIED: "green", RECEIVED_FLAGGED: "blue", RECEIVED_REVIEW: "blue", RECEIVED_MANUAL: "blue", NEEDS_ATTENTION: "amber" };
-const RECEIVED: ReadonlySet<SlotOutcome> = new Set(["RECEIVED_FLAGGED", "RECEIVED_REVIEW", "RECEIVED_MANUAL"]);
+const OUTCOME_TONE: Record<SlotOutcome, Tone> = { MISSING: "gray", SCANNING: "blue", VERIFIED: "green", RECEIVED_FLAGGED: "blue", RECEIVED_REVIEW: "blue", RECEIVED_MANUAL: "blue", VISUAL_CHECK: "blue", NEEDS_ATTENTION: "amber" };
+const RECEIVED: ReadonlySet<SlotOutcome> = new Set(["RECEIVED_FLAGGED", "RECEIVED_REVIEW", "RECEIVED_MANUAL", "VISUAL_CHECK"]);
 /** Rules worth telling the applicant about when they pass ("Income matches the scheme limit."). */
 const SHOWN_PASSES = new Set(["income_ceiling", "income_entered", "category_match", "name_match", "marks_minimum", "marks_entered", "institution_match", "academic_year_current"]);
 
@@ -398,6 +398,7 @@ function DocumentsStep({ applicationId, stage, gate }: { applicationId: string; 
       case "wrong_type": return t("doc.reason.wrong_type", { type: r.detected ? tk(`docType.${r.detected}`, r.detected) : "?" });
       case "type_uncertain": return t("doc.reason.type_uncertain");
       case "manual_check": return t("doc.reason.manual_check");
+      case "visual_check": return t("doc.reason.visual_check");
       case "low_confidence": return t("doc.reason.low_confidence", { fields: fields(r.fields) });
       case "profile_mismatch": return t("doc.reason.profile_mismatch", { fields: fields(r.fields) });
     }
@@ -615,7 +616,7 @@ function twinMap(slots: string[]): Map<string, string> {
   }
   return map;
 }
-const RANK: Record<SlotOutcome, number> = { NEEDS_ATTENTION: 6, SCANNING: 5, MISSING: 4, RECEIVED_MANUAL: 3, RECEIVED_FLAGGED: 2, RECEIVED_REVIEW: 1, VERIFIED: 0 };
+const RANK: Record<SlotOutcome, number> = { NEEDS_ATTENTION: 6, SCANNING: 5, MISSING: 4, RECEIVED_MANUAL: 3, RECEIVED_FLAGGED: 2, VISUAL_CHECK: 1, RECEIVED_REVIEW: 1, VERIFIED: 0 };
 /** The status to show for a row and its twin: the one that needs the applicant most. */
 function worst(a: SlotOutcome, b: SlotOutcome): SlotOutcome {
   return RANK[a] >= RANK[b] ? a : b;

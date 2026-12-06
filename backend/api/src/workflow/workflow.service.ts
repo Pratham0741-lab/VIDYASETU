@@ -25,6 +25,12 @@ import {
   WorkflowContext,
 } from './vidyasetu-workflow';
 
+/** Roles shown the unassigned-district list with their queue (state and above). */
+const UNASSIGNED_VIEWERS: ReadonlySet<string> = new Set([
+  AppRole.STATE_NODAL_OFFICER,
+  AppRole.MINISTRY_OFFICER,
+]);
+
 const WORKFLOW = VIDYASETU_WORKFLOW;
 
 /** Application fields returned by workflow endpoints: no PII. */
@@ -419,6 +425,39 @@ export class WorkflowService {
   }
 
   /**
+   * Unassigned districts: visible applications not yet past the district stage
+   * whose district has no active institute and district officer
+   * (district_reviewers_available). Nobody below the state can act on them, so
+   * the state officer (and the Ministry) sees them here, live: once officers are
+   * provisioned for the district, they leave this list and reach those queues.
+   * Raw SQL under the caller's RLS (the same rows the caller may read).
+   */
+  async unassigned() {
+    const rows = await this.db.client.$queryRaw<
+      Array<{
+        id: string;
+        application_no: string;
+        current_stage: string;
+        jurisdiction_state: string | null;
+        jurisdiction_district: string | null;
+        institution_code: string | null;
+        submitted_at: Date | null;
+        unassigned_district_at: Date | null;
+      }>
+    >`SELECT a.id, a.application_no, a.current_stage, a.jurisdiction_state, a.jurisdiction_district,
+             a.institution_code, a.submitted_at, a.unassigned_district_at
+        FROM applications a
+       WHERE a.current_stage IN ('SUBMITTED', 'INO_VERIFIED', 'DNO_VERIFIED', 'DEFECTIVE')
+         AND district_reviewers_available(a.jurisdiction_state, a.jurisdiction_district) IS NOT TRUE
+       ORDER BY a.submitted_at NULLS LAST
+       LIMIT 100`;
+    return {
+      count: rows.length,
+      applications: rows.map((r) => ({ ...r, reason: 'UNASSIGNED_DISTRICT' as const })),
+    };
+  }
+
+  /**
    * The caller's scrutiny queue: applications in the stages where the
    * caller's role can act (derived from the workflow definition). The
    * jurisdiction filter is the Phase 2 scope extension + RLS; nothing here.
@@ -457,6 +496,7 @@ export class WorkflowService {
       role: actor.role,
       stages,
       count: rows.length,
+      ...(UNASSIGNED_VIEWERS.has(actor.role) ? { unassigned: await this.unassigned() } : {}),
       applications: rows.map(({ fraud_flags, ...r }) => ({
         ...r,
         sla: slaView(r, now),

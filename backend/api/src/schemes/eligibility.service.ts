@@ -183,20 +183,7 @@ export class EligibilityService {
     applicationId: string,
     declaredInput: unknown,
   ): Promise<PreparedApplicationEvaluation> {
-    const declared = sanitizeProfile(declaredInput ?? {}, 'declared');
-    const overridden = RECORDED_FIELDS.filter((key) =>
-      Object.prototype.hasOwnProperty.call(declared, key),
-    );
-    if (overridden.length > 0) {
-      throw new AppError(ErrorCode.VALIDATION_ERROR, {
-        details: overridden.map((key) => ({
-          field: `declared.${key}`,
-          constraints: {
-            recordedField: `${key} comes from the application record and cannot be declared`,
-          },
-        })),
-      });
-    }
+    const declared = checkDeclared(declaredInput);
 
     const client = this.db.client;
     // Jurisdiction scope + RLS apply: invisible applications are simply not found.
@@ -405,4 +392,27 @@ export class EligibilityService {
       redacted_fields: [...redacted].sort(),
     };
   }
+}
+
+/**
+ * Self-declared gate inputs, sanitised; a recorded field is refused
+ * (VALIDATION_ERROR). Checked when an application is created, so a bad
+ * answer is refused then, not later when the gate runs.
+ */
+export function checkDeclared(declaredInput: unknown): Record<string, unknown> {
+  const declared = sanitizeProfile(declaredInput ?? {}, 'declared');
+  const overridden = RECORDED_FIELDS.filter((key) =>
+    Object.prototype.hasOwnProperty.call(declared, key),
+  );
+  if (overridden.length > 0) {
+    throw new AppError(ErrorCode.VALIDATION_ERROR, {
+      details: overridden.map((key) => ({
+        field: `declared.${key}`,
+        constraints: {
+          recordedField: `${key} comes from the application record and cannot be declared`,
+        },
+      })),
+    });
+  }
+  return declared;
 }

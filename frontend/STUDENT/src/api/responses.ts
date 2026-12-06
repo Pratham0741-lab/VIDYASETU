@@ -225,7 +225,7 @@ export interface DocumentView {
 /** GET /documents/{id} (polling): the list item plus the ML mode. */
 export type DocumentDetail = DocumentView & { ml_mode: string; mock_notice?: string };
 /** One row's result: scanned automatically on upload. */
-export type SlotOutcome = 'MISSING' | 'SCANNING' | 'VERIFIED' | 'RECEIVED_FLAGGED' | 'RECEIVED_REVIEW' | 'RECEIVED_MANUAL' | 'NEEDS_ATTENTION';
+export type SlotOutcome = 'MISSING' | 'SCANNING' | 'VERIFIED' | 'RECEIVED_FLAGGED' | 'RECEIVED_REVIEW' | 'RECEIVED_MANUAL' | 'VISUAL_CHECK' | 'NEEDS_ATTENTION';
 /** One verification rule's result, with the compared values (document type rules). */
 export interface RuleCheck {
   rule: string;
@@ -244,6 +244,7 @@ export type AttentionReason =
   | { code: 'wrong_type'; detected: string | null }
   | { code: 'type_uncertain' }
   | { code: 'manual_check' }
+  | { code: 'visual_check' }
   | { code: 'low_confidence'; fields: string[] }
   | { code: 'profile_mismatch'; fields: string[] };
 export interface DocumentReadiness {

@@ -26,7 +26,8 @@ Needs Docker, Node.js 22+ and `backend/.env` (copy `.env.example`). From `backen
 
 ```bash
 scripts/demo/rebuild-demo.sh                                            # Git Bash / Linux / macOS
-powershell -ExecutionPolicy Bypass -File scripts\demoebuild-demo.ps1    # Windows PowerShell
+powershell -ExecutionPolicy Bypass -File scripts\demo
+ebuild-demo.ps1    # Windows PowerShell
 ```
 
 What it does, in order:
@@ -38,7 +39,11 @@ What it does, in order:
 
 The seed is idempotent: run the script again and it changes nothing. It needs `ML_MODE=mock`, because the mock reads the values the documents carry. Afterwards `docker compose up -d api` returns the api to the `.env` setting.
 
-`summary-demo.mjs` must end with `Demo state matches docs/DEMO.md.` It checks 77 demo accounts, 60 applications, 644 documents and the funnel (submitted 60, selected 28, sanctioned 11, held 4) as the state officer, and opens one demo document through `GET /documents/:id/file`.
+`summary-demo.mjs` must end with `Demo state matches docs/DEMO.md.` It checks:
+- 77 demo accounts, 60 applications and 402 documents (644 for a backup made before 2026-12-06; see "Documents: 402, not 644" below);
+- the funnel as the state officer (submitted 60, selected 28, sanctioned 11, held 4);
+- no application orphaned at a review stage, none without a district, and an empty "Unassigned district" list (the state officer's queue, and the same count in the database);
+- that one demo document opens through `GET /documents/:id/file`.
 
 Measured on a laptop (2026-12-06, fresh volumes, images already pulled): rebuild about 580 s, of which the seed took about 560 s.
 
@@ -48,7 +53,8 @@ Do this once the demo is built, and keep the folder. A restore is much faster th
 
 ```bash
 scripts/backup-demo.sh                                   # or: powershell -File scriptsackup-demo.ps1
-scripts/restore-demo.sh ../.demo-backups/<timestamp>     # or: powershell -File scriptsestore-demo.ps1 <dir>
+scripts/restore-demo.sh ../.demo-backups/<timestamp>     # or: powershell -File scripts
+estore-demo.ps1 <dir>
 node scripts/demo/summary-demo.mjs                       # confirm the numbers
 ```
 
@@ -67,6 +73,8 @@ The api and MinIO are stopped for the few seconds the copy takes, so the databas
 It works on an empty project (fresh volumes) or an existing one. The `.sh` and `.ps1` versions read each other's backups.
 
 Measured (2026-12-06, 644 documents): backup 20 s; restore into wiped volumes 40-42 s, all four combinations of sh and ps1 tested. After each restore, `summary-demo.mjs` passed.
+
+Measured again after the Step 3 changes (2026-12-06, sh): a fresh rebuild (402 documents) passed `summary-demo.mjs`; its backup took 14 s and its restore 35 s. Restoring the backup made before Step 3 (644 documents) took 39 s: the new migration was applied on start (3 place-name triggers), and `summary-demo.mjs` passed too.
 
 **Settings both honour.**
 - `COMPOSE_PROJECT_NAME` (default `vidyasetu`) picks the stack. A second copy, e.g. `vsdemo`, keeps your own data apart.
@@ -87,17 +95,31 @@ Every demo account is `<name>.demo@example.org`. Nothing is tagged in `test_fixt
 | accounts (17 officers + 60 applicants; the SUPER_ADMIN is not counted) | 77 |
 | consent records (3 purposes x 60, notice 2026-10-v1) | 180 |
 | applications (academic year 2025-26) | 60 |
-| documents (generated, synthetic) | 644 |
-| workflow transitions / decision records | 173 / 111 (8 decisions from bulk actions) |
-| deficiencies / items | 6 / 10 |
+| documents (generated, synthetic; one per required document) | 402 |
+| workflow transitions / decision records | 173 / 111 (6 decisions from bulk actions) |
+| deficiencies / items | 6 / 6 |
 | fraud flags | 4 |
 | selection lists (final) / entries / committee decisions | 3 / 28 / 7 |
 | selections (11 confirmed) / sanction orders | 28 / 11 |
 | disbursement instalments | 27 |
 | renewals (1 approved, 1 pending) | 2 |
 | SLA breaches recorded by the sweep | 12 |
-| notifications to demo accounts | 5,104 |
+| notifications to demo accounts | 1,152 |
 | demo rows tagged as fixtures | 0 |
+
+**Documents: 402, not 644 (measured 2026-12-06).** Until Step 3 each scheme's checklist listed most documents twice, once by its descriptive label and once by its canonical key (`income_certificate`), and the seed uploaded a file for every row: 644 files. The checklist now lists each document once (a key row is dropped when a required row of the same document type covers it, `form-schema.ts`), so the seed uploads one file per required document:
+- NFST 6 per applicant (120);
+- TOP_CLASS 7 (127, one of them the renewed income certificate of A37's resubmission);
+- POST_MATRIC 7 (155, one of them A59's renewed certificate).
+
+A backup made before then still holds 644 files. Restored, each file that went to a dropped row is shown under the row that now covers it. Nothing is deleted, and the summary accepts either count.
+
+**Other counts that changed with it.**
+- **Notifications: 5,104 -> 1,152.** The difference is exactly the 3,952 `officer.document_needs_review` notices. The old duplicate rows and unread values sent almost every document to an officer. Now the documents read cleanly, and no such notice is sent.
+- **Deficiency items: 10 -> 6.** The items now name one row per document, not the label and key rows both.
+- **Bulk decisions: 8 -> 6.** See "Bulk actions" below.
+
+Every other number is unchanged.
 
 **By scheme and stage:**
 
@@ -152,7 +174,26 @@ The full list, with emails, is in `../.demo-seed/logins.md`. The applicants the 
 
 **Password:** every demo account uses `DEMO_PASSWORD` in `../.demo-seed/demo.env`. It is never committed.
 
-**Bulk actions.** Two institute officers (JH-GUM-01, JH-KHU-02) verified their queue with one bulk action each: 8 decisions, which the workload view counts as `bulk_actions = 8`.
+**Bulk actions (measured 2026-12-06).** Two institute officers (JH-GUM-01, JH-KHU-02) verify their queue with one bulk action each.
+- JH-GUM-01: 3 requested, 2 verified, 1 skipped.
+- JH-KHU-02: 5 requested, 4 verified, 1 skipped.
+- The workload view counts the 6 decisions as `bulk_actions = 6`.
+- The two skipped applications show "Skipped: Needs review: an individual eligibility check" (`NEEDS_INDIVIDUAL_ELIGIBILITY_REVIEW`):
+  - A39 (name mismatch);
+  - A31 (unreadable certificate).
+- A bulk action never confirms an eligibility review. The institute officer then verifies each skipped application on its own, with `eligibility_review_confirmed` and a written reason (recorded on the decision record).
+
+**Eligibility reviews (deliberate mix).** Most applications are clean, and the automatic gate sends 8 of 60 to an individual review. Each one fails a rule check on a document's content:
+
+| Applicant | Why the gate flagged it | Outcome |
+|---|---|---|
+| A39 (JH-GUM-01) | income certificate issued in the father's name: `name_match` fails | skipped by bulk, then confirmed: "Income certificate is issued in the father's name; relationship confirmed from the ration card on file." |
+| A31 (JH-KHU-02) | bona fide certificate with an illegible institution stamp: `institution_match` not read | skipped by bulk, then confirmed with the reason "stamp illegible in the scan; checked against the original" |
+| A50 (JH-LOH-01) | domicile certificate names another district: `domicile_district_match` fails | confirmed with the reason "the family moved, the tehsil record confirms Jharkhand domicile" |
+| A59 | expired income certificate, renewed after a deficiency | confirmed with the reason "renewed certificate is current" |
+| A36, A58 | expired income certificate | still DEFECTIVE (deficiency open) |
+| A37 | expired, resubmitted | waiting at the institute, flag open |
+| A56 | the duplicate file carries A55's name | waiting at the institute, flag open (and held for fraud review) |
 
 ## What was backdated (the only owner-level write)
 
@@ -198,7 +239,7 @@ The path is written without the `/api/v1` prefix. Replace each `<id>` with the a
 | 13 (live) | ministry.demo | `POST /disbursements/<an NFST instalment>/initiate` | the instalment goes to PFMS (**mock adapter**); the funnel's `disbursed` becomes 1 | mock PFMS |
 | 14 (live) | ino.jh-loh-02, then ministry.demo | `POST /renewals/<A02 renewal>/endorse`, `POST /renewals/<id>/continuation-check`, `POST /renewals/<id>/decide` | the pending year-3 renewal endorsed, checked against the frozen tenure rule, approved; 4 more quarterly instalments | mock ok |
 | 15 | sno.jharkhand (state) | `GET /analytics/funnel?from=2026-08-01&to=2026-10-31` | submitted 60, verified 28, selected 28, sanctioned 11, disbursed 0 (before step 13), state_dbt 9, held 4 | mock ok |
-| 16 | sno.jharkhand | `GET /analytics/sla?…`, `GET /analytics/fraud?…`, `GET /analytics/workload?…` | SLA stays and breaches per stage; 2 fraud types / 4 held; officer actions by role, bulk_actions 8 | mock ok |
+| 16 | sno.jharkhand | `GET /analytics/sla?…`, `GET /analytics/fraud?…`, `GET /analytics/workload?…` | SLA stays and breaches per stage; 2 fraud types / 4 held; officer actions by role, bulk_actions 6 | mock ok |
 | 17 | sno.jharkhand | `GET /analytics/fairness?scheme=NFST&academic_year=2025-26` (and TOP_CLASS, POST_MATRIC); `…/export.pdf` | NFST: 20 applied, 12 selected; breakdowns by category, gender, PwD status, district and institution type, small cells suppressed; PDF export | mock ok |
 | 18 | auditor.jharkhand | `GET /audit/verify`, `GET /document-access`, `GET /authorization-denials` | both chains verify; who viewed which document; refused actions (step 7 among them) | mock ok |
 | 19 (optional) | none (ml container) | `scripts/demo/ocr_showcase.py` on a library document | real OCR on a real scanned certificate: type, fields, confidence | **real OCR** |
@@ -246,7 +287,16 @@ They are only for step 19: real OCR straight through the ml service. They may id
 - **API only, except one step.** The only owner-level write is the labelled backdating above.
 - **SUPER_ADMIN.** It cannot be created through the API, so the rebuild script creates one with `api/scripts/create-super-admin.ts`, and that account provisions the demo officers. It is not part of the demo data.
 - **A23's income.** The first draw registered A23 with income above TOP_CLASS's ceiling. Registration income cannot be changed through the API, so A23 is the demo's gate-refused applicant; the other TOP_CLASS incomes stay under the ceiling. This is fixed in the plan, so a fresh load gives the same result.
-- **Checklists name documents twice.** Each scheme's checklist names most documents both ways, by a descriptive label and by a canonical key (e.g. `income_certificate`). Every required slot gets its own generated document, and "(if applicable)" slots are left empty.
+- **One row per document (since 2026-12-06).** Scheme rules still refer to documents by canonical key (e.g. `income_certificate`). The checklist shows the key only when no required row of that document type already covers it. Every required row gets one generated document; "(if applicable)" rows are left empty.
+- **The gate runs once the documents are in.** `POST /applications` leaves the application in SUBMITTED. The automatic eligibility gate runs at `POST /applications/:id/documents/complete`, once every required document is uploaded and scanned (the seed calls it per application). Since this pass, the gate flags an application for an individual review only on a document's content: a failed rule check, or a mandatory value that could not be read.
+- **Photographs and signatures are a visual check.** They are not read by OCR, so they never count as "could not be read" and never flag an application on their own. The checklist row shows "Visual check" (applicant and officer); an officer looks at them.
+- **Mock OCR for the newer document types.** Domicile certificates, UGC-NET scorecards and research progress reports now have rule checks:
+  - domicile: name, state and district against the registration;
+  - UGC-NET: name, and a qualifying result;
+  - progress report: name, institution and year.
+
+  In mock mode they return realistic fields, so they pass or fail on what the document says. The seed's markers carry the same values the page shows, including the document type for the classifier. The real ML service still knows only its 8 original types: it is sent no type for these, and their fields are **not built in real OCR** (UNVERIFIED with real ML).
+- **Unassigned districts.** An applicant must register with a district (refused otherwise). An application from a district with no active institute and district officer, e.g. Ranchi in this demo, is still accepted and kept at its stage, and `applications.unassigned_district_at` records it in the audit chain. The state and Ministry officers' queue lists it under "Unassigned district" with a warning badge, and the Gumla officers cannot see it. Once officers are provisioned for that district, it leaves the list and reaches their queues. The demo data has none (summary check).
 - **Mock identifier defaults.** In mock mode every income certificate would read `MOCK-INC-0001` and every passbook one `MOCK` account unless the file says otherwise. The seed gives each document the applicant's own numbers; without that, the certificate-number detector matches everyone.
 - **Detection timing.** Fraud detection runs at workflow transitions and before forward actions. The duplicate-file pair waits at the institute, so its institute officer runs the fraud checks once (`POST /applications/:id/fraud-checks`).
 - **Reads are logged.** Reading an application's documents is itself a logged view. Once an applicant's documents are complete, the seed notes it in its ledger and does not read them again, so a second run writes nothing.
@@ -260,4 +310,5 @@ They are only for step 19: real OCR straight through the ml service. They may id
 | Dashboards as the state officer | funnel, SLA, fraud, workload and fairness (all three schemes) return non-empty numbers: `node scripts/demo/check-demo.mjs` |
 | Audit verifier, both chains | CLI `scripts/verify-audit-chain.ts`: ok, audit 8001 rows, denials 133 rows, no break; `GET /audit/verify` as the demo auditor: ok |
 | Rebuild from fresh volumes (2026-12-06) | `rebuild-demo.sh`, then backup, `down -v` and restore, sh and ps1 in both directions: `summary-demo.mjs` passed each time |
+| After Step 3 (2026-12-06) | fresh rebuild (402 documents) and restore of the pre-Step-3 backup (644 documents): `summary-demo.mjs` passed both; a Ranchi application was accepted, listed for the state officer as an unassigned district, and refused (404) to the Gumla INO and DNO |
 | RBAC matrix and full e2e | `npm run test:e2e` with the demo data loaded: 3 suites, 1232 tests passed (RBAC matrix 135 routes x 9 principals included) |
