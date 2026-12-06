@@ -10,6 +10,7 @@ type Where = Record<string, unknown>;
  *   - officer with jurisdiction_state NULL: national scope, no filter;
  *   - officer with a state and NULL district: that state;
  *   - officer with state and district: that state AND district;
+ *   - institute officer (Step 3b): also its own institution_code only;
  *   - every officer additionally sees applications assigned to them.
  * Returns null when no application-layer filter applies (national officers,
  * or no actor - in which case RLS alone decides and fails closed).
@@ -29,6 +30,14 @@ export function applicationScopeFor(actor: Actor | undefined): Prisma.Applicatio
       : {
           jurisdiction_state: actor.jurisdictionState,
           jurisdiction_district: actor.jurisdictionDistrict,
+          // Step 3b: an institute officer, its own institution only (the RLS
+          // function officer_sees_application states the same rule). Without an
+          // institution code it matches nothing - never "any institution".
+          ...(actor.role === AppRole.INSTITUTE_NODAL_OFFICER
+            ? actor.institutionCode
+              ? { institution_code: actor.institutionCode }
+              : { id: { in: [] } }
+            : {}),
         };
 
   return actor.officerId

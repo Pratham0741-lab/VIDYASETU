@@ -214,6 +214,7 @@ model Application {
   jurisdiction_state    String
   jurisdiction_district String?
   unassigned_district_at DateTime? @db.Timestamptz(6) // set when created in a district with no active INO and DNO (migration 20261206120000)
+  unassigned_institution_at DateTime? @db.Timestamptz(6) // set when created for an institution with no active INO (migration 20261207090000)
   institution_name      String?
   institution_code      String? // AISHE / U-DISE / NCVT / QS Rank
   course_name           String?

@@ -26,6 +26,7 @@ const APPLICATION_SELECT = {
   jurisdiction_state: true,
   jurisdiction_district: true,
   unassigned_district_at: true,
+  unassigned_institution_at: true,
   institution_name: true,
   institution_code: true,
   course_name: true,
@@ -146,9 +147,18 @@ export class ApplicationsService {
     // the application is still accepted and keeps its stage, but nobody below the
     // state can act on it: recorded here (audited with the INSERT) and listed live
     // in the state officer's queue as an unassigned district (WorkflowService.queue).
-    const [{ available }] = await client.$queryRaw<Array<{ available: boolean | null }>>`
-      SELECT district_reviewers_available(${place.state}, ${place.district}) AS available`;
-    const unassignedAt = available === true ? null : new Date();
+    // Step 3b: an institute officer sees its own institution only, so a district
+    // with officers but no active INO for this institution is an unassigned
+    // institution, recorded and listed the same way (the district takes precedence).
+    const [{ available, institution_available }] = await client.$queryRaw<
+      Array<{ available: boolean | null; institution_available: boolean | null }>
+    >`SELECT district_reviewers_available(${place.state}, ${place.district}) AS available,
+             institution_reviewer_available(${place.state}, ${place.district},
+                                            ${dto.institution_code ?? null}::text) AS institution_available`;
+    const now = new Date();
+    const unassignedAt = available === true ? null : now;
+    const unassignedInstitutionAt =
+      available === true && institution_available !== true ? now : null;
     // Phase 17 (B2): a current consent for every required purpose. Nobody's
     // consent is backfilled: an applicant without one is asked for it here
     // (and GET /applicants/me/consents lists what is missing).
@@ -182,6 +192,7 @@ export class ApplicationsService {
         jurisdiction_state: place.state ?? applicant.domicile_state,
         jurisdiction_district: place.district,
         unassigned_district_at: unassignedAt,
+        unassigned_institution_at: unassignedInstitutionAt,
         institution_name: dto.institution_name,
         institution_code: dto.institution_code,
         course_name: dto.course_name,

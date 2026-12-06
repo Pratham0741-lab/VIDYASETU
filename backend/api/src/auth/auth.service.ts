@@ -209,6 +209,8 @@ export class AuthService {
         officer_id: account.officer.id,
         jurisdiction_state: account.officer.jurisdiction_state,
         jurisdiction_district: account.officer.jurisdiction_district,
+        institution_code:
+          role === AppRole.INSTITUTE_NODAL_OFFICER ? account.officer.institution_code : null,
       };
     }
 

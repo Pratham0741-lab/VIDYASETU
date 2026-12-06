@@ -7,9 +7,15 @@ import { ApplicationsService } from './applications.service';
 const actor = { accountId: 'acc-1', role: 'APPLICANT', officerId: null } as unknown as Actor;
 const VERSION = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 
-function setup(applicant: Record<string, unknown>, reviewers: boolean | null = true) {
+function setup(
+  applicant: Record<string, unknown>,
+  reviewers: boolean | null = true,
+  institutionReviewer: boolean | null = true,
+) {
   const client = {
-    $queryRaw: jest.fn(() => Promise.resolve([{ available: reviewers }])),
+    $queryRaw: jest.fn(() =>
+      Promise.resolve([{ available: reviewers, institution_available: institutionReviewer }]),
+    ),
     applicant: {
       findUnique: jest.fn(() =>
         Promise.resolve({ id: 'applicant-1', domicile_state: 'Jharkhand', ...applicant }),
@@ -104,7 +110,40 @@ describe('ApplicationsService.create: one submission gate (FINISH_LINE_AUDIT H3)
     await service.create(actor, dto);
     expect(client.application.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ unassigned_district_at: null }),
+        data: expect.objectContaining({
+          unassigned_district_at: null,
+          unassigned_institution_at: null,
+        }),
+      }),
+    );
+  });
+
+  it.each([false, null])(
+    'Step 3b: an institution with no active institute officer is accepted and recorded as unassigned (%s)',
+    async (institutionReviewer) => {
+      const { service, client } = setup({ domicile_district: 'Gumla' }, true, institutionReviewer);
+      await service.create(actor, dto);
+      expect(client.application.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            current_stage: 'SUBMITTED',
+            unassigned_district_at: null,
+            unassigned_institution_at: expect.any(Date),
+          }),
+        }),
+      );
+    },
+  );
+
+  it('Step 3b: an unassigned district is listed as that, not also as an unassigned institution', async () => {
+    const { service, client } = setup({ domicile_district: 'Ranchi' }, false, false);
+    await service.create(actor, dto);
+    expect(client.application.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          unassigned_district_at: expect.any(Date),
+          unassigned_institution_at: null,
+        }),
       }),
     );
   });
@@ -134,13 +173,14 @@ describe('"gumla", "Gumla " and "GUMLA" reach the same officers (FINISH_LINE_AUD
       role,
       jurisdictionState: 'Jharkhand',
       jurisdictionDistrict: district,
+      institutionCode: role === AppRole.INSTITUTE_NODAL_OFFICER ? 'JH-GUM-01' : null,
     }) as unknown as Actor;
 
   it.each(['gumla', 'Gumla ', 'GUMLA'])(
-    'an application from "%s" is in the Gumla INO, DNO and Jharkhand SNO scope',
+    'an application from "%s" (JH-GUM-01) is in the JH-GUM-01 INO, Gumla DNO and Jharkhand SNO scope',
     async (typed) => {
       const { service, client } = setup({ domicile_state: 'jharkhand ', domicile_district: typed });
-      await service.create(actor, dto);
+      await service.create(actor, { ...dto, institution_code: 'JH-GUM-01' });
       const data = (
         client.application.create.mock.calls[0] as unknown as [{ data: Record<string, unknown> }]
       )[0].data;

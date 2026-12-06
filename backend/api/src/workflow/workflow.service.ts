@@ -458,6 +458,40 @@ export class WorkflowService {
   }
 
   /**
+   * Unassigned institutions (Step 3b): an institute officer sees its own
+   * institution only, so a visible application not yet past the district stage,
+   * in a district that has its officers, but whose institution has no active
+   * institute officer (institution_reviewer_available) reaches no institute
+   * queue. Listed for the state officer like unassigned districts, live; a
+   * district without officers is listed there instead, not here.
+   */
+  async unassignedInstitutions() {
+    const rows = await this.db.client.$queryRaw<
+      Array<{
+        id: string;
+        application_no: string;
+        current_stage: string;
+        jurisdiction_state: string | null;
+        jurisdiction_district: string | null;
+        institution_code: string | null;
+        submitted_at: Date | null;
+        unassigned_institution_at: Date | null;
+      }>
+    >`SELECT a.id, a.application_no, a.current_stage, a.jurisdiction_state, a.jurisdiction_district,
+             a.institution_code, a.submitted_at, a.unassigned_institution_at
+        FROM applications a
+       WHERE a.current_stage IN ('SUBMITTED', 'INO_VERIFIED', 'DNO_VERIFIED', 'DEFECTIVE')
+         AND district_reviewers_available(a.jurisdiction_state, a.jurisdiction_district) IS TRUE
+         AND institution_reviewer_available(a.jurisdiction_state, a.jurisdiction_district, a.institution_code) IS NOT TRUE
+       ORDER BY a.submitted_at NULLS LAST
+       LIMIT 100`;
+    return {
+      count: rows.length,
+      applications: rows.map((r) => ({ ...r, reason: 'UNASSIGNED_INSTITUTION' as const })),
+    };
+  }
+
+  /**
    * The caller's scrutiny queue: applications in the stages where the
    * caller's role can act (derived from the workflow definition). The
    * jurisdiction filter is the Phase 2 scope extension + RLS; nothing here.
@@ -496,7 +530,12 @@ export class WorkflowService {
       role: actor.role,
       stages,
       count: rows.length,
-      ...(UNASSIGNED_VIEWERS.has(actor.role) ? { unassigned: await this.unassigned() } : {}),
+      ...(UNASSIGNED_VIEWERS.has(actor.role)
+        ? {
+            unassigned: await this.unassigned(),
+            unassigned_institution: await this.unassignedInstitutions(),
+          }
+        : {}),
       applications: rows.map(({ fraud_flags, ...r }) => ({
         ...r,
         sla: slaView(r, now),

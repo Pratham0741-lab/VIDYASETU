@@ -16,6 +16,69 @@ const officer = (overrides: Partial<Actor>): Actor => ({
   ...overrides,
 });
 
+describe('applicationScopeFor: institute officers (Step 3b)', () => {
+  const ino = (institutionCode: string | null | undefined) =>
+    officer({
+      role: AppRole.INSTITUTE_NODAL_OFFICER,
+      jurisdictionDistrict: 'Gumla',
+      officerId: 'ino-1',
+      institutionCode,
+    });
+
+  it('an INO sees its district AND its own institution, plus what is assigned to it', () => {
+    expect(applicationScopeFor(ino('JH-GUM-01'))).toEqual({
+      OR: [
+        {
+          jurisdiction_state: 'Jharkhand',
+          jurisdiction_district: 'Gumla',
+          institution_code: 'JH-GUM-01',
+        },
+        { assigned_officer_id: 'ino-1' },
+      ],
+    });
+  });
+
+  it.each([null, undefined, ''])(
+    'an INO without an institution code (%p, e.g. an older token) matches no institution',
+    (code) => {
+      expect(applicationScopeFor(ino(code))).toEqual({
+        OR: [
+          { jurisdiction_state: 'Jharkhand', jurisdiction_district: 'Gumla', id: { in: [] } },
+          { assigned_officer_id: 'ino-1' },
+        ],
+      });
+    },
+  );
+
+  it('a district officer with an institution code on its token is still district-wide', () => {
+    expect(
+      applicationScopeFor(officer({ jurisdictionDistrict: 'Gumla', institutionCode: 'JH-GUM-01' })),
+    ).toEqual({
+      OR: [
+        { jurisdiction_state: 'Jharkhand', jurisdiction_district: 'Gumla' },
+        { assigned_officer_id: 'off-1' },
+      ],
+    });
+  });
+
+  it('state and national officers are unchanged', () => {
+    expect(
+      applicationScopeFor(
+        officer({ role: AppRole.STATE_NODAL_OFFICER, jurisdictionDistrict: null }),
+      ),
+    ).toEqual({ OR: [{ jurisdiction_state: 'Jharkhand' }, { assigned_officer_id: 'off-1' }] });
+    expect(
+      applicationScopeFor(
+        officer({
+          role: AppRole.MINISTRY_OFFICER,
+          jurisdictionState: null,
+          jurisdictionDistrict: null,
+        }),
+      ),
+    ).toBeNull();
+  });
+});
+
 describe('applicationScopeFor (mirror of the applications RLS policy)', () => {
   it('adds no application-layer filter without an actor (RLS alone decides)', () => {
     expect(applicationScopeFor(undefined)).toBeNull();

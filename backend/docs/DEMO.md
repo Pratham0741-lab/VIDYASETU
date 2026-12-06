@@ -42,7 +42,7 @@ The seed is idempotent: run the script again and it changes nothing. It needs `M
 `summary-demo.mjs` must end with `Demo state matches docs/DEMO.md.` It checks:
 - 77 demo accounts, 60 applications and 402 documents (644 for a backup made before 2026-12-06; see "Documents: 402, not 644" below);
 - the funnel as the state officer (submitted 60, selected 28, sanctioned 11, held 4);
-- no application orphaned at a review stage, none without a district, and an empty "Unassigned district" list (the state officer's queue, and the same count in the database);
+- no application orphaned at a review stage, none without a district, and empty "Unassigned district" and "Unassigned institution" lists (the state officer's queue, and the same counts in the database);
 - that one demo document opens through `GET /documents/:id/file`.
 
 Measured on a laptop (2026-12-06, fresh volumes, images already pulled): rebuild about 580 s, of which the seed took about 560 s.
@@ -227,7 +227,7 @@ The path is written without the `/api/v1` prefix. Replace each `<id>` with the a
 | 1 | a01.kusum.beck (applicant) | `GET /applicants/me`, `GET /applicants/me/consents`, `GET /notifications` | profile with masked identifiers; 3 consents GIVEN for notice 2026-10-v1 (Hindi texts); notices in Hindi | mock ok |
 | 2 | a01 | `GET /applications`, then `GET /applications/<id>/documents` | one NFST 2025-26 application, MINISTRY_APPROVED; the checklist filled with generated documents, each with extracted fields | extracted values: mock reads them from the file's marker; **real ML** reads them from the pixels |
 | 3 | a01 | `GET /applicants/me/data-export` | the applicant's own data, identifiers masked, exclusions stated | mock ok |
-| 4 | ino.jh-khu-02 (institute) | `GET /applications/queue`, then `GET /applications/<id>/sla-status` | the applications waiting at the institute stage in Khunti district (3; the scope is the district, see below); the stage due date of one | mock ok |
+| 4 | ino.jh-khu-02 (institute) | `GET /applications/queue`, then `GET /applications/<id>/sla-status` | the applications of JH-KHU-02 waiting at the institute stage (2; since Step 3b an institute officer sees only its own institution, so the third Khunti one, JH-KHU-01's, is not listed); the stage due date of one | mock ok |
 | 5 | ino.jh-loh-03 | `GET /applications/<A36>/deficiencies` | one itemised deficiency: income certificate expired (issued 2024-03-12) | mock ok; the **marked crop** of the problem area needs **real ML** (mock returns no boxes) |
 | 6 | ino.jh-khu-02 | `GET /applications/<A37>/deficiencies` | the same problem, RESOLVED after the applicant uploaded a current certificate; application back at the institute | mock ok |
 | 7 | ino.jh-khu-01 | `GET /applications/<A53>/fraud-flags`; then `POST /applications/<A53>/verify` | SHARED_BANK_ACCOUNT, HIGH, held; the verify is refused with 409 FRAUD_REVIEW_PENDING (a recorded denial) | mock ok |
@@ -273,7 +273,8 @@ They are only for step 19: real OCR straight through the ml service. They may id
 - **Front end:** no connected web front end exists yet. The screens are the API (Swagger).
 - **Institutions and people are invented:**
   - Names, institutions and certificate numbers are synthetic. No real person's data is in the applicant records.
-  - The institute officer's scope is the district. `institution_code` is recorded but does not restrict what an institute officer sees.
+  - An institute officer sees only its own institution's applications (since Step 3b, 2026-12-07): see "Institute officer scope" below. The district officer still sees the whole district.
+  - `institution_code` is typed by the applicant and matched exactly. A code that no institute officer holds lands in "Unassigned institution".
 - **Selection:**
   - NFST ranks without a seat cap, so every approved applicant is selected.
   - The committee closed each objection window early, with a reason. No objections were filed.
@@ -298,6 +299,11 @@ They are only for step 19: real OCR straight through the ml service. They may id
   In mock mode they return realistic fields, so they pass or fail on what the document says. The seed's markers carry the same values the page shows, including the document type for the classifier. The real ML service still knows only its 8 original types: it is sent no type for these, and their fields are **not built in real OCR** (UNVERIFIED with real ML).
 - **Unassigned districts.** An applicant must register with a district (refused otherwise). An application from a district with no active institute and district officer, e.g. Ranchi in this demo, is still accepted and kept at its stage, and `applications.unassigned_district_at` records it in the audit chain. The state and Ministry officers' queue lists it under "Unassigned district" with a warning badge, and the Gumla officers cannot see it. Once officers are provisioned for that district, it leaves the list and reaches their queues. The demo data has none (summary check).
 - **Mock identifier defaults.** In mock mode every income certificate would read `MOCK-INC-0001` and every passbook one `MOCK` account unless the file says otherwise. The seed gives each document the applicant's own numbers; without that, the certificate-number detector matches everyone.
+- **Institute officer scope (Step 3b, 2026-12-07).** An institute officer (INO) sees the applications of its own institution in its district, and those assigned to it by name; the district, state and national rules are unchanged.
+  - Database: one function, `officer_sees_application()` (migration `20261207090000_ino_institution_scope`), holds the national / state / district rule plus the INO's `institution_code`. The 23 officer policies on applications and the tables hanging off them (documents, deficiencies, decisions, scores, selections, sanctions, disbursements, grievances, renewals, SLA breaches, fraud flags, document access log, denials, correction requests, applicants and their profile changes) call it instead of repeating the rule.
+  - API: the INO's sign-in token carries its `institution_code`, and every application query adds it (`applicationScopeFor`). Another institution's application in the same district answers 404, as if it did not exist.
+  - **Unassigned institution.** An application for an institution with no active INO, in a district that has officers, is accepted and kept at its stage, and `applications.unassigned_institution_at` records it in the audit chain. The state and Ministry officers' queue lists it under `unassigned_institution` with the reason `UNASSIGNED_INSTITUTION` (API only; no screen yet). The district officer still sees it. The demo data has none (summary check).
+  - Notifications to officers still go by district: an INO is still notified about other institutions' applications in its district (follow-up), though it cannot open them.
 - **Detection timing.** Fraud detection runs at workflow transitions and before forward actions. The duplicate-file pair waits at the institute, so its institute officer runs the fraud checks once (`POST /applications/:id/fraud-checks`).
 - **Reads are logged.** Reading an application's documents is itself a logged view. Once an applicant's documents are complete, the seed notes it in its ledger and does not read them again, so a second run writes nothing.
 - **Fixture tagging check.** The Phase 14-17 "zero untagged fixtures" check counts every untagged row. It now also counts the demo rows, which are deliberately untagged.
@@ -310,5 +316,6 @@ They are only for step 19: real OCR straight through the ml service. They may id
 | Dashboards as the state officer | funnel, SLA, fraud, workload and fairness (all three schemes) return non-empty numbers: `node scripts/demo/check-demo.mjs` |
 | Audit verifier, both chains | CLI `scripts/verify-audit-chain.ts`: ok, audit 8001 rows, denials 133 rows, no break; `GET /audit/verify` as the demo auditor: ok |
 | Rebuild from fresh volumes (2026-12-06) | `rebuild-demo.sh`, then backup, `down -v` and restore, sh and ps1 in both directions: `summary-demo.mjs` passed each time |
+| After Step 3b (2026-12-07) | RLS: every officer policy evaluated for every demo officer before and after the migration (`scripts/proofs/p3b/rls-visibility.mjs`): identical rows for every non-INO officer, and each INO kept exactly its own institution's rows; 21 function cases pass (`function-cases.mjs`); through the API (`api-check.mjs`) the JH-GUM-01 INO gets 404 on a JH-GUM-03 application and the reverse, the Gumla DNO and the state officer open both, and a JH-GUM-09 application is listed as an unassigned institution; audit chain verifies. Fresh rebuild (572 s; seed bulk numbers unchanged) and restore of the Step 3 backup (23 s, migration applied on start): `summary-demo.mjs` passed both |
 | After Step 3 (2026-12-06) | fresh rebuild (402 documents) and restore of the pre-Step-3 backup (644 documents): `summary-demo.mjs` passed both; a Ranchi application was accepted, listed for the state officer as an unassigned district, and refused (404) to the Gumla INO and DNO |
 | RBAC matrix and full e2e | `npm run test:e2e` with the demo data loaded: 3 suites, 1232 tests passed (RBAC matrix 135 routes x 9 principals included) |

@@ -43,6 +43,8 @@ const EXPECTED = {
   no_district: 0, // applications without a district reach no INO or DNO
   unassigned_district: 0, // the state officer's "Unassigned district" list (no active INO and DNO there)
   unassigned_district_sql: 0, // the same, counted in the database for every demo application
+  unassigned_institution: 0, // the state officer's "Unassigned institution" list (no active INO for it)
+  unassigned_institution_sql: 0, // the same, counted in the database
 };
 
 function sql(q) {
@@ -75,7 +77,7 @@ SELECT count(*) FROM documents d JOIN applications a ON a.id=d.application_id JO
 SELECT d.id FROM documents d JOIN applications a ON a.id=d.application_id JOIN applicants p ON p.id=a.applicant_id
   JOIN accounts u ON u.id=p.user_id WHERE u.email LIKE '%.demo@example.org' ORDER BY d.created_at LIMIT 1;
 `).split('\n');
-const [orphans, noDistrict, unassignedSql] = sql(`
+const [orphans, noDistrict, unassignedSql, unassignedInstitutionSql] = sql(`
 SELECT count(*) FROM applications a
  WHERE a.current_stage IN ('INO_VERIFIED', 'DNO_VERIFIED', 'SNO_VERIFIED')
    AND NOT EXISTS (
@@ -91,10 +93,15 @@ SELECT count(*) FROM applications WHERE jurisdiction_district IS NULL;
 SELECT count(*) FROM applications
  WHERE current_stage IN ('SUBMITTED', 'INO_VERIFIED', 'DNO_VERIFIED', 'DEFECTIVE')
    AND district_reviewers_available(jurisdiction_state, jurisdiction_district) IS NOT TRUE;
+SELECT count(*) FROM applications
+ WHERE current_stage IN ('SUBMITTED', 'INO_VERIFIED', 'DNO_VERIFIED', 'DEFECTIVE')
+   AND district_reviewers_available(jurisdiction_state, jurisdiction_district) IS TRUE
+   AND institution_reviewer_available(jurisdiction_state, jurisdiction_district, institution_code) IS NOT TRUE;
 `).split('\n');
 actual.orphaned_applications = Number(orphans);
 actual.no_district = Number(noDistrict);
 actual.unassigned_district_sql = Number(unassignedSql);
+actual.unassigned_institution_sql = Number(unassignedInstitutionSql);
 actual.demo_accounts = Number(acc);
 actual.demo_applications = Number(apps);
 actual.demo_documents = Number(docs);
@@ -117,6 +124,7 @@ actual.funnel_sanctioned = step('sanctioned');
 actual.funnel_held = funnel.held?.count;
 const queue = await (await call('GET', '/applications/queue', token)).json();
 actual.unassigned_district = queue.unassigned?.count;
+actual.unassigned_institution = queue.unassigned_institution?.count;
 
 let ok = true;
 console.log('\n== Demo summary (expected values from docs/DEMO.md)');
