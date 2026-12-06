@@ -6,50 +6,77 @@ API routes, so encryption, match hashes, audit rows and row-level security behav
 production. The one exception is the labelled backdating step described below.
 
 **Files**
+- `scripts/demo/rebuild-demo.sh` / `rebuild-demo.ps1` build the whole demo state from a fresh clone (below).
 - `scripts/demo/seed-demo.mjs` loads the dataset.
 - `scripts/demo/check-demo.mjs` is a read-only check: counts plus the dashboards as a state officer.
+- `scripts/demo/summary-demo.mjs` is a read-only pass/fail check against the numbers in this file; it also opens one demo document.
 - `scripts/demo/render_docs.py` renders the synthetic documents.
 - `scripts/demo/ocr_showcase.py` runs real OCR on library documents; no applicant is involved.
+- `scripts/backup-demo.sh` / `.ps1` and `scripts/restore-demo.sh` / `.ps1` save and bring back the built state.
 
-**Local state (outside the repository, in `../.demo-seed/` next to the repo)**
-- `demo.env`: the demo password, plus the SUPER_ADMIN used to provision officers.
+**Local state (outside the repository, in `../.demo-seed/` next to `backend/`, or `DEMO_SEED_DIR`)**
+- `demo.env`: `DEMO_PASSWORD` (every demo account), `ADMIN_EMAIL` / `ADMIN_PASSWORD` (the SUPER_ADMIN that provisions officers) and `API_BASE`. The rebuild script creates it with random passwords if it is missing. Never commit it.
 - `state.json`: the seed's ledger of refresh tokens and completed steps.
 - `logins.md`: every demo account and its scenario.
 - `docs/`: the rendered document images.
-- `pre-demo-2026-09-29.dump`: the database snapshot taken before anything was loaded.
 
-## Snapshot, restore and reset
+## Build the demo from a fresh clone
 
-A snapshot of the whole database was taken **before** anything was loaded:
-
-```
-../.demo-seed/pre-demo-2026-09-29.dump
-```
-
-It is a `pg_dump -Fc` file of 3,416,622 bytes, sha256 `8f07b59170c094cbd27c288620576c46ac816ef10812115014eef847603fc5e9`. At snapshot time it held applications 187, accounts 178 and audit_logs 4573.
-
-**Restore it**, which removes the demo data and returns the database exactly to the snapshot. Run from the repository root:
+Needs Docker, Node.js 22+ and `backend/.env` (copy `.env.example`). From `backend/`:
 
 ```bash
-docker compose stop api
-docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --single-transaction --exit-on-error' < ../.demo-seed/pre-demo-2026-09-29.dump
-docker compose up -d api
+scripts/demo/rebuild-demo.sh                                            # Git Bash / Linux / macOS
+powershell -ExecutionPolicy Bypass -File scripts\demoebuild-demo.ps1    # Windows PowerShell
 ```
 
-**Reset the demo** (restore, then load again):
+What it does, in order:
+1. Creates `demo.env` with random passwords if it does not exist (an existing file is used as is).
+2. `docker compose up -d --build` with `ML_MODE=mock`. The `db-migrate` service applies every migration and the schemes; MinIO buckets are created on start.
+3. Waits for `/health/ready`.
+4. Creates the SUPER_ADMIN from `demo.env` with `api/scripts/create-super-admin.ts` (the API cannot create one, by design). "Already exists" is fine.
+5. Runs the seed (API calls, documents uploaded into MinIO, the labelled backdating below), then `check-demo.mjs` and `summary-demo.mjs`.
+
+The seed is idempotent: run the script again and it changes nothing. It needs `ML_MODE=mock`, because the mock reads the values the documents carry. Afterwards `docker compose up -d api` returns the api to the `.env` setting.
+
+`summary-demo.mjs` must end with `Demo state matches docs/DEMO.md.` It checks 77 demo accounts, 60 applications, 644 documents and the funnel (submitted 60, selected 28, sanctioned 11, held 4) as the state officer, and opens one demo document through `GET /documents/:id/file`.
+
+Measured on a laptop (2026-12-06, fresh volumes, images already pulled): rebuild about 580 s, of which the seed took about 560 s.
+
+## Back up and restore
+
+Do this once the demo is built, and keep the folder. A restore is much faster than a rebuild.
 
 ```bash
-rm -f ../.demo-seed/state.json ../.demo-seed/logins.md   # tokens and ledger of the removed data
-node scripts/demo/seed-demo.mjs                        # ~25 min on a laptop; safe to run again
-node scripts/demo/check-demo.mjs                       # what was loaded + dashboards as a state officer
+scripts/backup-demo.sh                                   # or: powershell -File scriptsackup-demo.ps1
+scripts/restore-demo.sh ../.demo-backups/<timestamp>     # or: powershell -File scriptsestore-demo.ps1 <dir>
+node scripts/demo/summary-demo.mjs                       # confirm the numbers
 ```
 
-This restore was run twice while building the demo; both times the counts came back to 187 / 178 / 4573 and both audit chains verified. Documents that were uploaded to MinIO for removed rows stay in the bucket as unreferenced objects, which is harmless. Redis holds no demo data.
+**Backup** writes `../.demo-backups/<timestamp>/` (or `DEMO_BACKUP_DIR`), which is git-ignored:
+- `db.dump`: `pg_dump -Fc`.
+- `minio-data.tgz`: the whole MinIO volume, i.e. every uploaded document.
+- `manifest.txt`: time, compose project, migration head, row counts and sha256 sums.
 
-**Preconditions.**
-- The stack is running (`docker compose up -d`).
-- `demo.env` holds `DEMO_PASSWORD`, plus `ADMIN_EMAIL` / `ADMIN_PASSWORD` of an existing SUPER_ADMIN.
-- The API cannot create a SUPER_ADMIN (by design; see `api/scripts/create-super-admin.ts`), so the seed uses an existing one.
+The api and MinIO are stopped for the few seconds the copy takes, so the database and the files match. Secrets (`.env`, `demo.env`) are not copied: keep `demo.env` to sign in after a restore.
+
+**Restore** replaces the database and **every** MinIO object of the compose project:
+1. It checks the sha256 sums.
+2. It prints a warning with the current row counts.
+3. It asks you to type the project name. `--yes` / `-Yes` skips this; use it only in a script you have checked.
+
+It works on an empty project (fresh volumes) or an existing one. The `.sh` and `.ps1` versions read each other's backups.
+
+Measured (2026-12-06, 644 documents): backup 20 s; restore into wiped volumes 40-42 s, all four combinations of sh and ps1 tested. After each restore, `summary-demo.mjs` passed.
+
+**Settings both honour.**
+- `COMPOSE_PROJECT_NAME` (default `vidyasetu`) picks the stack. A second copy, e.g. `vsdemo`, keeps your own data apart.
+- `API_HOST_PORT` (default 3000) is used for the readiness probe.
+- `MINIO_CONSOLE_HOST_PORT` moves the MinIO console off 9001 if something else holds that port.
+- `BACKUP_HELPER_IMAGE` (default `postgres:16.15-bookworm`, already pulled for the stack) runs tar.
+
+**Reset the demo.** Restore the backup. Without one: `docker compose down -v`, then rebuild. If `demo.env` is kept, delete `state.json` and `logins.md` next to it first, since their refresh tokens belong to the removed data.
+
+Redis holds no demo data.
 
 ## What was loaded (counts)
 
@@ -57,10 +84,10 @@ Every demo account is `<name>.demo@example.org`. Nothing is tagged in `test_fixt
 
 | Table | Demo rows |
 |---|---|
-| accounts (15 officers + 60 applicants) | 75 |
+| accounts (17 officers + 60 applicants; the SUPER_ADMIN is not counted) | 77 |
 | consent records (3 purposes x 60, notice 2026-10-v1) | 180 |
 | applications (academic year 2025-26) | 60 |
-| documents (generated, synthetic) | 684 |
+| documents (generated, synthetic) | 644 |
 | workflow transitions / decision records | 173 / 111 (8 decisions from bulk actions) |
 | deficiencies / items | 6 / 10 |
 | fraud flags | 4 |
@@ -68,8 +95,8 @@ Every demo account is `<name>.demo@example.org`. Nothing is tagged in `test_fixt
 | selections (11 confirmed) / sanction orders | 28 / 11 |
 | disbursement instalments | 27 |
 | renewals (1 approved, 1 pending) | 2 |
-| SLA breaches recorded by the sweep | 37 |
-| notifications to demo accounts | 4,898 |
+| SLA breaches recorded by the sweep | 12 |
+| notifications to demo accounts | 5,104 |
 | demo rows tagged as fixtures | 0 |
 
 **By scheme and stage:**
@@ -117,11 +144,11 @@ The full list, with emails, is in `../.demo-seed/logins.md`. The applicants the 
 **Officers:**
 - Ministry: `ministry.demo@example.org`.
 - State nodal officer: `sno.jharkhand.demo@example.org`.
-- District nodal officers: `dno.{gumla,khunti,lohardaga}.demo@example.org`.
-- Institute nodal officers: `ino.<institution code, lower case>.demo@example.org` (8).
+- District nodal officers: `dno.{gumla,khunti,lohardaga}.demo@example.org`, plus `dno.jharkhand.demo@example.org` (Gumla).
+- Institute nodal officers: `ino.<institution code, lower case>.demo@example.org` (8), plus `ino.jharkhand.demo@example.org` (JH-GUM-01).
 - Committee: `committee.jharkhand.demo@example.org`.
 - Auditor: `auditor.jharkhand.demo@example.org`.
-- SUPER_ADMIN: the existing `admin.p11@example.org`.
+- SUPER_ADMIN: `ADMIN_EMAIL` in `demo.env` (the rebuild script uses `superadmin@example.org`). It is created by `create-super-admin.ts` and is not part of the demo data.
 
 **Password:** every demo account uses `DEMO_PASSWORD` in `../.demo-seed/demo.env`. It is never committed.
 
@@ -217,7 +244,7 @@ They are only for step 19: real OCR straight through the ml service. They may id
 ## Notes from building the seed
 
 - **API only, except one step.** The only owner-level write is the labelled backdating above.
-- **SUPER_ADMIN.** It cannot be created through the API, so the existing `admin.p11@example.org` (a tagged test fixture) provisions the demo officers. It is not part of the demo data.
+- **SUPER_ADMIN.** It cannot be created through the API, so the rebuild script creates one with `api/scripts/create-super-admin.ts`, and that account provisions the demo officers. It is not part of the demo data.
 - **A23's income.** The first draw registered A23 with income above TOP_CLASS's ceiling. Registration income cannot be changed through the API, so A23 is the demo's gate-refused applicant; the other TOP_CLASS incomes stay under the ceiling. This is fixed in the plan, so a fresh load gives the same result.
 - **Checklists name documents twice.** Each scheme's checklist names most documents both ways, by a descriptive label and by a canonical key (e.g. `income_certificate`). Every required slot gets its own generated document, and "(if applicable)" slots are left empty.
 - **Mock identifier defaults.** In mock mode every income certificate would read `MOCK-INC-0001` and every passbook one `MOCK` account unless the file says otherwise. The seed gives each document the applicant's own numbers; without that, the certificate-number detector matches everyone.
@@ -225,11 +252,12 @@ They are only for step 19: real OCR straight through the ml service. They may id
 - **Reads are logged.** Reading an application's documents is itself a logged view. Once an applicant's documents are complete, the seed notes it in its ledger and does not read them again, so a second run writes nothing.
 - **Fixture tagging check.** The Phase 14-17 "zero untagged fixtures" check counts every untagged row. It now also counts the demo rows, which are deliberately untagged.
 
-## Proof (2026-09-29)
+## Proof
 
 | Check | Result |
 |---|---|
 | Second run changes nothing | `changes made by this run: none`; row counts of 22 tables and the audit head (seq 8001, hash 859fc3f7…) identical before and after |
 | Dashboards as the state officer | funnel, SLA, fraud, workload and fairness (all three schemes) return non-empty numbers: `node scripts/demo/check-demo.mjs` |
 | Audit verifier, both chains | CLI `scripts/verify-audit-chain.ts`: ok, audit 8001 rows, denials 133 rows, no break; `GET /audit/verify` as the demo auditor: ok |
+| Rebuild from fresh volumes (2026-12-06) | `rebuild-demo.sh`, then backup, `down -v` and restore, sh and ps1 in both directions: `summary-demo.mjs` passed each time |
 | RBAC matrix and full e2e | `npm run test:e2e` with the demo data loaded: 3 suites, 1232 tests passed (RBAC matrix 135 routes x 9 principals included) |
