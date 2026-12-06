@@ -66,6 +66,23 @@ for i in $(seq 1 60); do docker compose exec -T postgres pg_isready -q && break;
 
 echo "- stopping api"
 docker compose stop api >/dev/null
+# A backup older than the schema has no entry for tables added by newer
+# migrations. --clean leaves those tables alone, and their triggers then block
+# dropping the functions the backup re-creates (e.g. the audit hash chain).
+# Drop only tables the backup does not contain; the api re-runs the newer
+# migrations on start and re-creates them, so the backup is upgraded in place.
+echo "- tables newer than the backup"
+BACKUP_TABLES=$(docker compose exec -T postgres pg_restore -l < "$SRC/db.dump" | awk '$4 == "TABLE" && $5 == "public" { print $6 }' | sort -u)
+LIVE_TABLES=$(docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT tablename FROM pg_tables WHERE schemaname = '"'"'public'"'"'"' </dev/null | tr -d '\r' | sort -u)
+[ -n "$BACKUP_TABLES" ] || { echo "Could not list the tables in $SRC/db.dump." >&2; exit 1; }
+EXTRA=$(comm -13 <(printf '%s\n' "$BACKUP_TABLES") <(printf '%s\n' "$LIVE_TABLES") | grep -E '^[a-z_][a-z0-9_]*$' || true)
+if [ -n "$EXTRA" ]; then
+  echo "  dropping (re-created by migrations on start): $(echo $EXTRA)"
+  SQL=$(printf 'DROP TABLE IF EXISTS public."%s" CASCADE;\n' $EXTRA)
+  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q -1' <<<"$SQL"
+else
+  echo "  none"
+fi
 echo "- database (pg_restore --clean, one transaction)"
 docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --single-transaction --exit-on-error' < "$SRC/db.dump"
 

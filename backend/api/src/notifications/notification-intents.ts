@@ -36,6 +36,12 @@ export type Audience =
       roles: AppRole[];
       jurisdiction_state: string | null;
       jurisdiction_district: string | null;
+      /**
+       * The application's institution: an institute officer is covered only
+       * when it is its own (officerCovers). null for no institution / a
+       * national audience.
+       */
+      institution_code: string | null;
     };
 
 export interface NotificationIntent {
@@ -95,6 +101,7 @@ const officers = (ref: ApplicationRef, roles: AppRole[]): Audience => ({
   roles,
   jurisdiction_state: ref.jurisdiction_state,
   jurisdiction_district: ref.jurisdiction_district,
+  institution_code: ref.institution_code,
 });
 
 function base(ref: ApplicationRef, source: string, occurred_at: string) {
@@ -389,6 +396,7 @@ function runSummary(
         roles: [AppRole.MINISTRY_OFFICER],
         jurisdiction_state: null,
         jurisdiction_district: null,
+        institution_code: null,
       },
       channels: OFFICER_CHANNELS,
       application_id: null,

@@ -457,6 +457,18 @@ async function waitProcessed(tok, docId) {
 }
 
 // ------------------------------------------------------------ phase 1: officers
+// The institution registry (UI Stage 0, table institutions): every synthetic institution,
+// so the application form's dropdown lists them and POST /applications accepts their codes.
+// Reference data; written as the database owner (the api can only read it). Idempotent.
+function ensureInstitutions() {
+  const sqlLit = (v) => `'${String(v).replace(/'/g, "''")}'`;
+  const rows = INSTITUTIONS.map((i) => `(${sqlLit(i.code)}, ${sqlLit(i.name)}, ${sqlLit(STATE)}, ${sqlLit(i.district)})`).join(', ');
+  psql(`INSERT INTO institutions (code, name, state, district) VALUES ${rows}
+ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, state = EXCLUDED.state, district = EXCLUDED.district,
+  is_active = true, updated_at = now()
+  WHERE (institutions.name, institutions.state, institutions.district, institutions.is_active)
+        IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.state, EXCLUDED.district, true);`);
+}
 async function ensureOfficers(plan) {
   const admin = await token(ENV.ADMIN_EMAIL, ENV.ADMIN_PASSWORD);
   if (!admin) throw new Error('the SUPER_ADMIN in demo.env cannot log in');
@@ -857,6 +869,7 @@ async function main() {
   log(`demo seed ${SEED}: ${plan.applicants.length} applicants, ${plan.officers.length} officers, academic year ${YEAR}; state in ${OUT}`);
 
   log('phase 1: officers');
+  ensureInstitutions();
   await ensureOfficers(plan);
 
   const min = await token(officerFor(plan, 'MIN'));

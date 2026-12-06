@@ -46,6 +46,7 @@ const APP_SELECT = {
   applicant_id: true,
   jurisdiction_state: true,
   jurisdiction_district: true,
+  institution_code: true,
   current_stage: true,
   document_consistency_details: true,
   document_consistency_checked_at: true,

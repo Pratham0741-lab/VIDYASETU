@@ -34,6 +34,7 @@ const ref = {
   applicant_id: 'applicant-1',
   jurisdiction_state: 'Jharkhand',
   jurisdiction_district: 'Ranchi',
+  institution_code: 'JH-RAN-01',
 };
 const transition = (over: Partial<WorkflowTransitionEvent>): WorkflowTransitionEvent => ({
   ...ref,
@@ -121,6 +122,7 @@ describe('notification intents', () => {
       roles: ['DISTRICT_NODAL_OFFICER'],
       jurisdiction_state: 'Jharkhand',
       jurisdiction_district: 'Ranchi',
+      institution_code: 'JH-RAN-01',
     });
     expect(needsReviewIntents({ ...e, current_stage: 'DEFECTIVE' })).toEqual([]);
   });
@@ -296,7 +298,81 @@ describe('officerCovers (mirror of the applications RLS rule)', () => {
   ])('%j covers Jharkhand/Ranchi: %s', (officer, expected) => {
     expect(officerCovers(officer, app)).toBe(expected);
   });
+
+  // UI Stage 0: an institute officer is notified only about its own institution
+  // (the Step 3b visibility rule); the other roles keep the district rule.
+  const inGumla = { jurisdiction_state: 'Jharkhand', jurisdiction_district: 'Gumla' };
+  const ino = (code: string | null) => ({
+    ...inGumla,
+    role: { name: 'INSTITUTE_NODAL_OFFICER' },
+    institution_code: code,
+  });
+  it.each([
+    ['INO JH-GUM-01, own institution', ino('JH-GUM-01'), 'JH-GUM-01', true],
+    ['INO JH-GUM-01, institution B in the same district', ino('JH-GUM-01'), 'JH-GUM-03', false],
+    ['INO JH-GUM-01, no institution on the application', ino('JH-GUM-01'), null, false],
+    ['INO without a code', ino(null), 'JH-GUM-01', false],
+    [
+      'INO JH-GUM-01, own code in another district',
+      { ...ino('JH-GUM-01'), jurisdiction_district: 'Khunti' },
+      'JH-GUM-01',
+      false,
+    ],
+    [
+      'DNO Gumla, institution A',
+      { ...inGumla, role: { name: 'DISTRICT_NODAL_OFFICER' }, institution_code: null },
+      'JH-GUM-01',
+      true,
+    ],
+    [
+      'DNO Gumla, institution B',
+      { ...inGumla, role: { name: 'DISTRICT_NODAL_OFFICER' }, institution_code: null },
+      'JH-GUM-03',
+      true,
+    ],
+    [
+      'SNO Jharkhand',
+      {
+        jurisdiction_state: 'Jharkhand',
+        jurisdiction_district: null,
+        role: { name: 'STATE_NODAL_OFFICER' },
+      },
+      'JH-GUM-03',
+      true,
+    ],
+  ])('%s: %s', (_label, officer, code, expected) => {
+    expect(officerCovers(officer, { ...inGumla, institution_code: code })).toBe(expected);
+  });
+
+  it('a national audience (no jurisdiction) still covers an institute officer', () => {
+    expect(
+      officerCovers(ino('JH-GUM-01'), {
+        jurisdiction_state: null,
+        jurisdiction_district: null,
+        institution_code: null,
+      }),
+    ).toBe(true);
+  });
+
+  it('every application intent carries the institution in its officer audience', () => {
+    const [intent] = slaBreachIntents(breachFor('INO_VERIFIED'));
+    expect(intent.audience).toMatchObject({ kind: 'OFFICERS', institution_code: 'JH-RAN-01' });
+  });
 });
+
+function breachFor(stage: string): SlaBreachedEvent {
+  return {
+    ...ref,
+    sla_breach_id: 'b1',
+    stage,
+    stage_entered_at: '2026-09-01T00:00:00.000Z',
+    stage_due_at: '2026-09-08T00:00:00.000Z',
+    sla_days: 7,
+    detected_at: '2026-09-10T00:00:00.000Z',
+    sweep_run_id: 'run-1',
+    occurred_at: '2026-09-10T00:00:00.000Z',
+  };
+}
 
 describe('SLA breach notices (Phase 14 loose ends, Part B)', () => {
   const breach = (stage: string): SlaBreachedEvent => ({
@@ -324,6 +400,7 @@ describe('SLA breach notices (Phase 14 loose ends, Part B)', () => {
       roles,
       jurisdiction_state: 'Jharkhand',
       jurisdiction_district: 'Ranchi',
+      institution_code: 'JH-RAN-01',
     });
     const hi = render('officer.sla_breached', intent.params, { forStorage: true, locale: 'hi' });
     expect(hi.locale).toBe('hi');

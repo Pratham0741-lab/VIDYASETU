@@ -535,4 +535,22 @@ describe('hold guard scope (Phase 2 jurisdiction rule)', () => {
     expect(actorCoversApplication(officer('Jharkhand', 'Dumka'), app)).toBe(false);
     expect(actorCoversApplication({ ...officer(null, null), role: 'APPLICANT' }, app)).toBe(false);
   });
+  it('an institute officer covers its own institution only (Step 3b), or what is assigned to it', () => {
+    const inst = (code: string | null) => ({ ...app, institution_code: code });
+    const ino = (code: string | null) =>
+      ({
+        ...officer('Jharkhand', 'Ranchi'),
+        role: 'INSTITUTE_NODAL_OFFICER',
+        institutionCode: code,
+      }) as const;
+    expect(actorCoversApplication(ino('JH-RAN-01'), inst('JH-RAN-01'))).toBe(true);
+    expect(actorCoversApplication(ino('JH-RAN-01'), inst('JH-RAN-02'))).toBe(false);
+    expect(actorCoversApplication(ino('JH-RAN-01'), inst(null))).toBe(false);
+    expect(actorCoversApplication(ino(null), inst('JH-RAN-01'))).toBe(false);
+    expect(
+      actorCoversApplication(ino('JH-RAN-01'), { ...inst('JH-RAN-02'), assigned_officer_id: 'o' }),
+    ).toBe(true);
+    // The district officer is unchanged: every institution in the district.
+    expect(actorCoversApplication(officer('Jharkhand', 'Ranchi'), inst('JH-RAN-02'))).toBe(true);
+  });
 });

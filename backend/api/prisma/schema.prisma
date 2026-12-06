@@ -211,15 +211,15 @@ model Application {
   document_consistency_checked_at DateTime? @db.Timestamptz(6)
 
   // Jurisdictional routing attributes
-  jurisdiction_state    String
-  jurisdiction_district String?
-  unassigned_district_at DateTime? @db.Timestamptz(6) // set when created in a district with no active INO and DNO (migration 20261206120000)
+  jurisdiction_state        String
+  jurisdiction_district     String?
+  unassigned_district_at    DateTime? @db.Timestamptz(6) // set when created in a district with no active INO and DNO (migration 20261206120000)
   unassigned_institution_at DateTime? @db.Timestamptz(6) // set when created for an institution with no active INO (migration 20261207090000)
-  institution_name      String?
-  institution_code      String? // AISHE / U-DISE / NCVT / QS Rank
-  course_name           String?
-  course_year           Int?
-  is_hosteller          Boolean @default(false)
+  institution_name          String?
+  institution_code          String? // AISHE / U-DISE / NCVT / QS Rank
+  course_name               String?
+  course_year               Int?
+  is_hosteller              Boolean   @default(false)
 
   assigned_officer_id String?  @db.Uuid
   assigned_officer    Officer? @relation("AssignedOfficer", fields: [assigned_officer_id], references: [id], onDelete: SetNull)
@@ -1136,4 +1136,22 @@ model ErasureRequest {
 
   @@index([applicant_id, created_at(sort: Desc)], map: "erasure_requests_applicant_idx")
   @@map("erasure_requests")
+}
+
+/// UI redesign, Stage 0: institutions offered on the application form (migration
+/// 20261207130000). Reference data: the api reads it (GET /institutions) and
+/// POST /applications refuses a code not on it; written only by migrations and
+/// the demo seed.
+model Institution {
+  id         String   @id @default(uuid()) @db.Uuid
+  code       String   @unique
+  name       String
+  state      String
+  district   String
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([state, district])
+  @@map("institutions")
 }

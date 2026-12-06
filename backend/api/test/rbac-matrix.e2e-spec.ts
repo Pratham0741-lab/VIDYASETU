@@ -2307,6 +2307,8 @@ const PUBLIC_ROUTES = [
   'POST /api/v1/schemes/check-eligibility',
   'POST /api/v1/schemes/:code/versions/:version/check-eligibility',
   'GET /api/v1/schemes/:code/versions/:version/form-schema',
+  // UI Stage 0: the institutions offered on the application form (read only).
+  'GET /api/v1/institutions',
 ];
 
 const CASES = Object.entries(ROUTES).flatMap(([route, spec]) =>

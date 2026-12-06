@@ -30,6 +30,12 @@ export interface PipelineJob {
   applicationNo: string;
   jurisdictionState: string;
   jurisdictionDistrict: string | null;
+  /**
+   * The application's institution, so only its own institute officer is
+   * notified. Optional: a job queued before this field existed carries none
+   * (treated as no institution: institute officers are not notified).
+   */
+  institutionCode?: string | null;
   /** Stage at upload time, for routing officer notifications. */
   currentStage: string;
   schemeVersionId: string;
@@ -46,6 +52,7 @@ function jobApplicationRef(job: PipelineJob): ApplicationRef {
     applicant_id: job.applicantId,
     jurisdiction_state: job.jurisdictionState,
     jurisdiction_district: job.jurisdictionDistrict,
+    institution_code: job.institutionCode ?? null,
   };
 }
 

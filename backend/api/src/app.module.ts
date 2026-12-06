@@ -32,6 +32,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
 import { RetentionModule } from './retention/retention.module';
 import { SchemesModule } from './schemes/schemes.module';
+import { InstitutionsModule } from './institutions/institutions.module';
 import { SelectionModule } from './selection/selection.module';
 import { StorageModule } from './storage/storage.module';
 import { WorkflowModule } from './workflow/workflow.module';
@@ -75,6 +76,7 @@ export class AppModule {
         WorkflowModule,
         ApplicationsModule,
         SchemesModule,
+        InstitutionsModule,
         SelectionModule,
         DocumentsModule,
         // Phase 17: document view / download logging (global: used by several modules).

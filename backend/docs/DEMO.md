@@ -65,6 +65,8 @@ node scripts/demo/summary-demo.mjs                       # confirm the numbers
 
 The api and MinIO are stopped for the few seconds the copy takes, so the database and the files match. Secrets (`.env`, `demo.env`) are not copied: keep `demo.env` to sign in after a restore.
 
+A backup made before a newer migration can still be restored: tables the backup does not contain (for example `institutions`, added after Step 3b) are dropped first, then the api re-runs the newer migrations on start and re-creates them. Without this, the newer table's audit triggers block `pg_restore --clean` and the restore rolls back (nothing is changed).
+
 **Restore** replaces the database and **every** MinIO object of the compose project:
 1. It checks the sha256 sums.
 2. It prints a warning with the current row counts.
@@ -104,7 +106,7 @@ Every demo account is `<name>.demo@example.org`. Nothing is tagged in `test_fixt
 | disbursement instalments | 27 |
 | renewals (1 approved, 1 pending) | 2 |
 | SLA breaches recorded by the sweep | 12 |
-| notifications to demo accounts | 1,152 |
+| notifications to demo accounts | 858 (1,152 in a backup made before 2026-12-07) |
 | demo rows tagged as fixtures | 0 |
 
 **Documents: 402, not 644 (measured 2026-12-06).** Until Step 3 each scheme's checklist listed most documents twice, once by its descriptive label and once by its canonical key (`income_certificate`), and the seed uploaded a file for every row: 644 files. The checklist now lists each document once (a key row is dropped when a required row of the same document type covers it, `form-schema.ts`), so the seed uploads one file per required document:
@@ -116,6 +118,7 @@ A backup made before then still holds 644 files. Restored, each file that went t
 
 **Other counts that changed with it.**
 - **Notifications: 5,104 -> 1,152.** The difference is exactly the 3,952 `officer.document_needs_review` notices. The old duplicate rows and unread values sent almost every document to an officer. Now the documents read cleanly, and no such notice is sent.
+- **Notifications: 1,152 -> 858 (2026-12-07, UI Stage 0).** The difference is exactly the 294 notices institute officers received about other institutions' applications in their district. Institute officers still receive all 162 notices about their own institution (`scripts/proofs/ui0/notification-scope.sql`: 0 about another institution).
 - **Deficiency items: 10 -> 6.** The items now name one row per document, not the label and key rows both.
 - **Bulk decisions: 8 -> 6.** See "Bulk actions" below.
 
@@ -303,7 +306,11 @@ They are only for step 19: real OCR straight through the ml service. They may id
   - Database: one function, `officer_sees_application()` (migration `20261207090000_ino_institution_scope`), holds the national / state / district rule plus the INO's `institution_code`. The 23 officer policies on applications and the tables hanging off them (documents, deficiencies, decisions, scores, selections, sanctions, disbursements, grievances, renewals, SLA breaches, fraud flags, document access log, denials, correction requests, applicants and their profile changes) call it instead of repeating the rule.
   - API: the INO's sign-in token carries its `institution_code`, and every application query adds it (`applicationScopeFor`). Another institution's application in the same district answers 404, as if it did not exist.
   - **Unassigned institution.** An application for an institution with no active INO, in a district that has officers, is accepted and kept at its stage, and `applications.unassigned_institution_at` records it in the audit chain. The state and Ministry officers' queue lists it under `unassigned_institution` with the reason `UNASSIGNED_INSTITUTION` (API only; no screen yet). The district officer still sees it. The demo data has none (summary check).
-  - Notifications to officers still go by district: an INO is still notified about other institutions' applications in its district (follow-up), though it cannot open them.
+  - Notifications follow the same scope (UI Stage 0, 2026-12-07): every notification event carries the application's institution, and an INO is notified only about its own institution's applications. The district, state and Ministry officers are notified as before.
+  - The fraud-hold check on verify follows it too: an INO gets 404, not "held for fraud review", on another institution's application.
+- **Institutions (UI Stage 0, 2026-12-07).** The application form picks the institution from a list (`GET /institutions?state=&district=`, public, read only), and `POST /applications` refuses a code that is not on it, on the field `institution_code`.
+  - The list is the `institutions` table: code, name, state, district. The api can only read it. It was filled from the existing institute officers by the migration, and the demo seed writes the 8 synthetic institutions.
+  - An institution may have no institute officer (none in the demo). An application for it is accepted and listed as "Unassigned institution" (`scripts/proofs/p3b/api-check.mjs` adds one, JH-GUM-09, to show it).
 - **Detection timing.** Fraud detection runs at workflow transitions and before forward actions. The duplicate-file pair waits at the institute, so its institute officer runs the fraud checks once (`POST /applications/:id/fraud-checks`).
 - **Reads are logged.** Reading an application's documents is itself a logged view. Once an applicant's documents are complete, the seed notes it in its ledger and does not read them again, so a second run writes nothing.
 - **Fixture tagging check.** The Phase 14-17 "zero untagged fixtures" check counts every untagged row. It now also counts the demo rows, which are deliberately untagged.
@@ -316,6 +323,7 @@ They are only for step 19: real OCR straight through the ml service. They may id
 | Dashboards as the state officer | funnel, SLA, fraud, workload and fairness (all three schemes) return non-empty numbers: `node scripts/demo/check-demo.mjs` |
 | Audit verifier, both chains | CLI `scripts/verify-audit-chain.ts`: ok, audit 8001 rows, denials 133 rows, no break; `GET /audit/verify` as the demo auditor: ok |
 | Rebuild from fresh volumes (2026-12-06) | `rebuild-demo.sh`, then backup, `down -v` and restore, sh and ps1 in both directions: `summary-demo.mjs` passed each time |
+| UI Stage 0 (2026-12-07) | fresh rebuild (646 s, seed bulk numbers unchanged): `summary-demo.mjs` passed; INO notifications for another institution 0 (294 before), own institution 162 (`scripts/proofs/ui0/notification-scope.sql`). Backup 20261207-013109 restored with sh and ps1 (21-23 s): passed. The Step 3b backup (20261206-224141) restored with sh and ps1: `institutions` dropped and re-created by its migration on start, `summary-demo.mjs`, `api-check.mjs` (including the 400 for a code not in the registry) and the audit chain passed; it keeps the 294 notifications sent before the fix |
 | After Step 3b (2026-12-07) | RLS: every officer policy evaluated for every demo officer before and after the migration (`scripts/proofs/p3b/rls-visibility.mjs`): identical rows for every non-INO officer, and each INO kept exactly its own institution's rows; 21 function cases pass (`function-cases.mjs`); through the API (`api-check.mjs`) the JH-GUM-01 INO gets 404 on a JH-GUM-03 application and the reverse, the Gumla DNO and the state officer open both, and a JH-GUM-09 application is listed as an unassigned institution; audit chain verifies. Fresh rebuild (572 s; seed bulk numbers unchanged) and restore of the Step 3 backup (23 s, migration applied on start): `summary-demo.mjs` passed both |
 | After Step 3 (2026-12-06) | fresh rebuild (402 documents) and restore of the pre-Step-3 backup (644 documents): `summary-demo.mjs` passed both; a Ranchi application was accepted, listed for the state officer as an unassigned district, and refused (404) to the Gumla INO and DNO |
 | RBAC matrix and full e2e | `npm run test:e2e` with the demo data loaded: 3 suites, 1232 tests passed (RBAC matrix 135 routes x 9 principals included) |

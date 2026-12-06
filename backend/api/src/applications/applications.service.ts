@@ -6,6 +6,7 @@ import { REVIEWER_ROLES } from '../auth/roles';
 import { AppError } from '../common/errors/app-error';
 import { ErrorCode } from '../common/errors/error-code.enum';
 import { canonicalPlace } from '../common/place-names';
+import { InstitutionsService } from '../institutions/institutions.service';
 import { DbContext } from '../database/db-context';
 import { checkDeclared } from '../schemes/eligibility.service';
 import { EligibilityGateResult, WorkflowService } from '../workflow/workflow.service';
@@ -53,6 +54,7 @@ export class ApplicationsService {
     private readonly db: DbContext,
     private readonly workflow: WorkflowService,
     private readonly privacy: PrivacyService,
+    private readonly institutions: InstitutionsService,
   ) {}
 
   list(): Promise<ApplicationView[]> {
@@ -143,6 +145,15 @@ export class ApplicationsService {
         details: { reason: 'domicile_district_missing' },
       });
     }
+    // UI Stage 0: the institution comes from the registry (the form's dropdown);
+    // a code that is not an active institution is refused on institution_code.
+    // The registry name fills institution_name when the form sends none.
+    const institution =
+      dto.institution_code !== undefined && dto.institution_code !== null
+        ? await this.institutions.requireActive(dto.institution_code)
+        : null;
+    const institutionCode = institution?.code ?? null;
+    const institutionName = dto.institution_name ?? institution?.name;
     // INO -> DNO -> SNO. With no institute or district officer for the district
     // the application is still accepted and keeps its stage, but nobody below the
     // state can act on it: recorded here (audited with the INSERT) and listed live
@@ -154,7 +165,7 @@ export class ApplicationsService {
       Array<{ available: boolean | null; institution_available: boolean | null }>
     >`SELECT district_reviewers_available(${place.state}, ${place.district}) AS available,
              institution_reviewer_available(${place.state}, ${place.district},
-                                            ${dto.institution_code ?? null}::text) AS institution_available`;
+                                            ${institutionCode}::text) AS institution_available`;
     const now = new Date();
     const unassignedAt = available === true ? null : now;
     const unassignedInstitutionAt =
@@ -193,8 +204,8 @@ export class ApplicationsService {
         jurisdiction_district: place.district,
         unassigned_district_at: unassignedAt,
         unassigned_institution_at: unassignedInstitutionAt,
-        institution_name: dto.institution_name,
-        institution_code: dto.institution_code,
+        institution_name: institutionName,
+        institution_code: institutionCode,
         course_name: dto.course_name,
         course_year: dto.course_year,
         is_hosteller: dto.is_hosteller ?? false,
@@ -210,8 +221,8 @@ export class ApplicationsService {
           status: 'SUBMITTED',
           scheme_version_id: version.id,
           academic_year: dto.academic_year,
-          institution_name: dto.institution_name ?? null,
-          institution_code: dto.institution_code ?? null,
+          institution_name: institutionName ?? null,
+          institution_code: institutionCode,
           course_name: dto.course_name ?? null,
           course_year: dto.course_year ?? null,
           is_hosteller: dto.is_hosteller ?? null,

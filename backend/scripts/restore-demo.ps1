@@ -60,6 +60,36 @@ Write-Host '- stopping api'
 Run docker @('compose', 'stop', 'api')
 Write-Host '- database (pg_restore --clean, one transaction)'
 Run docker @('compose', 'cp', (Join-Path $Src 'db.dump'), 'postgres:/tmp/vs-restore.dump')
+# A backup older than the schema has no entry for tables added by newer
+# migrations. --clean leaves those tables alone, and their triggers then block
+# dropping the functions the backup re-creates (e.g. the audit hash chain).
+# Drop only tables the backup does not contain; the api re-runs the newer
+# migrations on start and re-creates them, so the backup is upgraded in place.
+Write-Host '- tables newer than the backup'
+$dropNewer = @'
+set -e
+pg_restore -l /tmp/vs-restore.dump | awk '$4 == "TABLE" && $5 == "public" { print $6 }' | sort -u > /tmp/vs-backup-tables
+psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT tablename FROM pg_tables WHERE schemaname = 'public'" | sort -u > /tmp/vs-live-tables
+[ -s /tmp/vs-backup-tables ] || { echo "Could not list the tables in the backup." >&2; exit 1; }
+extra=$(comm -13 /tmp/vs-backup-tables /tmp/vs-live-tables | grep -E '^[a-z_][a-z0-9_]*$' || true)
+rm -f /tmp/vs-backup-tables /tmp/vs-live-tables
+if [ -n "$extra" ]; then
+  echo "  dropping (re-created by migrations on start): $(echo $extra)"
+  for t in $extra; do echo "DROP TABLE IF EXISTS public.\"$t\" CASCADE;"; done | psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q -1
+else
+  echo "  none"
+fi
+'@
+# Windows PowerShell mangles embedded quotes in native arguments, so the step
+# goes into the container as a file (LF line endings) instead of `sh -c`.
+$dropFile = [IO.Path]::GetTempFileName()
+try {
+  [IO.File]::WriteAllText($dropFile, ($dropNewer -replace "`r", ''), (New-Object Text.UTF8Encoding $false))
+  Run docker @('compose', 'cp', $dropFile, 'postgres:/tmp/vs-drop-newer.sh')
+} finally {
+  Remove-Item -Force $dropFile -ErrorAction SilentlyContinue
+}
+Run docker @('compose', 'exec', '-T', 'postgres', 'sh', '-c', 'sh /tmp/vs-drop-newer.sh; s=$?; rm -f /tmp/vs-drop-newer.sh; exit $s')
 Run docker @('compose', 'exec', '-T', 'postgres', 'sh', '-c', 'pg_restore -U $POSTGRES_USER -d $POSTGRES_DB --clean --if-exists --single-transaction --exit-on-error /tmp/vs-restore.dump; s=$?; rm -f /tmp/vs-restore.dump; exit $s')
 
 Write-Host '- documents'

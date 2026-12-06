@@ -4,11 +4,23 @@
 //      and the state officer see both. Each INO's queue holds its own institution only.
 //   2. An application for an institution with no active INO (JH-GUM-09, Gumla) is
 //      accepted, kept at SUBMITTED, recorded (unassigned_institution_at), listed for the
-//      state officer as UNASSIGNED_INSTITUTION, and seen by no INO.
-// Writes one test applicant and application (step 2): run it on a disposable state.
+//      state officer as UNASSIGNED_INSTITUTION, and seen by no INO. (UI Stage 0: the
+//      institution must be in the registry, so JH-GUM-09 is added to it first; a code
+//      that is not listed is refused on institution_code.)
+// Writes one registry row, one test applicant and one application (step 2): run it on a
+// disposable state.
 // Reads DEMO_PASSWORD from DEMO_SEED_DIR/demo.env without printing it.
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+function psql(sql) {
+  const r = spawnSync('docker', ['compose', 'exec', '-T', 'postgres', 'sh', '-c', 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -q -v ON_ERROR_STOP=1'], { cwd: REPO, input: sql });
+  if (r.status !== 0) throw new Error(`psql failed: ${r.stderr.toString()}`);
+  return r.stdout.toString().trim();
+}
 
 const SEED = process.env.DEMO_SEED_DIR ?? join(process.cwd(), '..', '.demo-seed');
 const env = Object.fromEntries(
@@ -68,6 +80,9 @@ const at = await login(email, pw);
 for (const purpose of ['application_processing', 'government_verification', 'notifications']) await call('POST', '/applicants/me/consents', at, { purpose, status: 'GIVEN', notice_version: '2026-10-v1', language: 'en' });
 const schemes = (await call('GET', '/schemes', null)).j;
 const vid = (Array.isArray(schemes) ? schemes : schemes.items ?? schemes.schemes ?? []).find((s) => s.scheme_code === 'POST_MATRIC').scheme_version_id;
+psql(`INSERT INTO institutions (code, name, state, district) VALUES ('JH-GUM-09', 'Unprovisioned college (synthetic)', 'Jharkhand', 'Gumla') ON CONFLICT (code) DO NOTHING;`);
+const unknown = await call('POST', '/applications', at, { scheme_version_id: vid, academic_year: '2026-27', institution_code: 'JH-GUM-99', institution_name: 'Typed by hand', course_name: 'B.A.', course_year: 1, declared: {} });
+check('apply with a code not in the registry: 400 on institution_code', [unknown.s, unknown.j?.error?.details?.[0]?.field ?? unknown.j?.details?.[0]?.field ?? null], [400, 'institution_code']);
 const app = await call('POST', '/applications', at, { scheme_version_id: vid, academic_year: '2026-27', institution_code: 'JH-GUM-09', institution_name: 'Unprovisioned college (synthetic)', course_name: 'B.A.', course_year: 1, declared: {} });
 check('apply: 201, SUBMITTED, district not unassigned, institution unassigned', [app.s, app.j?.current_stage, app.j?.unassigned_district_at ?? null, !!app.j?.unassigned_institution_at], [201, 'SUBMITTED', null, true]);
 const q2 = (await call('GET', '/applications/queue', tok.sno)).j;

@@ -2,6 +2,7 @@ import type { Actor } from '../auth/actor';
 import { AppRole } from '../auth/roles';
 import { canonicalPlace } from '../common/place-names';
 import { applicationScopeFor } from '../database/jurisdiction-scope';
+import { InstitutionsService } from '../institutions/institutions.service';
 import { ApplicationsService } from './applications.service';
 
 const actor = { accountId: 'acc-1', role: 'APPLICANT', officerId: null } as unknown as Actor;
@@ -31,15 +32,32 @@ function setup(
       findFirst: jest.fn(() => Promise.resolve({ id: 'app-1', current_stage: 'SUBMITTED' })),
     },
     applicationDraft: { create: jest.fn(() => Promise.resolve({ id: 'd1' })) },
+    // UI Stage 0: the institution registry (only active rows are asked for).
+    institution: {
+      findFirst: jest.fn(({ where }: { where: { code: string } }) =>
+        Promise.resolve(REGISTRY.find((i) => i.code === where.code) ?? null),
+      ),
+    },
   };
   const workflow = {
     initialStageColumns: jest.fn(() => ({ current_stage: 'SUBMITTED' })),
     runAutomatic: jest.fn(),
   };
   const privacy = { missingForSubmission: jest.fn(() => Promise.resolve([])) };
-  const service = new ApplicationsService({ client } as never, workflow as never, privacy as never);
+  const institutions = new InstitutionsService({ client } as never);
+  const service = new ApplicationsService(
+    { client } as never,
+    workflow as never,
+    privacy as never,
+    institutions,
+  );
   return { service, client, workflow };
 }
+
+const REGISTRY = [
+  { code: 'JH-GUM-01', name: 'Koel Valley Degree College', state: 'Jharkhand', district: 'Gumla' },
+  { code: 'JH-GUM-09', name: 'A college with no officer', state: 'Jharkhand', district: 'Gumla' },
+];
 
 const dto = {
   scheme_version_id: VERSION,
@@ -198,4 +216,68 @@ describe('"gumla", "Gumla " and "GUMLA" reach the same officers (FINISH_LINE_AUD
       }
     },
   );
+});
+
+describe('ApplicationsService.create: the institution comes from the registry (UI Stage 0)', () => {
+  it('a code not on the list is refused on institution_code, before anything is written', async () => {
+    const { service, client } = setup({ domicile_district: 'Gumla' });
+    const err = await service
+      .create(actor, { ...dto, institution_code: 'JH-GUM-99', institution_name: 'Typed by hand' })
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      details: [
+        { field: 'institution_code', constraints: { isKnownInstitution: expect.any(String) } },
+      ],
+    });
+    expect(client.application.create).not.toHaveBeenCalled();
+    expect(client.applicationDraft.create).not.toHaveBeenCalled();
+  });
+
+  it('a listed code is stored as listed, and the registry name fills a missing institution_name', async () => {
+    const { service, client } = setup({ domicile_district: 'Gumla' });
+    await service.create(actor, { ...dto, institution_code: ' JH-GUM-01 ' });
+    expect(client.application.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        institution_code: 'JH-GUM-01',
+        institution_name: 'Koel Valley Degree College',
+      }),
+      select: { id: true },
+    });
+  });
+
+  it('a name the form sends is kept', async () => {
+    const { service, client } = setup({ domicile_district: 'Gumla' });
+    await service.create(actor, {
+      ...dto,
+      institution_code: 'JH-GUM-01',
+      institution_name: 'Koel Valley (main campus)',
+    });
+    expect(client.application.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ institution_name: 'Koel Valley (main campus)' }),
+      select: { id: true },
+    });
+  });
+
+  it('a listed institution with no institute officer is accepted and recorded as unassigned', async () => {
+    const { service, client } = setup({ domicile_district: 'Gumla' }, true, false);
+    await service.create(actor, { ...dto, institution_code: 'JH-GUM-09' });
+    expect(client.application.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        institution_code: 'JH-GUM-09',
+        unassigned_institution_at: expect.any(Date),
+      }),
+      select: { id: true },
+    });
+  });
+
+  it('no institution at all is still accepted (optional, as before)', async () => {
+    const { service, client } = setup({ domicile_district: 'Gumla' });
+    await service.create(actor, dto);
+    expect(client.institution.findFirst).not.toHaveBeenCalled();
+    expect(client.application.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ institution_code: null }),
+      select: { id: true },
+    });
+  });
 });
