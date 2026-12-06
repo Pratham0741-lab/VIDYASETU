@@ -761,6 +761,32 @@ export const en = {
   "history.action.mark_defective": "Returned for corrections",
   "history.action.resubmit": "Resubmitted after corrections",
   "history.action.disburse": "Disbursed",
+
+  // UI redesign (Stage 1)
+  "portal.subtitle": "Officer Portal · Scholarships & Fellowships",
+  "tab.dashboard": "Dashboard",
+  "tab.applications": "Applications",
+  "tab.awards": "Awards & Payments",
+  "tab.schemes": "Schemes",
+  "tab.reports": "Reports",
+  "tab.audit": "Audit",
+  "tab.grievances": "Grievances",
+  "sub.applications": "Applications",
+  "sub.queue": "Verification queue",
+  "sub.flagged": "Flagged applications",
+  "sub.section": "This section",
+  "olog.title": "Officer login",
+  "olog.lead": "For institute, district, state and Ministry officers, the selection committee and auditors.",
+  "olog.email": "Official email",
+  "olog.password": "Password",
+  "olog.submit": "Sign in",
+  "olog.tipsTitle": "Login tips",
+  "olog.tip1": "Use the official email your account was created with.",
+  "olog.tip2": "Too many wrong attempts pause sign-in for a short while. Wait, then try again.",
+  "olog.tip3": "Never share your password. Sign out when you leave a shared computer.",
+  "olog.tip4": "Students and applicants sign in on the student portal.",
+  "olog.studentPortal": "Go to the student portal",
+  "olog.required": "Please fill in this field.",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -36,7 +36,7 @@ export default function LoginScreen() {
 
   const notApplicant = refused || signOutReason === "not-applicant";
   return (
-    <main className="app-page">
+    <div className="app-page">
       <ScreenTitle eyebrow={t("login.eyebrow")} title={t("login.title")} description={t("login.description")} />
       <div className="split auth-grid">
         <Card>
@@ -64,6 +64,6 @@ export default function LoginScreen() {
           <Card className="help-card"><h3>{t("login.newTitle")}</h3><p>{t("login.newText")}</p><Link to="/register" className="btn btn-secondary">{t("header.register")}</Link></Card>
         </aside>
       </div>
-    </main>
+    </div>
   );
 }

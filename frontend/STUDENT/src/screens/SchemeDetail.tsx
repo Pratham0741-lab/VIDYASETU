@@ -57,28 +57,28 @@ export default function SchemeDetailScreen() {
   // The list is still loading (or failed before any list arrived).
   if (!schemes) {
     return (
-      <main className="app-page">
+      <div className="app-page">
         <ScreenTitle eyebrow={t("schemes.eyebrow")} title={t("detail.loadingTitle")} description={code} action={back} />
         <ErrorNote error={listError} />
         {listError ? <Button variant="secondary" icon="refresh" disabled={loading || refreshIn > 0} onClick={refresh}>{t("common.retry")}</Button> : <p>{t("common.loading")}</p>}
-      </main>
+      </div>
     );
   }
 
   // Unknown or no longer active code.
   if (!scheme) {
     return (
-      <main className="app-page">
+      <div className="app-page">
         <ScreenTitle eyebrow={t("schemes.eyebrow")} title={t("detail.notFoundTitle")} description={t("detail.notFoundText", { code })} action={back} />
         <Card className="scheme-card"><Icon name="search" /><h3>{t("detail.notFoundHint")}</h3><div className="scheme-card-actions"><Button onClick={() => navigate("/schemes")}>{t("detail.allSchemes")}</Button></div></Card>
-      </main>
+      </div>
     );
   }
 
   const required = form?.documents.required_documents ?? [];
   const ruleDocs = form?.documents.rule_doc_refs ?? [];
   return (
-    <main className="app-page">
+    <div className="app-page">
       <ScreenTitle
         eyebrow={`${t("schemes.eyebrow")} · ${scheme.scheme_code}`}
         title={scheme.scheme_name}
@@ -121,6 +121,6 @@ export default function SchemeDetailScreen() {
         </div>
       )}
       {form && form.unparseable_rules.length > 0 && <InfoNote icon="warning" title={t("detail.unparseable", { n: form.unparseable_rules.length })} />}
-    </main>
+    </div>
   );
 }

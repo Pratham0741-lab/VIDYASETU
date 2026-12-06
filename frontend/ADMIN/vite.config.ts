@@ -16,6 +16,8 @@ export default defineConfig(({ mode }) => {
       sourcemap: emitSourcemaps ? 'inline' : false,
       minify: !emitSourcemaps,
     },
+    // Shown in the footer as "Last updated on" (UI redesign, Stage 1).
+    define: { __BUILD_DATE__: JSON.stringify(new Date().toLocaleDateString("en-CA")) },
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

@@ -240,14 +240,14 @@ export default function ApplicationScreen() {
   };
 
   if (step === null) {
-    return <main className="app-page"><ErrorNote error={appsError} /><p>{t("common.loading")}</p></main>;
+    return <div className="app-page"><ErrorNote error={appsError} /><p>{t("common.loading")}</p></div>;
   }
 
   const stepAction = <span className="pill num">{t("apply.stepOf", { n: step + 1 })}</span>;
   const eyebrow = step === 3 && selected ? t("apply.eyebrowApp", { no: selected.application_no }) : scheme ? t("apply.eyebrowScheme", { code: scheme.code }) : t("apply.eyebrow");
 
   return (
-    <main className="app-page">
+    <div className="app-page">
       <ScreenTitle eyebrow={eyebrow} title={t(step === 3 ? "apply.titleDocs" : "apply.title")} description={t(step === 3 ? "apply.descriptionDocs" : "apply.description")} action={stepAction} />
       <WizardSteps active={step} />
       <div className="split apply-grid">
@@ -363,7 +363,7 @@ export default function ApplicationScreen() {
           <Card className="help-card accent-none"><h3>{t("apply.helpTitle")}</h3><p>{t("apply.helpText")}</p>{step === 3 && <Button variant="secondary" onClick={() => navigate("/apply?new=1")}>{t("apply.startAnother")}</Button>}</Card>
         </aside>
       </div>
-    </main>
+    </div>
   );
 }
 

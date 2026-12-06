@@ -167,7 +167,7 @@ export default function DashboardScreen() {
   const language = profile?.preferred_language === "hi" ? t("lang.hi") : profile?.preferred_language === "en" ? t("lang.en") : null;
 
   return (
-    <main className="app-page track-page">
+    <div className="app-page track-page">
       <ScreenTitle
         eyebrow={t("dash.eyebrow")}
         title={firstName ? t("dash.hello", { name: firstName }) : t("dash.titleNoName")}
@@ -249,6 +249,6 @@ export default function DashboardScreen() {
           </div>
         )}
       </Card>
-    </main>
+    </div>
   );
 }

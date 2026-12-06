@@ -148,7 +148,7 @@ export default function DeficiencyScreen() {
   const countdown = daysLeft === null ? "" : daysLeft < 0 ? t("def.overdue") : daysLeft === 0 ? t("def.dueToday") : t("def.daysLeft", { n: daysLeft });
 
   return (
-    <main className="app-page def-page">
+    <div className="app-page def-page">
       <ScreenTitle
         eyebrow={t("def.eyebrow")}
         title={items.length ? t("def.title", { n: items.length }) : t("def.titleNone")}
@@ -234,6 +234,6 @@ export default function DeficiencyScreen() {
           <Button disabled={busy !== null || (openDef !== null && uploaded === 0)} onClick={resubmit}>{busy === "resubmit" ? t("common.pleaseWait") : t("def.resubmit")}</Button>
         </div>
       )}
-    </main>
+    </div>
   );
 }

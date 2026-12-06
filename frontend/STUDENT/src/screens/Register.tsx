@@ -101,7 +101,7 @@ export default function RegisterScreen() {
   };
 
   return (
-    <main className="app-page">
+    <div className="app-page">
       <ScreenTitle eyebrow={t("register.eyebrow")} title={t("register.title")} description={t("register.description")} />
       <div className="split auth-grid">
         <Card>
@@ -188,6 +188,6 @@ export default function RegisterScreen() {
           <Card className="tip-card"><Icon name="document" /><h3>{t("register.tipTitle")}</h3><ul><li>{t("register.tip1")}</li><li>{t("register.tip2")}</li><li>{t("register.tip3")}</li></ul></Card>
         </aside>
       </div>
-    </main>
+    </div>
   );
 }

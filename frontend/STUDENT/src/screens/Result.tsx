@@ -93,7 +93,7 @@ export default function MeritScreen() {
   };
 
   return (
-    <main className="app-page merit-page">
+    <div className="app-page merit-page">
       <ScreenTitle
         eyebrow={list ? t("result.eyebrow", { scheme: list.scheme_code, year: list.academic_year }) : t("result.eyebrowNone")}
         title={outcome ? tk(`result.title.${outcome}`, outcome) : t("result.titleNone")}
@@ -178,7 +178,7 @@ export default function MeritScreen() {
           </div>
         </>
       )}
-    </main>
+    </div>
   );
 }
 

@@ -1,17 +1,40 @@
-import { Component, useState, type ReactNode } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Component, type ReactNode } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth/AuthProvider";
 import { modulesFor, type ModuleId } from "./auth/permissions";
-import { LANGS, useI18n, type MessageKey } from "./i18n";
-import { Icon, type IconName } from "./ui";
+import { useI18n, type MessageKey } from "./i18n";
+import {
+  academicYearOf,
+  Notice,
+  SharedTextProvider,
+  SignedInLayout,
+  SiteShell,
+  SubMenu,
+  TabStrip,
+  ToastProvider,
+  useSharedText,
+  UserInfoCard,
+  type SiteLinks,
+  type SubMenuItem,
+  type TabItem,
+  type VsIconName,
+} from "./shared";
 
-const MODULE_ICONS: Record<ModuleId, IconName> = {
-  studio: "sliders",
-  scrutiny: "scan",
-  fraud: "shield",
-  selection: "ranking",
-  audit: "audit",
-  analytics: "grid",
+/** The student portal (separate app) hosts the public help pages. */
+export const STUDENT_PORTAL_URL: string = (import.meta.env.VITE_STUDENT_PORTAL_URL as string | undefined) || "http://localhost:5173";
+
+const page = (path: string) => `${STUDENT_PORTAL_URL.replace(/\/$/, "")}${path}`;
+
+export const LINKS: SiteLinks = {
+  home: "/",
+  help: page("/help"),
+  faqs: page("/faqs"),
+  grievance: page("/grievance"),
+  accessibility: page("/accessibility"),
+  about: page("/about"),
+  helpdesk: page("/help"),
+  privacy: page("/privacy"),
+  terms: page("/terms"),
 };
 
 /** Catches render errors so one broken screen never blanks the portal. */
@@ -24,13 +47,9 @@ class ScreenBoundary extends Component<{ children: ReactNode; title: string; tex
     if (prev.resetKey !== this.props.resetKey && this.state.failed) this.setState({ failed: false });
   }
   render() {
-    if (this.state.failed) return <div className="screen"><div className="note note-danger" role="alert"><div><strong>{this.props.title}</strong><span>{this.props.text}</span></div></div></div>;
+    if (this.state.failed) return <Notice tone="red" title={this.props.title}>{this.props.text}</Notice>;
     return this.props.children;
   }
-}
-
-function initials(text: string): string {
-  return text.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 }
 
 /** "Jharkhand · Gumla", or "National scope" for officers without a state. */
@@ -41,68 +60,103 @@ export function useJurisdiction(): string {
   return [me.jurisdictionState, me.jurisdictionDistrict].filter(Boolean).join(" · ");
 }
 
+/** Shell props shared by the sign-in page and the signed-in layout. */
+export function useShellProps() {
+  const { lang, t, formatDate } = useI18n();
+  const { changeLanguage } = useAuth();
+  return {
+    lang,
+    onLanguage: changeLanguage,
+    links: LINKS,
+    academicYear: academicYearOf(),
+    buildDate: formatDate(__BUILD_DATE__) || __BUILD_DATE__,
+    subtitle: t("portal.subtitle"),
+  };
+}
+
+export function Providers({ children }: { children: ReactNode }) {
+  const { lang } = useI18n();
+  return (
+    <SharedTextProvider lang={lang}>
+      <ToastProvider>{children}</ToastProvider>
+    </SharedTextProvider>
+  );
+}
+
+/**
+ * Officer tabs mapped onto the existing modules (UI redesign, Stage 1).
+ * Dashboard and Grievances arrive with Stages 3 and 4; each tab shows only
+ * when the role holds the module's permission.
+ */
+const TABS: Array<{ key: MessageKey; icon: VsIconName; modules: ModuleId[] }> = [
+  { key: "tab.applications", icon: "file", modules: ["scrutiny", "fraud"] },
+  { key: "tab.awards", icon: "rupee", modules: ["selection"] },
+  { key: "tab.schemes", icon: "edit", modules: ["studio"] },
+  { key: "tab.reports", icon: "search", modules: ["analytics"] },
+  { key: "tab.audit", icon: "shield", modules: ["audit"] },
+];
+
 export default function AppShell() {
-  const { me, logout, changeLanguage } = useAuth();
-  const { t, lang } = useI18n();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const props = useShellProps();
+  const { t } = useI18n();
+  const { me } = useAuth();
   const location = useLocation();
   const modules = modulesFor(me?.role);
-  const active = (location.pathname.split("/")[1] || "") as ModuleId;
-  const roleLabel = me ? t(`role.${me.role}` as MessageKey) : "";
-  // /auth/me returns the officer's name and institution code (F2-B); older servers do not.
-  const officerName = me?.name?.trim() || "";
-  const jurisdiction = useJurisdiction();
-
-  return <div className={`app-shell${sidebarOpen ? " sidebar-open" : ""}`}>
-    <div className="brand brand-fixed">
-      <div className="emblem"><div className="emblem-wheel">✦</div></div>
-      <div><div className="brand-kicker">{t("brand.kicker")}</div><div className="brand-name">{t("brand.name")}</div></div>
-    </div>
-    <div
-      className="sidebar-toggle"
-      role="button"
-      tabIndex={0}
-      aria-label={sidebarOpen ? t("shell.closeNav") : t("shell.openNav")}
-      aria-expanded={sidebarOpen}
-      onClick={() => setSidebarOpen((open) => !open)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") setSidebarOpen((open) => !open);
-      }}
-    >
-      <Icon name="chevron" size={20} />
-    </div>
-    <aside className="sidebar">
-      <div className="sidebar-label">{t("shell.suite")}</div>
-      <nav className="nav-list">
-        {modules.map((id) => <NavLink key={id} to={`/${id}`} className={({ isActive }) => `nav-item nav-${id}${isActive ? " active" : ""}${id === "studio" || id === "scrutiny" ? " nav-transparent" : ""}`}>
-          {({ isActive }) => <><div className="nav-icon"><Icon name={MODULE_ICONS[id]} /></div><div className="nav-copy"><div>{t(`module.${id}` as MessageKey)}</div></div>{isActive && <Icon name="chevron" size={15} />}</>}
-        </NavLink>)}
-        {modules.length === 0 && <div className="muted nav-empty">{t("shell.noModules")}</div>}
-      </nav>
-      <div className="sidebar-spacer" />
-      <div className="system-card"><div className="system-line"><span>{t("brand.prototype")}</span></div><div className="system-meta">{t("brand.notOfficial")}</div></div>
-      <div className="officer">
-        <div className="avatar">{initials(officerName || roleLabel)}</div>
-        <div>
-          <div className="officer-name">{officerName || roleLabel}</div>
-          <div className="officer-role">{officerName ? `${roleLabel} · ` : ""}{jurisdiction}{me?.institution_code ? ` · ${me.institution_code}` : ""}</div>
-        </div>
-        <div className="officer-logout" role="button" tabIndex={0} title={t("shell.logout")} aria-label={t("shell.logout")} onClick={() => void logout()} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && void logout()}><Icon name="arrow" /></div>
-      </div>
-    </aside>
-    <main className="main">
-      <header className={`topbar${active === "audit" ? " audit-topbar" : ""}${active === "studio" ? " scheme-topbar" : ""}${active === "scrutiny" ? " scrutiny-topbar" : ""}${active === "fraud" ? " fraud-topbar" : ""}${active === "selection" ? " selection-topbar" : ""}`}>
-        <div className="breadcrumb"><span>{jurisdiction}</span><Icon name="chevron" size={19} className={active === "studio" ? "scheme-breadcrumb-chevron" : ""} /><strong>{modules.includes(active) ? t(`module.${active}` as MessageKey) : ""}</strong></div>
-        <div className="top-actions">
-          <div className="lang-switch" role="group" aria-label={t("lang.label")}>
-            {LANGS.map((l) => <button key={l} type="button" className={`filter-pill${lang === l ? " lang-active" : ""}`} aria-pressed={lang === l} onClick={() => changeLanguage(l)}>{t(`lang.${l}` as MessageKey)}</button>)}
+  const tabs: TabItem[] = TABS.flatMap((tab) => {
+    const first = tab.modules.find((m) => modules.includes(m));
+    if (!first) return [];
+    // A tab stays active on every module it groups.
+    const active = tab.modules.some((m) => location.pathname.startsWith(`/${m}`));
+    return [{ to: active ? location.pathname : `/${first}`, label: t(tab.key), icon: tab.icon }];
+  });
+  return (
+    <Providers>
+      <SiteShell {...props} tabs={tabs.length ? <TabStrip tabs={tabs} /> : undefined}>
+        <SignedInLayout aside={<OfficerAside />}>
+          <div className="officer-content">
+            {modules.length === 0 && <Notice tone="grey" title={t("shell.noModules")} />}
+            <ScreenBoundary title={t("common.crashTitle")} text={t("common.crashText")} resetKey={location.pathname}>
+              <Outlet />
+            </ScreenBoundary>
           </div>
-          <button type="button" className="filter-pill" onClick={() => void logout()}>{t("shell.logout")}</button>
-        </div>
-      </header>
-      <div className={`page${active === "studio" ? " scheme-page" : ""}${active === "scrutiny" ? " scrutiny-page" : ""}${active === "fraud" ? " fraud-page" : ""}`}>
-        <ScreenBoundary title={t("common.crashTitle")} text={t("common.crashText")} resetKey={location.pathname}><Outlet /></ScreenBoundary>
-      </div>
-    </main>
-  </div>;
+        </SignedInLayout>
+      </SiteShell>
+    </Providers>
+  );
+}
+
+/** Left column: who is signed in, and the current tab's section menu. */
+function OfficerAside() {
+  const { t } = useI18n();
+  const { st } = useSharedText();
+  const { me, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const jurisdiction = useJurisdiction();
+  const modules = modulesFor(me?.role);
+  const roleLabel = me ? t(`role.${me.role}` as MessageKey) : null;
+  const signOut = async () => {
+    await logout();
+    navigate("/login");
+  };
+  const current = TABS.find((tab) => tab.modules.some((m) => location.pathname.startsWith(`/${m}`)));
+  const items: SubMenuItem[] = (current?.modules ?? [])
+    .filter((m) => modules.includes(m))
+    .map((m) => ({ to: `/${m}`, label: t(`module.${m}` as MessageKey) }));
+  return (
+    <>
+      <UserInfoCard
+        rows={[
+          { label: st("user.name"), value: me?.name?.trim() || null },
+          { label: st("user.role"), value: roleLabel },
+          { label: st("user.jurisdiction"), value: jurisdiction },
+          ...(me?.institution_code ? [{ label: st("user.institution"), value: me.institution_code }] : []),
+          // The officer profile does not include a mobile number.
+          { label: st("user.mobile"), value: null },
+        ]}
+        onSignOut={() => void signOut()}
+      />
+      {current && items.length > 0 && <SubMenu title={t(current.key)} items={items} />}
+    </>
+  );
 }

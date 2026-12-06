@@ -60,7 +60,7 @@ export default function SchemesScreen() {
   }, [sorted, query]);
 
   return (
-    <main className="app-page">
+    <div className="app-page">
       <ScreenTitle
         eyebrow={t("schemes.eyebrow")}
         title={t("schemes.title")}
@@ -86,6 +86,6 @@ export default function SchemesScreen() {
           <p className="scheme-note">{t("schemes.englishOnly")}</p>
         </>
       )}
-    </main>
+    </div>
   );
 }
