@@ -14,6 +14,7 @@ const row = (over: Partial<Parameters<typeof buildTrackSteps>[0]> = {}) => ({
   transitions: [] as Array<{ from: string; to: string; at: string }>,
   selected_at: null as Date | null,
   sanctioned_at: null as Date | null,
+  ministry_at: null as Date | null,
   paid_at: null as Date | null,
   ...over,
 });
@@ -21,6 +22,7 @@ const row = (over: Partial<Parameters<typeof buildTrackSteps>[0]> = {}) => ({
 const states = (r: ReturnType<typeof row>) => buildTrackSteps(r).map((s) => s.state);
 
 describe('buildTrackSteps (public track timeline)', () => {
+  const P = 'pending';
   it('just submitted: submitted done, with the institute, the rest not started', () => {
     const steps = buildTrackSteps(row());
     expect(steps.map((s) => s.key)).toEqual([
@@ -33,21 +35,23 @@ describe('buildTrackSteps (public track timeline)', () => {
       'SANCTIONED',
       'PAID',
     ]);
-    expect(steps.map((s) => s.state)).toEqual([
-      'done',
-      'current',
-      'pending',
-      'pending',
-      'pending',
-      'pending',
-      'pending',
-      'pending',
-    ]);
+    expect(steps.map((s) => s.state)).toEqual(['done', 'current', P, P, P, P, P, P]);
     expect(steps[0].at).toBe(T0.toISOString());
     expect(steps[1].at).toBeNull();
   });
 
-  it('verified by the district: dates come from the stage changes', () => {
+  it('with the institute officer (INO_VERIFIED): the institute step is still current', () => {
+    expect(
+      states(
+        row({
+          current_stage: 'INO_VERIFIED',
+          transitions: [{ from: 'SUBMITTED', to: 'INO_VERIFIED', at: at(1) }],
+        }),
+      ).slice(0, 3),
+    ).toEqual(['done', 'current', P]);
+  });
+
+  it('verified by the institute, with the district: dates come from the stage changes', () => {
     const steps = buildTrackSteps(
       row({
         current_stage: 'DNO_VERIFIED',
@@ -57,45 +61,59 @@ describe('buildTrackSteps (public track timeline)', () => {
         ],
       }),
     );
-    expect(steps.slice(0, 4).map((s) => s.state)).toEqual(['done', 'done', 'done', 'current']);
-    expect(steps[1].at).toBe(at(1));
-    expect(steps[2].at).toBe(at(2));
+    expect(steps.slice(0, 4).map((s) => s.state)).toEqual(['done', 'done', 'current', P]);
+    expect(steps[1].at).toBe(at(2));
   });
 
-  it('returned for correction by the district: shown on the district step', () => {
+  it('returned for correction by the institute officer: shown on the institute step', () => {
+    const steps = buildTrackSteps(
+      row({
+        current_stage: 'DEFECTIVE',
+        transitions: [
+          { from: 'SUBMITTED', to: 'INO_VERIFIED', at: at(1) },
+          { from: 'INO_VERIFIED', to: 'DEFECTIVE', at: at(2) },
+        ],
+      }),
+    );
+    expect(steps.slice(0, 3).map((s) => s.state)).toEqual(['done', 'returned', P]);
+    expect(steps[1].at).toBe(at(2));
+  });
+
+  it('returned by the district officer: institute done, returned on the district step', () => {
     expect(
       states(
         row({
           current_stage: 'DEFECTIVE',
           transitions: [
             { from: 'SUBMITTED', to: 'INO_VERIFIED', at: at(1) },
-            { from: 'INO_VERIFIED', to: 'DEFECTIVE', at: at(2) },
+            { from: 'INO_VERIFIED', to: 'DNO_VERIFIED', at: at(2) },
+            { from: 'DNO_VERIFIED', to: 'DEFECTIVE', at: at(3) },
           ],
         }),
       ).slice(0, 4),
-    ).toEqual(['done', 'done', 'returned', 'pending']);
+    ).toEqual(['done', 'done', 'returned', P]);
   });
 
-  it('returned by the institute right after submission', () => {
-    const steps = buildTrackSteps(
-      row({
-        current_stage: 'DEFECTIVE',
-        transitions: [{ from: 'SUBMITTED', to: 'DEFECTIVE', at: at(1) }],
-      }),
-    );
-    expect(steps.slice(0, 3).map((s) => s.state)).toEqual(['done', 'returned', 'pending']);
-    expect(steps[1].at).toBe(at(1));
+  it('refused by the automatic check right after submission: returned before the institute', () => {
+    expect(
+      states(
+        row({
+          current_stage: 'DEFECTIVE',
+          transitions: [{ from: 'SUBMITTED', to: 'DEFECTIVE', at: at(1) }],
+        }),
+      ).slice(0, 3),
+    ).toEqual(['done', 'returned', P]);
   });
 
   it('resubmitted and verified again: the latest verification date counts', () => {
     const steps = buildTrackSteps(
       row({
-        current_stage: 'INO_VERIFIED',
+        current_stage: 'DNO_VERIFIED',
         transitions: [
           { from: 'SUBMITTED', to: 'INO_VERIFIED', at: at(1) },
           { from: 'INO_VERIFIED', to: 'DEFECTIVE', at: at(2) },
-          { from: 'DEFECTIVE', to: 'SUBMITTED', at: at(3) },
-          { from: 'SUBMITTED', to: 'INO_VERIFIED', at: at(4) },
+          { from: 'DEFECTIVE', to: 'INO_VERIFIED', at: at(3) },
+          { from: 'INO_VERIFIED', to: 'DNO_VERIFIED', at: at(4) },
         ],
       }),
     );
@@ -103,7 +121,7 @@ describe('buildTrackSteps (public track timeline)', () => {
     expect(steps[1].at).toBe(at(4));
   });
 
-  it('not approved by the state: rejected on the state step, nothing after it', () => {
+  it('not approved by the state officer: rejected on the state step, nothing after it', () => {
     expect(
       states(
         row({
@@ -111,11 +129,42 @@ describe('buildTrackSteps (public track timeline)', () => {
           transitions: [
             { from: 'SUBMITTED', to: 'INO_VERIFIED', at: at(1) },
             { from: 'INO_VERIFIED', to: 'DNO_VERIFIED', at: at(2) },
-            { from: 'DNO_VERIFIED', to: 'REJECTED', at: at(3) },
+            { from: 'DNO_VERIFIED', to: 'SNO_VERIFIED', at: at(3) },
+            { from: 'SNO_VERIFIED', to: 'REJECTED', at: at(4) },
           ],
         }),
       ),
-    ).toEqual(['done', 'done', 'done', 'rejected', 'pending', 'pending', 'pending', 'pending']);
+    ).toEqual(['done', 'done', 'done', 'rejected', P, P, P, P]);
+  });
+
+  it('withdrawn while with the district: withdrawn on the district step', () => {
+    const steps = buildTrackSteps(
+      row({
+        current_stage: 'WITHDRAWN',
+        transitions: [
+          { from: 'SUBMITTED', to: 'INO_VERIFIED', at: at(1) },
+          { from: 'INO_VERIFIED', to: 'DNO_VERIFIED', at: at(2) },
+          { from: 'DNO_VERIFIED', to: 'WITHDRAWN', at: at(3) },
+        ],
+      }),
+    );
+    expect(steps.map((s) => s.state)).toEqual(['done', 'done', 'withdrawn', P, P, P, P, P]);
+    expect(steps[2].at).toBe(at(3));
+  });
+
+  it('withdrawn while returned by the institute: shown on the institute step', () => {
+    expect(
+      states(
+        row({
+          current_stage: 'WITHDRAWN',
+          transitions: [
+            { from: 'SUBMITTED', to: 'INO_VERIFIED', at: at(1) },
+            { from: 'INO_VERIFIED', to: 'DEFECTIVE', at: at(2) },
+            { from: 'DEFECTIVE', to: 'WITHDRAWN', at: at(3) },
+          ],
+        }),
+      ).slice(0, 3),
+    ).toEqual(['done', 'withdrawn', P]);
   });
 
   const approved = [
@@ -125,10 +174,24 @@ describe('buildTrackSteps (public track timeline)', () => {
     { from: 'SNO_VERIFIED', to: 'MINISTRY_APPROVED', at: at(4) },
   ];
 
-  it('approved by the Ministry, not yet on a confirmed list: selection is current', () => {
+  it('approved by the state, with the Ministry: state done, Ministry current', () => {
+    const steps = buildTrackSteps(
+      row({ current_stage: 'MINISTRY_APPROVED', transitions: approved }),
+    );
+    expect(steps.map((s) => s.state)).toEqual(['done', 'done', 'done', 'done', 'current', P, P, P]);
+    expect(steps[3].at).toBe(at(4));
+  });
+
+  it('on the Ministry selection run, not yet confirmed: selection is current', () => {
     expect(
-      states(row({ current_stage: 'MINISTRY_APPROVED', transitions: approved })).slice(4),
-    ).toEqual(['done', 'current', 'pending', 'pending']);
+      states(
+        row({
+          current_stage: 'MINISTRY_APPROVED',
+          transitions: approved,
+          ministry_at: new Date(at(5)),
+        }),
+      ).slice(4),
+    ).toEqual(['done', 'current', P, P]);
   });
 
   it('selected and sanctioned: payment is current', () => {
@@ -136,24 +199,25 @@ describe('buildTrackSteps (public track timeline)', () => {
       row({
         current_stage: 'MINISTRY_APPROVED',
         transitions: approved,
-        selected_at: new Date(at(5)),
-        sanctioned_at: new Date(at(6)),
+        ministry_at: new Date(at(5)),
+        selected_at: new Date(at(6)),
+        sanctioned_at: new Date(at(7)),
       }),
     );
     expect(steps.slice(4).map((s) => s.state)).toEqual(['done', 'done', 'done', 'current']);
-    expect(steps[6].at).toBe(at(6));
+    expect(steps[6].at).toBe(at(7));
   });
 
-  it('a sanction date without a confirmed selection does not skip the selection step', () => {
+  it('a later date without the earlier one never skips a step', () => {
     expect(
       states(
         row({
           current_stage: 'MINISTRY_APPROVED',
           transitions: approved,
-          sanctioned_at: new Date(at(6)),
+          sanctioned_at: new Date(at(7)),
         }),
       ).slice(4),
-    ).toEqual(['done', 'current', 'pending', 'pending']);
+    ).toEqual(['current', P, P, P]);
   });
 
   it('disbursed: every step done', () => {
@@ -161,13 +225,10 @@ describe('buildTrackSteps (public track timeline)', () => {
       states(
         row({
           current_stage: 'DISBURSED',
-          transitions: [...approved, { from: 'MINISTRY_APPROVED', to: 'DISBURSED', at: at(8) }],
-          selected_at: new Date(at(5)),
-          sanctioned_at: new Date(at(6)),
-          paid_at: new Date(at(7)),
+          transitions: [...approved, { from: 'MINISTRY_APPROVED', to: 'DISBURSED', at: at(9) }],
         }),
       ),
-    ).toEqual(Array(8).fill('done'));
+    ).toEqual(['done', 'done', 'done', 'done', 'done', 'done', 'done', 'done']);
   });
 });
 

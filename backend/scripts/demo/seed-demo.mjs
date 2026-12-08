@@ -469,6 +469,19 @@ ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, state = EXCLUDED.state, d
   WHERE (institutions.name, institutions.state, institutions.district, institutions.is_active)
         IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.state, EXCLUDED.district, true);`);
 }
+// Office helpdesk contacts (UI Stage 2): the synthetic backfill from migration
+// 20261208110000_office_contacts (its section 3), run again now that the seed's
+// institutions exist. Idempotent: only institutions / offices without contacts.
+function ensureOfficeContacts() {
+  const migration = readFileSync(
+    join(REPO, 'api', 'prisma', 'migrations', '20261208110000_office_contacts', 'migration.sql'),
+    'utf8',
+  );
+  const marker = '-- 3. Synthetic backfill';
+  const at = migration.indexOf(marker);
+  if (at < 0) throw new Error('office contacts backfill not found in its migration');
+  psql(migration.slice(at));
+}
 async function ensureOfficers(plan) {
   const admin = await token(ENV.ADMIN_EMAIL, ENV.ADMIN_PASSWORD);
   if (!admin) throw new Error('the SUPER_ADMIN in demo.env cannot log in');
@@ -870,6 +883,7 @@ async function main() {
 
   log('phase 1: officers');
   ensureInstitutions();
+  ensureOfficeContacts();
   await ensureOfficers(plan);
 
   const min = await token(officerFor(plan, 'MIN'));

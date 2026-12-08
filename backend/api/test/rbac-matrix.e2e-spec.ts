@@ -29,6 +29,7 @@ import { SlaSweepService } from '../src/workflow/sla-sweep.service';
 import { OfficerPreferencesService } from '../src/officers/officer-preferences';
 import { PrivacyService } from '../src/privacy/privacy.service';
 import { RetentionService } from '../src/retention/retention.service';
+import { ApplicationContactsService } from '../src/applications/application-contacts';
 import { ApplicationHistoryService } from '../src/applications/application-history';
 import { MeService } from '../src/auth/me';
 import { DocumentAccessService } from '../src/documents/document-access';
@@ -284,6 +285,22 @@ const ROUTES: Record<string, RouteSpec> = {
   'POST /api/v1/applications/:id/resubmit': {
     method: 'post',
     path: `/api/v1/applications/${APP_ID}/resubmit`,
+    okStatus: 200,
+    matrix: {
+      APPLICANT: A,
+      SUPER_ADMIN: D,
+      MINISTRY_OFFICER: D,
+      STATE_NODAL_OFFICER: D,
+      DISTRICT_NODAL_OFFICER: D,
+      INSTITUTE_NODAL_OFFICER: D,
+      COMMITTEE: D,
+      AUDITOR: D,
+    },
+  },
+  'POST /api/v1/applications/:id/withdraw': {
+    method: 'post',
+    path: `/api/v1/applications/${APP_ID}/withdraw`,
+    body: { reason: 'I have received another scholarship.' },
     okStatus: 200,
     matrix: {
       APPLICANT: A,
@@ -2215,6 +2232,21 @@ const ROUTES: Record<string, RouteSpec> = {
       AUDITOR: D,
     },
   },
+  'GET /api/v1/applications/:id/contacts': {
+    method: 'get',
+    path: `/api/v1/applications/${APP_ID}/contacts`,
+    okStatus: 200,
+    matrix: {
+      APPLICANT: A,
+      SUPER_ADMIN: D,
+      MINISTRY_OFFICER: D,
+      STATE_NODAL_OFFICER: D,
+      DISTRICT_NODAL_OFFICER: D,
+      INSTITUTE_NODAL_OFFICER: D,
+      COMMITTEE: D,
+      AUDITOR: D,
+    },
+  },
   'GET /api/v1/selection-lists/:id/objections': {
     method: 'get',
     path: `/api/v1/selection-lists/${APP_ID}/objections`,
@@ -2505,6 +2537,8 @@ describe('RBAC role-permission matrix (e2e)', () => {
         createForRun: () => Promise.resolve('list'),
         objections: () => Promise.resolve({ selection_list_id: 'x', objections: [] }),
       })
+      .overrideProvider(ApplicationContactsService)
+      .useValue({ contacts: () => Promise.resolve({ application_id: 'x', offices: [] }) })
       .overrideProvider(ApplicationHistoryService)
       .useValue({ history: () => Promise.resolve({ application_id: 'x', history: [] }) })
       .overrideProvider(MeService)

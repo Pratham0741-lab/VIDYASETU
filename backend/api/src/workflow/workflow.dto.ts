@@ -16,6 +16,11 @@ export class RejectDto {
   @ApiProperty({ minLength: 10, maxLength: 2000 }) @IsOptional() @IsString() remarks?: string;
 }
 
+export class WithdrawDto {
+  /** Why the applicant withdraws (>= 10 characters, REASON_REQUIRED otherwise); kept with the transition. */
+  @ApiProperty({ minLength: 10, maxLength: 2000 }) @IsOptional() @IsString() reason?: string;
+}
+
 export class MarkDefectiveDto {
   @ApiProperty({ example: 'DEF_INCOME_EXPIRED' })
   @Matches(/^[A-Z][A-Z0-9_]{2,63}$/, { message: 'code must be UPPER_SNAKE_CASE (3-64 chars)' })

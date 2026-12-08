@@ -15,20 +15,21 @@ export const TRACK_STEPS = [
   'PAID',
 ] as const;
 export type TrackStepKey = (typeof TRACK_STEPS)[number];
-export type TrackStepState = 'done' | 'current' | 'pending' | 'returned' | 'rejected';
+export type TrackStepState = 'done' | 'current' | 'pending' | 'returned' | 'rejected' | 'withdrawn';
 
 /** Application numbers as issued: VS-<academic year>-<10 hex digits>. */
 export const APPLICATION_NO_PATTERN = /^VS-\d{4}-\d{2}-[0-9A-F]{10}$/;
 
 export class TrackStepDto {
   @ApiProperty({ enum: TRACK_STEPS }) key!: TrackStepKey;
-  @ApiProperty({ enum: ['done', 'current', 'pending', 'returned', 'rejected'] })
+  @ApiProperty({ enum: ['done', 'current', 'pending', 'returned', 'rejected', 'withdrawn'] })
   state!: TrackStepState;
   @ApiProperty({
     type: String,
     format: 'date-time',
     nullable: true,
-    description: 'When the step was completed (done), or when it was returned / not approved.',
+    description:
+      'When the step was completed (done), or when it was returned / not approved / withdrawn.',
   })
   at!: string | null;
 }
@@ -49,26 +50,35 @@ interface TrackRow {
   submitted_at: Date;
   stage_entered_at: Date;
   transitions: Array<{ from: string; to: string; at: string }>;
+  ministry_at: Date | null;
   selected_at: Date | null;
   sanctioned_at: Date | null;
   paid_at: Date | null;
 }
 
-/** Workflow stage -> the timeline step it completes. */
+/**
+ * Workflow stage -> the last timeline step completed while in it. An officer
+ * acts IN a stage (INO_VERIFIED is "with the institute officer") and moves
+ * the application on, so reaching DNO_VERIFIED completes "Institute
+ * verified", and so on; MINISTRY_APPROVED (forwarded by the state) completes
+ * "State approved".
+ */
 const STEP_FOR_STAGE: Record<string, number> = {
   SUBMITTED: 0,
-  INO_VERIFIED: 1,
-  DNO_VERIFIED: 2,
-  SNO_VERIFIED: 3,
-  MINISTRY_APPROVED: 4,
+  INO_VERIFIED: 0,
+  DNO_VERIFIED: 1,
+  SNO_VERIFIED: 2,
+  MINISTRY_APPROVED: 3,
 };
 
 /**
  * Builds the public timeline from the facts application_public_track()
- * returns. Steps up to the last one reached are done; a DEFECTIVE or
- * REJECTED application shows that outcome on the step after the stage it
- * left (the stage that flagged it); otherwise the next step is current.
- * Selection, sanction and payment count only after Ministry approval.
+ * returns. Steps up to the last one completed are done; a DEFECTIVE,
+ * REJECTED or WITHDRAWN application shows that outcome on the step of the
+ * office that had it (for a withdrawal from DEFECTIVE: the office that
+ * returned it); otherwise the next step is current. After the state:
+ * Ministry approval (the selection run placed it), confirmed selection,
+ * sanction order and payment, each only in order.
  */
 export function buildTrackSteps(row: TrackRow): TrackStepDto[] {
   const iso = (d: Date | string | null | undefined) =>
@@ -78,32 +88,37 @@ export function buildTrackSteps(row: TrackRow): TrackStepDto[] {
   for (const t of row.transitions) reached.set(t.to, t.at);
   const doneAt: Array<string | null> = [
     iso(row.submitted_at),
-    iso(reached.get('INO_VERIFIED')),
     iso(reached.get('DNO_VERIFIED')),
     iso(reached.get('SNO_VERIFIED')),
     iso(reached.get('MINISTRY_APPROVED')),
+    iso(row.ministry_at),
     iso(row.selected_at),
     iso(row.sanctioned_at),
     iso(row.paid_at),
   ];
 
   let lastDone: number;
-  let outcome: { state: 'returned' | 'rejected'; at: string | null } | null = null;
+  let outcome: { state: 'returned' | 'rejected' | 'withdrawn'; at: string | null } | null = null;
   const stage = row.current_stage;
-  if (stage === 'DEFECTIVE' || stage === 'REJECTED') {
-    const into = [...row.transitions].reverse().find((t) => t.to === stage);
-    lastDone = STEP_FOR_STAGE[into?.from ?? 'SUBMITTED'] ?? 0;
-    outcome = {
-      state: stage === 'DEFECTIVE' ? 'returned' : 'rejected',
-      at: iso(into?.at ?? row.stage_entered_at),
-    };
+  const OUTCOME = { DEFECTIVE: 'returned', REJECTED: 'rejected', WITHDRAWN: 'withdrawn' } as const;
+  if (stage === 'DEFECTIVE' || stage === 'REJECTED' || stage === 'WITHDRAWN') {
+    const back = [...row.transitions].reverse();
+    const intoIdx = back.findIndex((t) => t.to === stage);
+    const into = intoIdx >= 0 ? back[intoIdx] : undefined;
+    let from = into?.from ?? 'SUBMITTED';
+    if (from === 'DEFECTIVE') {
+      // Withdrawn while returned: progress stops at the stage that flagged it.
+      from = back.slice(intoIdx + 1).find((t) => t.to === 'DEFECTIVE')?.from ?? 'SUBMITTED';
+    }
+    lastDone = STEP_FOR_STAGE[from] ?? 0;
+    outcome = { state: OUTCOME[stage], at: iso(into?.at ?? row.stage_entered_at) };
   } else if (stage === 'DISBURSED') {
     lastDone = 7;
   } else {
     lastDone = STEP_FOR_STAGE[stage] ?? 0;
-    if (lastDone === 4) {
-      // After Ministry approval: confirmed selection, sanction order, payment, in order.
-      for (const i of [5, 6, 7]) {
+    if (lastDone === 3) {
+      // With the Ministry: its selection run, confirmed selection, sanction order, payment, in order.
+      for (const i of [4, 5, 6, 7]) {
         if (doneAt[i] && lastDone === i - 1) lastDone = i;
       }
     }

@@ -197,7 +197,7 @@ model Application {
   scheme_version    SchemeVersion @relation(fields: [scheme_version_id], references: [id], onDelete: Restrict)
 
   academic_year String // e.g. "2024-25"
-  current_stage String @default("SUBMITTED") // SUBMITTED, INO_VERIFIED, DNO_VERIFIED, SNO_VERIFIED, MINISTRY_APPROVED, DEFECTIVE, REJECTED, DISBURSED
+  current_stage String @default("SUBMITTED") // SUBMITTED, INO_VERIFIED, DNO_VERIFIED, SNO_VERIFIED, MINISTRY_APPROVED, DEFECTIVE, REJECTED, DISBURSED, WITHDRAWN
   status        String @default("PENDING") // DERIVED from current_stage (src/workflow STATUS_FOR_STAGE; DB CHECK applications_status_derived_from_stage_check). Never set independently.
 
   // Phase 4 workflow: the current stage entry and its SLA due time (NULL = no SLA for the stage).
@@ -1143,15 +1143,38 @@ model ErasureRequest {
 /// POST /applications refuses a code not on it; written only by migrations and
 /// the demo seed.
 model Institution {
-  id         String   @id @default(uuid()) @db.Uuid
-  code       String   @unique
-  name       String
-  state      String
-  district   String
-  is_active  Boolean  @default(true)
-  created_at DateTime @default(now()) @db.Timestamptz(6)
-  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  id             String   @id @default(uuid()) @db.Uuid
+  code           String   @unique
+  name           String
+  state          String
+  district       String
+  is_active      Boolean  @default(true)
+  // UI Stage 2: the office helpdesk (synthetic in the demo), never a person's contact.
+  helpdesk_email String?
+  helpdesk_phone String?
+  helpdesk_hours String?
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @default(now()) @db.Timestamptz(6)
 
   @@index([state, district])
   @@map("institutions")
+}
+
+/// UI Stage 2 (migration 20261208110000): district and state office helpdesks.
+/// Reference data, read only for the api, no personal data.
+model NodalOffice {
+  id             String   @id @default(uuid()) @db.Uuid
+  level          String // DISTRICT | STATE (DB CHECK)
+  state          String
+  district       String   @default("") // '' for a state office (DB CHECK)
+  name           String
+  helpdesk_email String?
+  helpdesk_phone String?
+  helpdesk_hours String?
+  is_active      Boolean  @default(true)
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([level, state, district], map: "nodal_offices_level_state_district_key")
+  @@map("nodal_offices")
 }

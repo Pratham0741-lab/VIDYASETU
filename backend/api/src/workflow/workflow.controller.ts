@@ -6,7 +6,14 @@ import type { Actor } from '../auth/actor';
 import { CurrentActor, Roles } from '../auth/decorators';
 import { AppRole, REVIEWER_ROLES } from '../auth/roles';
 import { T } from './vidyasetu-workflow';
-import { MarkDefectiveDto, QueueQueryDto, RejectDto, ResubmitDto, VerifyDto } from './workflow.dto';
+import {
+  MarkDefectiveDto,
+  QueueQueryDto,
+  RejectDto,
+  ResubmitDto,
+  VerifyDto,
+  WithdrawDto,
+} from './workflow.dto';
 import { WorkflowService } from './workflow.service';
 import { SlaSweepService } from './sla-sweep.service';
 // Type and token only: resolved at run time (DeficienciesModule imports WorkflowModule).
@@ -146,5 +153,22 @@ export class WorkflowController {
     const { deficiencyId } = await deficiencies.openItemised(id);
     if (deficiencyId) return deficiencies.resubmit(actor, id, deficiencyId, dto.declared);
     return this.workflow.act(actor, id, T.RESUBMIT, { declared: dto.declared });
+  }
+
+  @Post(':id/withdraw')
+  @Roles(AppRole.APPLICANT)
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Withdraw the applicant’s own application (final), before Ministry approval. A reason of at least 10 characters is required.',
+  })
+  withdraw(
+    @CurrentActor() actor: Actor,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: WithdrawDto,
+  ) {
+    return this.workflow.act(actor, id, T.WITHDRAW, {
+      remarks: requireReason(dto.reason, 'reason'),
+    });
   }
 }

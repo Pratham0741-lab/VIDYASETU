@@ -278,7 +278,7 @@ export class WorkflowService {
     });
   }
 
-  /** A human action (verify / reject / mark_defective / resubmit) on one application. */
+  /** A human action (verify / reject / mark_defective / resubmit / withdraw) on one application. */
   async act(
     actor: Actor,
     applicationId: string,
@@ -348,6 +348,9 @@ export class WorkflowService {
           },
           stage_due_at: dueAt?.toISOString() ?? null,
           ...(clearsReview ? { eligibility_review_confirmed: true } : {}),
+          // The applicant's own reason for withdrawing: kept with the
+          // transition (and its audit row), required again by the database.
+          ...(decision.transition === T.WITHDRAW ? { reason: input.remarks ?? null } : {}),
         },
       },
       select: { id: true, from_stage: true, to_stage: true, trigger_action: true },
