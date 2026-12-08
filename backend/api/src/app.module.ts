@@ -33,6 +33,7 @@ import { RedisModule } from './redis/redis.module';
 import { RetentionModule } from './retention/retention.module';
 import { SchemesModule } from './schemes/schemes.module';
 import { InstitutionsModule } from './institutions/institutions.module';
+import { TrackModule } from './track/track.module';
 import { SelectionModule } from './selection/selection.module';
 import { StorageModule } from './storage/storage.module';
 import { WorkflowModule } from './workflow/workflow.module';
@@ -77,6 +78,7 @@ export class AppModule {
         ApplicationsModule,
         SchemesModule,
         InstitutionsModule,
+        TrackModule,
         SelectionModule,
         DocumentsModule,
         // Phase 17: document view / download logging (global: used by several modules).

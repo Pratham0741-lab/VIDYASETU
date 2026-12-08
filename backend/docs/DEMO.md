@@ -274,6 +274,7 @@ They are only for step 19: real OCR straight through the ml service. They may id
   - PFMS, DigiLocker, NSP and Aadhaar authentication are **mock adapters**.
   - No money moves. Every instalment is a schedule; an "initiated" payment goes to the mock PFMS.
 - **Front end:** no connected web front end exists yet. The screens are the API (Swagger).
+- **Public tracking** (`GET /api/v1/track/<application number>`, student portal "Track an application"): anyone with an application number sees its eight progress steps and their dates, and nothing else (no applicant, institution, place, officer, remark, amount or fraud flag). It reads through the SECURITY DEFINER function `application_public_track()` (migration 20261208090000); no RLS policy changed. 20 lookups per minute per address; unknown numbers are 404.
 - **Institutions and people are invented:**
   - Names, institutions and certificate numbers are synthetic. No real person's data is in the applicant records.
   - An institute officer sees only its own institution's applications (since Step 3b, 2026-12-07): see "Institute officer scope" below. The district officer still sees the whole district.

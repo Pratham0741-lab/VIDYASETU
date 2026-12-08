@@ -2309,6 +2309,7 @@ const PUBLIC_ROUTES = [
   'GET /api/v1/schemes/:code/versions/:version/form-schema',
   // UI Stage 0: the institutions offered on the application form (read only).
   'GET /api/v1/institutions',
+  'GET /api/v1/track/:application_no',
 ];
 
 const CASES = Object.entries(ROUTES).flatMap(([route, spec]) =>
