@@ -4,7 +4,7 @@ import * as ep from "../../api/endpoints";
 import type { WorklistPage } from "../../api/responses";
 import { useI18n } from "../../i18n";
 import { errorRequestId } from "../../i18n/errors";
-import { EmptyState, ErrorState, LoadingState, Notice, PageHeading, StatusBadge } from "../../shared";
+import { EmptyState, ErrorState, LoadingState, Notice, PageHeading, StatusBadge, PageGuide } from "../../shared";
 import { STAGE_CARD, stageTone } from "./common";
 
 type Kind = "district" | "institution";
@@ -39,6 +39,7 @@ export default function UnassignedScreen() {
   return (
     <div className="screen-o3">
       <PageHeading title={t("o.un.title")} lead={t("o.un.lead")} />
+      <PageGuide purpose={t("g.unassigned.purpose")} canDo={[t("g.unassigned.do1"), t("g.unassigned.do2")]} next={t("g.unassigned.next")} />
       <nav className="o3-segments" aria-label={t("o.un.kinds")}>
         <NavLink to="/unassigned/district" className={({ isActive }) => `vs-btn vs-btn-sm ${isActive ? "vs-btn-primary" : "vs-btn-secondary"}`}>
           {t("dash.unassignedDistrict")}

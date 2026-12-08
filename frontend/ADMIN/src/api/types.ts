@@ -48,3 +48,4 @@ export type DocumentAccessQuery = NonNullable<operations['DocumentAccessControll
 export type FairnessQuery = operations['FairnessController_report']['parameters']['query'];
 export type SelectionListsQuery = NonNullable<operations['SelectionListsController_index']['parameters']['query']>;
 export type WorklistQuery = NonNullable<operations['OfficerWorklistController_list']['parameters']['query']>;
+export type AuditEventsQuery = NonNullable<operations['AuditController_events']['parameters']['query']>;

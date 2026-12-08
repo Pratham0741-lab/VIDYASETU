@@ -30,7 +30,7 @@ import {
   useToast,
   VsIcon,
   type StatusTone,
-  type TimelineStep,
+  type TimelineStep, PageGuide
 } from "../../shared";
 import { documentBadge } from "./documents";
 import { ReturnedBanner, useReturnedReasons } from "./MyApplications";
@@ -153,6 +153,7 @@ export default function ApplicationStatusScreen() {
           </>
         }
       />
+      <PageGuide purpose={t("g.status.purpose")} canDo={[t("g.status.do1"), t("g.status.do2"), t("g.status.do3")]} next={t("g.status.next")} />
 
       {stage === "DEFECTIVE" && <ReturnedBanner app={app} list={data.deficiencies} />}
       {stage === "WITHDRAWN" && (

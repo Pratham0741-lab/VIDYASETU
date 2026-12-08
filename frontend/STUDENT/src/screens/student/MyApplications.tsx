@@ -6,7 +6,7 @@ import { useI18n } from "../../i18n";
 import { errorRequestId } from "../../i18n/errors";
 import { NOTIFICATIONS_CHANGED } from "../../layout";
 import { useSchemeCatalogue } from "../../schemes";
-import { EmptyState, ErrorState, LoadingState, Notice, PageHeading, StatusBadge, useSubmitOnce, VsIcon } from "../../shared";
+import { EmptyState, ErrorState, LoadingState, Notice, PageHeading, StatusBadge, useSubmitOnce, VsIcon, PageGuide } from "../../shared";
 import { STAGE_SENTENCE, stageBadge } from "./status";
 
 /** The officer's reasons for returning an application, in plain words (never raw codes or objects). */
@@ -104,6 +104,7 @@ export default function MyApplicationsScreen() {
           </Link>
         }
       />
+      <PageGuide purpose={t("g.myapps.purpose")} canDo={[t("g.myapps.do1"), t("g.myapps.do2"), t("g.myapps.do3")]} next={t("g.myapps.next")} />
 
       {error ? (
         <ErrorState reference={errorRequestId(error)} onRetry={() => void load()} />

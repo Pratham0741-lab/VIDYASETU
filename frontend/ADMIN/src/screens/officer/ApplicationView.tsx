@@ -8,7 +8,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { can } from "../../auth/permissions";
 import { useI18n, type MessageKey } from "../../i18n";
 import { errorRequestId, errorText } from "../../i18n/errors";
-import { Accordion, ConfirmDialog, EmptyState, ErrorState, LoadingState, Notice, PageHeading, StatusBadge, useToast, VsIcon, type StatusTone } from "../../shared";
+import { Accordion, WhyLine, ConfirmDialog, EmptyState, ErrorState, LoadingState, Notice, PageHeading, StatusBadge, useToast, VsIcon, type StatusTone, PageGuide } from "../../shared";
 import HistoryTimeline from "../HistoryTimeline";
 import ScanViewer from "../ScanViewer";
 import { daysUntil, STAGE_CARD, stageTone, useSummary } from "./common";
@@ -44,7 +44,7 @@ const PROBLEMS = ["not_attested", "image_unreadable", "document_expired", "wrong
 export default function ApplicationView() {
   const { id = "" } = useParams();
   const i18n = useI18n();
-  const { t, formatDate } = i18n;
+  const { t, tk, formatDate } = i18n;
   const { me } = useAuth();
   const { summary } = useSummary();
   const [data, setData] = useState<Data | null>(null);
@@ -106,6 +106,8 @@ export default function ApplicationView() {
         lead={t("o.view.lead", { year: app.academic_year })}
         actions={<StatusBadge tone={stageTone(app.current_stage)} label={stageLabel} />}
       />
+      <WhyLine>{tk(`o.stageWhy.${app.current_stage}`, "")}</WhyLine>
+      <PageGuide purpose={t("g.view.purpose")} canDo={[t("g.view.do1"), t("g.view.do2"), t("g.view.do3")]} next={t("g.view.next")} />
       <p>
         <Link to="/applications" className="o3-back">
           <VsIcon name="arrowRight" size={16} className="o3-flip" />

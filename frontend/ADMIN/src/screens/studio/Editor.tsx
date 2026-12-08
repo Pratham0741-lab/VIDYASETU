@@ -69,7 +69,7 @@ function RuleBlock({ rule, index, disabled, issues, onParam }: { rule: ConfigRul
   </div>;
 }
 
-export default function Editor({ detail, knownWorkflows, canAuthor, onSaved }: { detail: SchemeVersionDetail; knownWorkflows: string[]; canAuthor: boolean; onSaved: () => void }) {
+export default function Editor({ detail, knownWorkflows, canAuthor, onSaved, step }: { detail: SchemeVersionDetail; knownWorkflows: string[]; canAuthor: boolean; onSaved: () => void; /** UI Stage 4 stepper: 0 basics, 1 rules, 2 documents, 3 dates & budget; undefined = all */ step?: number }) {
   const i18n = useI18n();
   const { t, tk } = i18n;
   const code = detail.scheme.code;
@@ -132,6 +132,7 @@ export default function Editor({ detail, knownWorkflows, canAuthor, onSaved }: {
     }
   };
 
+  const show = (n: number) => step === undefined || step === n;
   return <div className="studio-editor">
     <div className="page-header scheme-page-header editor-toolbar">
       <div className="header-actions">
@@ -148,14 +149,26 @@ export default function Editor({ detail, knownWorkflows, canAuthor, onSaved }: {
     {validated && <Note tone="success" title={t("studio.validOk")}>{t("studio.validSummary", { rules: Object.entries(validated.rules_by_type ?? {}).map(([k, n]) => `${tk(`studio.ruleType.${k}`, k)} ${n}`).join(", "), fields: (validated.form_fields ?? []).join(", ") || "–", docs: (validated.document_checklist ?? []).length, workflow: validated.workflow })}</Note>}
 
     <div className="studio-grid">
-      <section className="card studio-card">
-        <SectionTitle title={t("studio.eligibility")} description={t("studio.eligibilityNote")} />
+      {show(0) && <section className="card studio-card">
+        <SectionTitle title={t("studio.basics")} description={t("studio.basicsNote")} />
         <div className="fields-grid">
           <Field label={t("studio.name")} value={detail.scheme.name} />
           <Field label={t("studio.code")} value={detail.scheme.code} />
+          <Field label={t("studio.department")} value={detail.scheme.department || "–"} />
+          <Field label={t("studio.versionNo")} value={`v${detail.version.version_no}`} />
         </div>
+        <div className="subsection-head"><div><strong>{t("studio.workflow")}</strong><span>{t("studio.workflowNote")}</span></div></div>
+        <label className="form-control"><span className="vs-sr-only">{t("studio.workflow")}</span><select disabled={locked} value={config.workflow ?? ""} onChange={(e) => update((c) => { if (e.target.value) c.workflow = e.target.value; else delete c.workflow; })}>
+          <option value="">{t("studio.workflowDefault")}</option>{knownWorkflows.map((w) => <option key={w} value={w}>{w}</option>)}
+          {config.workflow && !knownWorkflows.includes(config.workflow) && <option value={config.workflow}>{config.workflow}</option>}</select></label>
+        <IssueList issues={issuesAt(issues, "config.workflow")} />
+      </section>}
+      {show(1) && <section className="card studio-card">
+        <SectionTitle title={t("studio.eligibility")} description={t("studio.eligibilityNote")} />
         {config.rules.map((r, i) => <RuleBlock key={`${r.id}-${i}`} rule={r} index={i} disabled={locked} issues={ruleIssues(i)} onParam={(k, nv) => setParam(i, k, nv)} />)}
         {config.rules.length === 0 && <div className="muted">{t("studio.noRules")}</div>}
+      </section>}
+      {show(2) && <section className="card studio-card">
         <div className="subsection-head"><div><strong className="documents-title">{t("studio.mandatoryDocs")}</strong><span className="documents-description">{t("studio.mandatoryDocsNote")}</span></div></div>
         <div className="document-list">
           {config.required_documents.map((d, i) => <div className="document-item" key={`${d}-${i}`}><div className="doc-icon"><Icon name="file" /></div><div><strong>{d}</strong></div><Badge>{t("studio.required")}</Badge>
@@ -165,12 +178,16 @@ export default function Editor({ detail, knownWorkflows, canAuthor, onSaved }: {
         {!locked && <div className="add-doc-row"><input value={newDoc} maxLength={300} placeholder={t("studio.docPlaceholder")} onChange={(e) => setNewDoc(e.target.value)} />
           <div className="add-document-action"><Action variant="ghost" icon="plus" disabled={!newDoc.trim()} onClick={() => { update((c) => { c.required_documents.push(newDoc.trim()); }); setNewDoc(""); }}>{t("studio.addDocument")}</Action></div></div>}
         <IssueList issues={issuesAt(issues, "config.required_documents")} />
-      </section>
+      </section>}
 
-      <section className="card studio-card">
+      {show(3) && <section className="card studio-card">
         <SectionTitle headingClassName="scoring-section-heading" title={t("studio.selection")} description={t("studio.selectionNote")} />
-        <div className="score-summary"><div><strong className="weighted-score-title">{t("studio.selectionBasis")}</strong>
-          <select disabled={locked} value={policy?.basis ?? ""} onChange={(e) => setPolicy(e.target.value ? { ...(policy ?? {}), basis: e.target.value as SelectionPolicy["basis"] } : undefined)}>
+        <div className="fields-grid">
+          <Field label={t("studio.effectiveFrom")} value={detail.version.effective_from ? i18n.formatDate(detail.version.effective_from) : t("studio.setAtPublish")} />
+          <Field label={t("studio.effectiveTo")} value={detail.version.effective_to ? i18n.formatDate(detail.version.effective_to) : t("studio.noEnd")} />
+        </div>
+        <div className="score-summary"><div><strong className="weighted-score-title" id="studio-basis-label">{t("studio.selectionBasis")}</strong>
+          <select aria-labelledby="studio-basis-label" disabled={locked} value={policy?.basis ?? ""} onChange={(e) => setPolicy(e.target.value ? { ...(policy ?? {}), basis: e.target.value as SelectionPolicy["basis"] } : undefined)}>
             <option value="">{t("studio.basisDefault")}</option>
             {BASES.map((b) => <option key={b} value={b}>{tk(`studio.basis.${b}`, b)}</option>)}
           </select></div></div>
@@ -209,16 +226,11 @@ export default function Editor({ detail, knownWorkflows, canAuthor, onSaved }: {
           <Note tone="info">{t("studio.noPwd")}</Note>
         </>}
         <IssueList issues={issuesAt(issues, "config.selection_policy")} />
-        <div className="subsection-head"><div><strong>{t("studio.workflow")}</strong><span>{t("studio.workflowNote")}</span></div></div>
-        <label className="form-control"><select disabled={locked} value={config.workflow ?? ""} onChange={(e) => update((c) => { if (e.target.value) c.workflow = e.target.value; else delete c.workflow; })}>
-          <option value="">{t("studio.workflowDefault")}</option>{knownWorkflows.map((w) => <option key={w} value={w}>{w}</option>)}
-          {config.workflow && !knownWorkflows.includes(config.workflow) && <option value={config.workflow}>{config.workflow}</option>}</select></label>
-        <IssueList issues={issuesAt(issues, "config.workflow")} />
         <div className="fields-grid other-sections">
           <Field label={t("studio.benefits")} value={String(config.benefits.length)} />
           <Field label={t("studio.fundSharing")} value={config.fund_sharing_ratio ?? "–"} />
         </div>
-      </section>
+      </section>}
     </div>
 
     <details className="card studio-card json-panel">

@@ -7,7 +7,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { can } from "../../auth/permissions";
 import { useI18n } from "../../i18n";
 import { errorRequestId, errorText } from "../../i18n/errors";
-import { ConfirmDialog, EmptyState, ErrorState, LoadingState, Notice, PageHeading, StatusBadge, useSubmitOnce, useToast, VsIcon } from "../../shared";
+import { ConfirmDialog, EmptyState, ErrorState, HelpTip, LoadingState, Notice, PageHeading, StatusBadge, useSubmitOnce, useToast, VsIcon, PageGuide } from "../../shared";
 import { daysUntil, downloadCsv, STAGE_CARD, STAGES, stageTone, useFilterOptions, useSummary } from "./common";
 
 const PAGE_SIZE = 25;
@@ -130,6 +130,7 @@ export default function ApplicationsScreen() {
           </button>
         }
       />
+      <PageGuide purpose={t("g.apps.purpose")} canDo={[t("g.apps.do1"), t("g.apps.do2"), t("g.apps.do3")]} next={t("g.apps.next")} />
 
       <form className="vs-card o3-filters" onSubmit={onSearch} aria-label={t("o.apps.filters")}>
         <div className="vs-field">
@@ -240,8 +241,14 @@ export default function ApplicationsScreen() {
                   <th scope="col">{t("o.col.scheme")}</th>
                   <th scope="col">{t("o.col.place")}</th>
                   <th scope="col">{t("o.col.stage")}</th>
-                  <th scope="col">{t("o.col.due")}</th>
-                  <th scope="col">{t("o.col.flags")}</th>
+                  <th scope="col">
+                    {t("o.col.due")}
+                    <HelpTip term={t("o.term.due")}>{t("tip.due")}</HelpTip>
+                  </th>
+                  <th scope="col">
+                    {t("o.col.flags")}
+                    <HelpTip term={t("o.term.held")}>{t("tip.held")}</HelpTip>
+                  </th>
                 </tr>
               </thead>
               <tbody>

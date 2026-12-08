@@ -5,7 +5,7 @@ import type { WorklistItem, WorklistSummary } from "../../api/responses";
 import { useAuth } from "../../auth/AuthProvider";
 import { useI18n, type MessageKey } from "../../i18n";
 import { errorRequestId } from "../../i18n/errors";
-import { EmptyState, ErrorState, LoadingState, PageHeading, StatusBadge, VsIcon, type StatusTone, type VsIconName } from "../../shared";
+import { EmptyState, ErrorState, LoadingState, PageHeading, StatusBadge, VsIcon, type StatusTone, type VsIconName, PageGuide } from "../../shared";
 import { useJurisdiction } from "../../layout";
 import { AFTER_INSTITUTE, daysUntil, STAGE_CARD, STAGES, useSummary } from "./common";
 
@@ -68,6 +68,7 @@ export default function OfficerDashboard() {
         title={t("dash.title")}
         lead={t("dash.lead", { place: jurisdiction })}
       />
+      <PageGuide purpose={t("g.dash.purpose")} canDo={[t("g.dash.do1"), t("g.dash.do2"), t("g.dash.do3")]} next={t("g.dash.next")} />
       {error ? (
         <ErrorState reference={errorRequestId(error)} onRetry={reload} />
       ) : !summary ? (
@@ -96,6 +97,7 @@ export default function OfficerDashboard() {
               ))}
             </ul>
             <p className="vs-field-hint">{t("dash.countsNote")}</p>
+            <TermList keys={cardsFor(summary).map((c) => c.key)} />
           </section>
           <Deadlines summary={summary} />
         </>
@@ -160,5 +162,31 @@ function Deadlines({ summary }: { summary: WorklistSummary }) {
       )}
       <p className="vs-field-hint">{t("dash.announcementsNone")}</p>
     </section>
+  );
+}
+
+/** Plain meanings of the words on the count cards (cards are links, so no (i) buttons inside them). */
+function TermList({ keys }: { keys: string[] }) {
+  const { t } = useI18n();
+  const terms: Array<[string, MessageKey, MessageKey]> = [
+    ["returned", "o.term.returned", "tip.returned"],
+    ["flagged", "o.term.flagged", "tip.flagged"],
+    ["held", "o.term.held", "tip.held"],
+    ["ud", "o.term.unassigned", "tip.unassigned"],
+  ];
+  const shown = terms.filter(([k]) => keys.includes(k));
+  if (shown.length === 0) return null;
+  return (
+    <details className="o3-terms">
+      <summary>{t("o.termsTitle")}</summary>
+      <dl>
+        {shown.map(([k, term, tip]) => (
+          <div key={k}>
+            <dt>{t(term)}</dt>
+            <dd>{t(tip)}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }

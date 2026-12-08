@@ -15,6 +15,10 @@ import OfficerDashboard from "./screens/officer/Dashboard";
 import ApplicationsScreen from "./screens/officer/Applications";
 import ApplicationView from "./screens/officer/ApplicationView";
 import UnassignedScreen from "./screens/officer/Unassigned";
+import AwardsScreen from "./screens/s4/Awards";
+import GrievancesScreen from "./screens/s4/Grievances";
+import AuditActivityScreen from "./screens/s4/AuditActivity";
+import ReportsScreen from "./screens/s4/Reports";
 
 /**
  * Signed-in routes. While the session is being restored (page refresh) the
@@ -43,6 +47,8 @@ function Home() {
   // Reviewers (including the Ministry, which can also author schemes) start on their dashboard.
   const modules = modulesFor(me?.role);
   if (modules.includes("scrutiny")) return <Navigate to="/dashboard" replace />;
+  // Auditors start on the activity log and integrity check.
+  if (can(me?.role, "audit.verify")) return <Navigate to="/audit" replace />;
   const first = modules[0];
   return first ? <Navigate to={`/${first}`} replace /> : null;
 }
@@ -71,7 +77,11 @@ export default function App() {
               <Route path="scrutiny" element={<RequireModule permission="module.scrutiny"><ScrutinyWorkspace /></RequireModule>} />
               <Route path="fraud" element={<RequireModule permission="module.fraud"><FraudPanel /></RequireModule>} />
               <Route path="selection" element={<RequireModule permission="module.selection"><SelectionDashboard /></RequireModule>} />
-              <Route path="audit" element={<RequireModule permission="module.audit"><AuditInspector /></RequireModule>} />
+              <Route path="audit" element={<RequireModule permission="audit.verify"><AuditActivityScreen /></RequireModule>} />
+              <Route path="audit/access" element={<RequireModule permission="audit.logs"><AuditInspector /></RequireModule>} />
+              <Route path="awards" element={<RequireModule permission="module.selection"><AwardsScreen /></RequireModule>} />
+              <Route path="reports" element={<RequireModule permission="analytics.core"><ReportsScreen /></RequireModule>} />
+              <Route path="grievances" element={<RequireModule permission="module.grievances"><GrievancesScreen /></RequireModule>} />
               <Route path="studio" element={<RequireModule permission="module.studio"><SchemeStudio /></RequireModule>} />
               <Route path="analytics" element={<RequireModule permission="module.analytics"><AnalyticsScreen /></RequireModule>} />
               <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,6 +1,7 @@
 export * from "./components";
 export * from "./ConfirmDialog";
 export * from "./DataTable";
+export * from "./explain";
 export * from "./icons";
 export * from "./Logo";
 export * from "./shell";

@@ -653,3 +653,46 @@ button.vs-stepper-btn:hover { border-color: var(--vs-primary); }
   .vs-tabs { background: var(--vs-primary-dark); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .vs-card, .vs-tile, .vs-scheme-card, .vs-usercard, .vs-submenu, .vs-accordion-item { border-width: 2px; }
 }
+
+/* ------------------------------------------------------------ explain */
+/* PageGuide: "What this page is for". Open by default; can be folded away. */
+.vs-guide { border: 1px solid var(--vs-primary-line); border-left: 5px solid var(--vs-accent); border-radius: var(--vs-radius); background: #fff; }
+.vs-guide > summary { display: flex; align-items: center; gap: var(--vs-sp-2); min-height: var(--vs-tap); padding: var(--vs-sp-2) var(--vs-sp-4); cursor: pointer; font-weight: 700; color: var(--vs-primary); list-style: none; }
+.vs-guide > summary::-webkit-details-marker { display: none; }
+.vs-guide-chevron { margin-left: auto; transition: transform var(--vs-dur-1, .15s) ease; }
+.vs-guide[open] .vs-guide-chevron { transform: rotate(180deg); }
+.vs-guide-body { display: grid; gap: var(--vs-sp-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); padding: 0 var(--vs-sp-4) var(--vs-sp-4); font-size: var(--vs-fs-sm); }
+.vs-guide-body ul { margin: 0; padding-left: 1.15em; display: grid; gap: 2px; }
+.vs-guide-body p { margin: 0; }
+.vs-guide-purpose { font-size: var(--vs-fs-md); color: var(--vs-ink); }
+.vs-guide-label { margin: 0 0 2px; font-weight: 700; color: var(--vs-muted); font-size: var(--vs-fs-xs); text-transform: uppercase; letter-spacing: .04em; }
+
+/* HelpTip: (i) beside a term. */
+.vs-tip { display: inline-block; position: relative; vertical-align: middle; margin-left: 4px; }
+.vs-tip-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--vs-primary); cursor: pointer; vertical-align: middle; }
+.vs-tip-btn:hover, .vs-tip-btn[aria-expanded="true"] { background: var(--vs-primary-tint); }
+.vs-tip-body[hidden] { display: none; }
+.vs-tip-body { position: absolute; z-index: 30; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); width: max-content; max-width: min(300px, 80vw); padding: var(--vs-sp-2) var(--vs-sp-3); background: var(--vs-ink); color: #fff; border-radius: var(--vs-radius-sm); font-size: var(--vs-fs-sm); font-weight: 400; line-height: 1.45; text-transform: none; letter-spacing: 0; box-shadow: var(--vs-shadow-2, 0 4px 12px rgba(0,0,0,.2)); white-space: normal; }
+@media (max-width: 640px) { .vs-tip-body { position: fixed; left: 12px; right: 12px; top: auto; bottom: 16px; transform: none; max-width: none; width: auto; } }
+
+/* WhyLine: one sentence of reason. */
+.vs-why { display: flex; gap: 6px; align-items: flex-start; margin: 4px 0 0; font-size: var(--vs-fs-sm); color: var(--vs-muted); }
+.vs-why > .vs-icon { flex: none; margin-top: 2px; }
+.vs-why strong { color: var(--vs-ink); }
+.vs-why-amber > .vs-icon { color: var(--vs-amber); }
+.vs-why-red > .vs-icon { color: var(--vs-red); }
+
+/* StepGuide: what this step does and what to check first. */
+.vs-stepguide { border: 1px solid var(--vs-border); border-radius: var(--vs-radius); background: var(--vs-card); padding: var(--vs-sp-3) var(--vs-sp-4); display: grid; gap: var(--vs-sp-2); }
+.vs-stepguide p { margin: 0; }
+.vs-stepguide-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--vs-sp-2); }
+.vs-stepguide-num { font-size: var(--vs-fs-xs); font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--vs-primary); background: var(--vs-primary-tint); padding: 2px 8px; border-radius: 999px; }
+.vs-stepguide-title { font-weight: 700; font-size: var(--vs-fs-lg); }
+.vs-stepguide-text { color: var(--vs-ink); }
+.vs-stepguide-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--vs-fs-sm); }
+.vs-stepguide-checks li { display: flex; gap: 6px; align-items: flex-start; }
+.vs-stepguide-checks .vs-icon { color: var(--vs-green); flex: none; margin-top: 2px; }
+/* (i) inside a coloured table header: light on dark. */
+.vs-table th .vs-tip-btn { color: inherit; width: 24px; height: 24px; }
+.vs-table th .vs-tip-btn:hover, .vs-table th .vs-tip-btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.2); }
+.vs-table th .vs-tip-body { font-weight: 400; }

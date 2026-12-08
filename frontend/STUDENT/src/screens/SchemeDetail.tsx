@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { PageGuide } from "../shared";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { FormField } from "../api/responses";
 import { useAuth } from "../auth/AuthProvider";
@@ -85,6 +86,7 @@ export default function SchemeDetailScreen() {
         description={`${t("schemes.version", { n: scheme.version_no })} · ${schemeDates(scheme, i18n)}`}
         action={back}
       />
+      <PageGuide purpose={t("g.scheme.purpose")} canDo={[t("g.scheme.do1"), t("g.scheme.do2")]} next={t("g.scheme.next")} />
       <div className="scheme-card-actions detail-actions">
         <Button variant="secondary" onClick={() => navigate(`/?scheme=${enc}#checker`)}>{t("detail.checkThis")}</Button>
         <Button onClick={apply}>{t("detail.apply")} <Icon name="arrow" /></Button>

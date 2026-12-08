@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { PageGuide } from "../shared";
 import * as ep from "../api/endpoints";
 import type { AuditVerifyReport, AuthorizationDenial, ChainBreak, ChainReport, DocumentAccess, LegacyReport } from "../api/responses";
 import { useAuth } from "../auth/AuthProvider";
@@ -27,11 +28,12 @@ export default function AuditInspector() {
   const verify = () => void runner.run(async () => setReport(await ep.verifyAuditChain()));
 
   return <div className="screen audit-screen">
-    <div className="page-header compact"><div><div className="page-title">{t("audit.title")}</div></div>
+    <div className="page-header compact"><div><h1 className="page-title">{t("audit.title")}</h1></div>
       <div className="header-actions audit-header-actions">
         {canVerify && <Action variant="primary" icon="refresh" disabled={runner.busy} onClick={verify}>{runner.busy ? t("audit.verifying") : t("audit.verify")}</Action>}
       </div>
     </div>
+    <PageGuide purpose={t("g.access.purpose")} canDo={[t("g.access.do1"), t("g.access.do2")]} next={t("g.access.next")} />
     <ErrorNote error={runner.error} />
     {canVerify && !report && !runner.busy && <Note tone="info" title={t("audit.notRun")}>{t("audit.notRunText")}</Note>}
     {!canVerify && <Note tone="info">{t("audit.verifyRoles")}</Note>}

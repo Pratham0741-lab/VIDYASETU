@@ -4,7 +4,7 @@ import * as ep from "../../api/endpoints";
 import type { Application, Grievance, GrievanceStatus } from "../../api/responses";
 import { useI18n, type MessageKey } from "../../i18n";
 import { errorRequestId, errorText } from "../../i18n/errors";
-import { ConfirmDialog, EmptyState, ErrorState, LoadingState, PageHeading, StatusBadge, useToast, type StatusTone } from "../../shared";
+import { ConfirmDialog, EmptyState, ErrorState, LoadingState, PageHeading, StatusBadge, useToast, type StatusTone, PageGuide } from "../../shared";
 
 const STATUS: Record<GrievanceStatus, { tone: StatusTone; key: MessageKey }> = {
   OPEN: { tone: "blue", key: "griev.status.OPEN" },
@@ -73,6 +73,7 @@ export default function GrievancesScreen() {
   return (
     <div className="screen-s2">
       <PageHeading title={t("nav.grievanceTab")} lead={t("griev.lead")} />
+      <PageGuide purpose={t("g.griev.purpose")} canDo={[t("g.griev.do1"), t("g.griev.do2")]} next={t("g.griev.next")} />
       {error ? (
         <ErrorState reference={errorRequestId(error)} onRetry={() => void load()} />
       ) : !apps || !list ? (

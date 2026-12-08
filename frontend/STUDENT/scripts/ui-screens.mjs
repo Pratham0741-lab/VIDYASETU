@@ -100,6 +100,15 @@ const STAGES = {
     { name: "profile", path: "/profile", as: applicant },
     { name: "grievances", path: "/grievances", as: applicant, before: settle },
   ],
+  stage4: [
+    { name: "guide-schemes", path: "/schemes", before: settle },
+    { name: "guide-eligibility", path: "/eligibility", before: settle },
+    { name: "guide-track", path: "/track", before: settle },
+    { name: "guide-my-applications", path: "/dashboard", as: RETURNED, before: settle },
+    { name: "guide-status-returned", path: "/dashboard", as: RETURNED, before: openFirstStatus },
+    { name: "guide-apply-step1", path: "/apply?new=1", as: applicant, before: async (p) => (await chooseFirstScheme(p), await settle(p)) },
+    { name: "guide-documents", path: "/documents", as: RETURNED, before: settle },
+  ],
 };
 
 async function settle(page) {

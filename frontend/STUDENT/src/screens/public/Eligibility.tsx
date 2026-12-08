@@ -15,7 +15,7 @@ import {
   StatusBadge,
   useSubmitOnce,
   VsIcon,
-  type StatusTone,
+  type StatusTone, PageGuide
 } from "../../shared";
 
 const TONE: Record<string, StatusTone> = { ELIGIBLE: "green", INELIGIBLE: "red", INDETERMINATE: "amber" };
@@ -73,6 +73,7 @@ export default function EligibilityScreen() {
   return (
     <div className="vs-container">
       <PageHeading title={t("elig.title")} lead={t("elig.lead")} />
+      <PageGuide purpose={t("g.elig.purpose")} canDo={[t("g.elig.do1"), t("g.elig.do2")]} next={t("g.elig.next")} />
       <div className="vs-two-col" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.6fr)" }}>
         <form className="vs-card" onSubmit={submit} aria-labelledby="elig-form-title" noValidate>
           <h2 id="elig-form-title" className="vs-card-title">

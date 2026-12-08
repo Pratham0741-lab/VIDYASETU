@@ -105,10 +105,32 @@ const TABS: TabDef[] = [
       { to: "/fraud", label: "module.fraud", permission: "module.fraud" },
     ],
   },
-  { key: "tab.awards", icon: "rupee", pages: [{ to: "/selection", label: "module.selection", permission: "module.selection" }] },
+  {
+    key: "tab.awards",
+    icon: "rupee",
+    pages: [
+      { to: "/awards", label: "sub.awards", permission: "module.selection" },
+      { to: "/selection", label: "sub.listApprovals", permission: "module.selection" },
+    ],
+  },
   { key: "tab.schemes", icon: "edit", pages: [{ to: "/studio", label: "module.studio", permission: "module.studio" }] },
-  { key: "tab.reports", icon: "search", pages: [{ to: "/analytics", label: "module.analytics", permission: "module.analytics" }] },
-  { key: "tab.audit", icon: "shield", pages: [{ to: "/audit", label: "module.audit", permission: "module.audit" }] },
+  {
+    key: "tab.reports",
+    icon: "search",
+    pages: [
+      { to: "/reports", label: "sub.reports", permission: "analytics.core" },
+      { to: "/analytics", label: "sub.analytics", permission: "module.analytics" },
+    ],
+  },
+  {
+    key: "tab.audit",
+    icon: "shield",
+    pages: [
+      { to: "/audit", label: "sub.auditActivity", permission: "audit.verify" },
+      { to: "/audit/access", label: "sub.auditAccess", permission: "audit.logs" },
+    ],
+  },
+  { key: "tab.grievances", icon: "megaphone", pages: [{ to: "/grievances", label: "tab.grievances", permission: "module.grievances" }] },
 ];
 
 /** The first path segment of a page ("/unassigned/district" -> "/unassigned"). */

@@ -7,6 +7,7 @@ const INO = "ino.jh-gum-01.demo@example.org";
 const DNO = "dno.gumla.demo@example.org";
 const SNO = "sno.jharkhand.demo@example.org";
 const MIN = "ministry.demo@example.org";
+const AUD = "auditor.jharkhand.demo@example.org";
 
 const STAGES = {
   stage1: [
@@ -59,11 +60,36 @@ const STAGES = {
     { name: "unassigned-district", path: "/unassigned/district", as: SNO, before: settle },
     { name: "unassigned-institution", path: "/unassigned/institution", as: MIN, before: settle },
   ],
+  stage4: [
+    { name: "awards-run", path: "/awards?scheme=NFST&year=2025-26", as: MIN, before: settle },
+    { name: "awards-merit", path: "/awards?scheme=NFST&year=2025-26&step=1", as: MIN, before: settle },
+    { name: "awards-sanction", path: "/awards?scheme=NFST&year=2025-26&step=2", as: MIN, before: settle },
+    { name: "awards-payment", path: "/awards?scheme=NFST&year=2025-26&step=3", as: MIN, before: settle },
+    { name: "awards-status", path: "/awards?scheme=NFST&year=2025-26&step=4", as: MIN, before: settle },
+    { name: "awards-state-dbt", path: "/awards?scheme=POST_MATRIC&year=2025-26&step=3", as: MIN, before: settle },
+    { name: "schemes-basics", path: "/studio?scheme=NFST&v=1&step=0", as: MIN, before: settle },
+    { name: "schemes-rules", path: "/studio?scheme=NFST&v=1&step=1", as: MIN, before: settle },
+    { name: "schemes-documents", path: "/studio?scheme=NFST&v=1&step=2", as: MIN, before: settle },
+    { name: "schemes-dates", path: "/studio?scheme=NFST&v=1&step=3", as: MIN, before: settle },
+    { name: "reports-district", path: "/reports", as: MIN, before: settle },
+    { name: "reports-scheme", path: "/reports?view=scheme", as: MIN, before: settle },
+    { name: "reports-amount", path: "/reports?view=amount", as: MIN, before: settle },
+    { name: "grievances", path: "/grievances?status=ALL", as: SNO, before: settle },
+    { name: "audit-verified", path: "/audit", as: AUD, before: verifyChain },
+    { name: "audit-access", path: "/audit/access", as: MIN, before: settle },
+    { name: "dashboard-guide-state", path: "/dashboard", as: SNO, before: settle },
+  ],
 };
 
 async function settle(page) {
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(600);
+}
+async function verifyChain(page) {
+  await settle(page);
+  await page.getByRole("button", { name: "Verify integrity" }).click();
+  await page.locator(".o3-verdict").waitFor({ timeout: 60000 });
+  await page.waitForTimeout(400);
 }
 async function openFirst(page) {
   await settle(page);

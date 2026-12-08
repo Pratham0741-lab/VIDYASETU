@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { PageGuide } from "../shared";
 import { useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import type {
@@ -139,6 +140,7 @@ export default function ScrutinyWorkspace() {
         {canAct && <Action variant={showBulk ? "primary" : "secondary"} icon="check" onClick={() => setShowBulk((s) => !s)}>{t("bulk.open", { n: checked.length })}</Action>}
       </div>
     </div>
+    <PageGuide purpose={t("g.scrutiny.purpose")} canDo={[t("g.scrutiny.do1"), t("g.scrutiny.do2"), t("g.scrutiny.do3")]} next={t("g.scrutiny.next")} />
     <ErrorNote error={loader.error} />
     {showBulk && canAct && <BulkPanel ids={checked} rows={rows} onDone={load} />}
     {queue?.unassigned && queue.unassigned.count > 0 && <UnassignedPanel items={queue.unassigned.applications} onOpen={(id) => setParam("app", id)} />}

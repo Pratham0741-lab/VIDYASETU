@@ -23,6 +23,8 @@ import {
   useToast,
   VsIcon,
   type StatusTone,
+  PageGuide,
+  StepGuide,
 } from "../../shared";
 import { DocumentChecklist } from "./documents";
 
@@ -122,6 +124,14 @@ function profileApplicant(p: ApplicantProfile | null): Record<string, unknown> {
 }
 
 const STEPS: MessageKey[] = ["apply2.step.personal", "apply2.step.academic", "apply2.step.bank", "apply2.step.declaration"];
+/** UI Stage 4 explainability: what each step is for, and what to check before going on. */
+const STEP_TEXT: MessageKey[] = ["sg.personal.text", "sg.academic.text", "sg.bank.text", "sg.declaration.text"];
+const STEP_CHECKS: MessageKey[][] = [
+  ["sg.personal.c1", "sg.personal.c2"],
+  ["sg.academic.c1", "sg.academic.c2"],
+  ["sg.bank.c1", "sg.bank.c2"],
+  ["sg.declaration.c1", "sg.declaration.c2"],
+];
 
 export default function ApplyWizardScreen() {
   const i18n = useI18n();
@@ -312,13 +322,15 @@ export default function ApplyWizardScreen() {
           </button>
         }
       />
+      <PageGuide purpose={t("g.apply.purpose")} canDo={[t("g.apply.do1"), t("g.apply.do2"), t("g.apply.do3")]} next={t("g.apply.next")} />
       {draft && <p className="vs-field-hint s2-gap">{t("apply2.draftFrom", { date: formatDate(draft.updated_at, true) })}</p>}
       <Stepper steps={STEPS.map((k) => t(k))} current={step} onSelect={goTo} />
 
       <form className="vs-card vs-card-white s2-step" onSubmit={onSubmit} noValidate aria-labelledby="s2-step-title">
-        <h2 id="s2-step-title" className="vs-card-title">
+        <h2 id="s2-step-title" className="vs-sr-only">
           {t(STEPS[step])}
         </h2>
+        <StepGuide step={step + 1} total={STEPS.length} title={t(STEPS[step])} text={t(STEP_TEXT[step])} checks={STEP_CHECKS[step].map((k) => t(k))} />
 
         {step === 0 && (
           <>
@@ -635,6 +647,7 @@ function ChooseScheme({ schemes, check, onChoose }: { schemes: SchemeEntry[]; ch
   return (
     <div className="screen-s2">
       <PageHeading title={t("apply2.chooseTitle")} lead={t("apply2.chooseLead")} />
+      <PageGuide purpose={t("g.applyChoose.purpose")} canDo={[t("g.applyChoose.do1"), t("g.applyChoose.do2")]} next={t("g.applyChoose.next")} />
       {schemes.length === 0 ? (
         <EmptyState title={t("apply2.noSchemes")} />
       ) : (

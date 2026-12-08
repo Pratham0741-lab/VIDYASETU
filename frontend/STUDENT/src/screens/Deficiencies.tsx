@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { PageGuide } from "../shared";
 import { useNavigate } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import type { DeficiencyItem, DeficiencyList, ResubmitResult } from "../api/responses";
@@ -155,6 +156,7 @@ export default function DeficiencyScreen() {
         description={t("def.description")}
         action={deadline ? <div className={`deadline-box ${daysLeft !== null && daysLeft < 0 ? "is-overdue" : ""}`}><span>{t("def.respondBy")}</span><strong><time dateTime={deadline}>{formatDate(deadline, true)}</time></strong></div> : undefined}
       />
+      <PageGuide purpose={t("g.def.purpose")} canDo={[t("g.def.do1"), t("g.def.do2"), t("g.def.do3")]} next={t("g.def.next")} />
       <ApplicationPicker apps={apps} selected={selected} onSelect={select} />
       <ErrorNote error={appsError || error} />
       {localError && <div className="alert-danger" role="alert"><Icon name="warning" /><div><strong>{localError}</strong></div></div>}

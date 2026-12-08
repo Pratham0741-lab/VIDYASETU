@@ -5,7 +5,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
 import { errorText } from "../../i18n/errors";
 import { categoryLabel } from "../../i18n/labels";
-import { ConfirmDialog, LoadingState, Notice, PageHeading, useToast, VsIcon } from "../../shared";
+import { ConfirmDialog, LoadingState, Notice, PageHeading, useToast, VsIcon, PageGuide } from "../../shared";
 
 const PHONE = /^\+?[0-9][0-9 -]{5,19}$/;
 
@@ -56,6 +56,7 @@ export default function MyProfileScreen() {
   return (
     <div className="screen-s2">
       <PageHeading title={t("nav.myProfile")} lead={t("profile.lead")} />
+      <PageGuide purpose={t("g.profile.purpose")} canDo={[t("g.profile.do1"), t("g.profile.do2")]} next={t("g.profile.next")} />
       <div className="vs-two-col">
         <section className="vs-card vs-card-white" aria-labelledby="pf-details">
           <h2 id="pf-details" className="vs-card-title">

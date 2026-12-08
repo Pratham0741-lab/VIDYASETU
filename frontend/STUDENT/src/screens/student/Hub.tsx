@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/AuthProvider";
 import { useI18n, type MessageKey } from "../../i18n";
-import { PageHeading, VsIcon, type VsIconName } from "../../shared";
+import { PageHeading, VsIcon, type VsIconName, PageGuide } from "../../shared";
 
 interface Card {
   key: string;
@@ -29,6 +29,7 @@ export default function HubScreen() {
   return (
     <div className="vs-container">
       <PageHeading title={t("hub.title")} lead={t("hub.lead")} />
+      <PageGuide purpose={t("g.hub.purpose")} canDo={[t("g.hub.do1"), t("g.hub.do2")]} next={t("g.hub.next")} />
       <ul className="vs-tiles s2-hub">
         {cards.map((c) => (
           <li key={c.key}>

@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useI18n } from "../../i18n";
 import { errorRequestId } from "../../i18n/errors";
 import { incomeLimit, useSchemeCatalogue } from "../../schemes";
-import { EmptyState, ErrorState, LoadingState, PageHeading, StatusBadge, VsIcon } from "../../shared";
+import { EmptyState, ErrorState, LoadingState, PageHeading, StatusBadge, VsIcon, PageGuide } from "../../shared";
 
 /** Public scheme list (UI redesign, Stage 1). */
 export default function SchemeListScreen() {
@@ -59,6 +59,7 @@ export default function SchemeListScreen() {
   return (
     <div className="vs-container">
       <PageHeading title={t("plist.title")} lead={t("plist.lead")} />
+      <PageGuide purpose={t("g.plist.purpose")} canDo={[t("g.plist.do1"), t("g.plist.do2")]} next={t("g.plist.next")} />
       {body}
     </div>
   );

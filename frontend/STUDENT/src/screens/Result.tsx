@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PageGuide } from "../shared";
 import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import type { Grievance, SelectionResult } from "../api/responses";
@@ -99,6 +100,7 @@ export default function MeritScreen() {
         title={outcome ? tk(`result.title.${outcome}`, outcome) : t("result.titleNone")}
         description={list ? tk(`result.list.${list.status}`, list.status) : t("result.descriptionNone")}
       />
+      <PageGuide purpose={t("g.result.purpose")} canDo={[t("g.result.do1"), t("g.result.do2")]} next={t("g.result.next")} />
       <ApplicationPicker apps={apps} selected={selected} onSelect={select} />
       <ErrorNote error={appsError || error} />
       {apps && !selected && <InfoNote title={t("dash.noAppTitle")} text={t("dash.noAppText")} />}

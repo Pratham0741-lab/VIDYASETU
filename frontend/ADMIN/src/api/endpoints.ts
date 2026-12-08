@@ -6,6 +6,7 @@
 import { api, clearTokens, getRefreshToken, requestBlob, setTokens } from './client';
 import type {
   AnalyticsQuery,
+  AuditEventsQuery,
   ApproveListDto,
   CreateDraftDto,
   CreateSchemeDto,
@@ -65,6 +66,11 @@ import type {
   SelectionListDetail,
   TokenPair,
   TransitionResult,
+  AuditEventsPage,
+  Disbursement,
+  Grievance,
+  RunSelectionResult,
+  SelectionPage,
 } from './responses';
 
 const enc = encodeURIComponent;
@@ -165,7 +171,7 @@ export const listDocumentAccess = (query?: DocumentAccessQuery) =>
 
 // ------------------------------------------------------------- analytics
 export const getFraudAnalytics = (query: AnalyticsQuery) => api.get<FraudAnalytics>('/analytics/fraud', { query: q(query) });
-export type AnalyticsName = 'funnel' | 'sla' | 'verification-quality';
+export type AnalyticsName = 'funnel' | 'sla' | 'verification-quality' | 'jurisdiction' | 'schemes' | 'disbursements';
 export const getAnalytics = (name: AnalyticsName, query: AnalyticsQuery) =>
   api.get<AnalyticsView>(`/analytics/${name}`, { query: q(query) });
 /** Fairness is per scheme and academic year (no date window). */
@@ -190,5 +196,29 @@ export const retireSchemeVersion = (code: string, v: number) =>
   api.post<SchemeVersionFull>(`${versionPath(code, v)}/retire`);
 export const diffSchemeVersions = (code: string, from: number, to: number) =>
   api.get<SchemeDiff>(`${schemePath(code)}/diff`, { query: { from: String(from), to: String(to) } });
+
+// ------------------------------------------------------- UI Stage 4
+export const listSelections = (scheme: string, academicYear: string) =>
+  api.get<SelectionPage>('/selections', { query: { scheme, academic_year: academicYear, page_size: '100' } });
+export const runSelection = (scheme: string, academicYear: string, dryRun: boolean) =>
+  api.post<RunSelectionResult>(`/schemes/${enc(scheme)}/academic-years/${enc(academicYear)}/run-selection`, { dry_run: dryRun });
+export const confirmSelection = (id: string, overrideReason?: string) =>
+  api.post<unknown>(`/selections/${enc(id)}/confirm`, overrideReason ? { override_reason: overrideReason } : {});
+export const generateSanctionOrder = (id: string) => api.post<{ id: string }>(`/selections/${enc(id)}/sanction-order`);
+export const createDisbursements = (selectionId: string) => api.post<unknown>(`/selections/${enc(selectionId)}/disbursements`);
+export const listDisbursements = (applicationId: string) =>
+  api.get<Disbursement[]>(`/applications/${enc(applicationId)}/disbursements`);
+export const initiateDisbursement = (id: string) => api.post<Disbursement>(`/disbursements/${enc(id)}/initiate`);
+export const reconcileDisbursement = (id: string) => api.post<Disbursement>(`/disbursements/${enc(id)}/reconcile`);
+
+export const listGrievances = (status?: string) => api.get<Grievance[]>('/grievances', { query: status ? { status } : undefined });
+export const startGrievance = (id: string) => api.post<Grievance>(`/grievances/${enc(id)}/start`);
+export const resolveGrievance = (id: string, outcome: 'RESOLVED' | 'REJECTED', note: string) =>
+  api.post<Grievance>(`/grievances/${enc(id)}/resolve`, { outcome, note });
+
+export const listAuditEvents = (query: AuditEventsQuery) => api.get<AuditEventsPage>('/audit/events', { query: q(query) });
+/** CSV/XLSX/PDF export of an analytics view (same filters as the view). */
+export const exportAnalytics = (name: string, format: 'csv' | 'xlsx' | 'pdf', query: AnalyticsQuery) =>
+  requestBlob(`/analytics/${enc(name)}/export.${format}`, { query: q(query) });
 
 export { clearTokens };

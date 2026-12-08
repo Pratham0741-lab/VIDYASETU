@@ -5,7 +5,7 @@ import type { DeficiencyList } from "../../api/responses";
 import { useMyApplications } from "../../applications";
 import { useI18n } from "../../i18n";
 import { errorRequestId } from "../../i18n/errors";
-import { EmptyState, ErrorState, LoadingState, Notice, PageHeading, StatusBadge } from "../../shared";
+import { EmptyState, ErrorState, LoadingState, Notice, PageHeading, StatusBadge, PageGuide } from "../../shared";
 import { DocumentChecklist } from "./documents";
 import { stageBadge } from "./status";
 
@@ -41,6 +41,7 @@ export default function MyDocumentsScreen() {
   return (
     <div className="screen-s2">
       <PageHeading title={t("nav.myDocuments")} lead={t("docs.lead")} />
+      <PageGuide purpose={t("g.docs.purpose")} canDo={[t("g.docs.do1"), t("g.docs.do2")]} next={t("g.docs.next")} />
       {error ? (
         <ErrorState reference={errorRequestId(error)} onRetry={() => void reload()} />
       ) : !apps ? (

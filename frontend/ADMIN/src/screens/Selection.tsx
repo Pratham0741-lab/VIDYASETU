@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { PageGuide } from "../shared";
 import { useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { ApiError } from "../api/client";
@@ -48,6 +49,7 @@ export default function SelectionDashboard() {
       <div><div className="page-title">{t("selection.title")}</div><div className="page-subtitle">{t("selection.subtitle")}</div></div>
       <div className="header-actions"><Action icon="refresh" onClick={load}>{t("common.refresh")}</Action></div>
     </div>
+    <PageGuide purpose={t("g.selection.purpose")} canDo={[t("g.selection.do1"), t("g.selection.do2"), t("g.selection.do3")]} next={t("g.selection.next")} />
     <ErrorNote error={loader.error} />
     <section className="card table-card">
       <div className="table-toolbar"><div><div className="section-title">{t("selection.lists")}</div><div className="section-description">{t("selection.listsNote")}</div></div></div>

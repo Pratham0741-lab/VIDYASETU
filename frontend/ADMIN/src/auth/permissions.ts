@@ -45,7 +45,8 @@ export type Permission =
   | 'studio.publish'
   | 'analytics.core'
   | 'analytics.fairness'
-  | 'worklist.unassigned';
+  | 'worklist.unassigned'
+  | 'module.grievances';
 
 const REVIEWERS: AppRole[] = ['MINISTRY_OFFICER', 'STATE_NODAL_OFFICER', 'DISTRICT_NODAL_OFFICER', 'INSTITUTE_NODAL_OFFICER'];
 const LOG_READERS: AppRole[] = ['MINISTRY_OFFICER', 'SUPER_ADMIN', 'STATE_NODAL_OFFICER', 'DISTRICT_NODAL_OFFICER', 'AUDITOR'];
@@ -78,6 +79,8 @@ export const PERMISSIONS: Record<Permission, readonly AppRole[]> = {
   'analytics.fairness': FAIRNESS,
   // backend workflow.service UNASSIGNED_VIEWERS (GET /officer/applications?unassigned=...)
   'worklist.unassigned': ['STATE_NODAL_OFFICER', 'MINISTRY_OFFICER'],
+  // backend post-selection GrievanceController: GET /grievances, start, resolve (REVIEWER_ROLES)
+  'module.grievances': REVIEWERS,
 };
 
 export function can(role: AppRole | null | undefined, permission: Permission): boolean {

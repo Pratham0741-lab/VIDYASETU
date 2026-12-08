@@ -84,7 +84,57 @@
   .o3-search { grid-column: auto; }
   /* index.css fixes td at 57px; stacked cells are grids, so let them grow. */
   .screen-o3 .vs-table td { height: auto; }
+  .screen-o3 .o3-table th[scope="row"] { display: grid; grid-template-columns: 40% minmax(0, 1fr); gap: var(--vs-sp-2); padding: 10px 12px; border-top: 0; }
+  .screen-o3 .o3-table th[scope="row"]::before { content: attr(data-label); font-weight: 700; color: var(--vs-muted); }
   .o3-actionbar-buttons, .o3-actionbar-buttons .vs-btn { width: 100%; }
   .o3-actionbar-buttons .vs-btn { justify-content: center; }
   .o3-checks th[scope="row"] { display: block; width: 100%; }
 }
+
+/* ------------------------------------------------ UI Stage 4 */
+.o3-h2 { margin: 0 0 var(--vs-sp-2); font-size: var(--vs-fs-lg); font-weight: 700; display: flex; align-items: center; gap: 4px; }
+.o3-step { display: flex; flex-direction: column; gap: var(--vs-sp-3); }
+.o3-actions { display: flex; flex-wrap: wrap; gap: var(--vs-sp-2); align-items: center; }
+.o3-stepnav { justify-content: space-between; }
+.o3-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--vs-sp-2); }
+.o3-toolbar p { margin: 0; font-weight: 600; }
+.o3-two { display: grid; gap: var(--vs-sp-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.o3-plain { margin: 0; padding-left: 1.15em; }
+.o3-kpis { display: flex; flex-wrap: wrap; gap: var(--vs-sp-5); margin: 0; }
+.o3-kpis strong { font-size: var(--vs-fs-xl); color: var(--vs-primary); margin-right: 4px; font-variant-numeric: tabular-nums; }
+.o3-quote { margin: 0; padding: var(--vs-sp-2) var(--vs-sp-3); border-left: 4px solid var(--vs-border-strong); background: var(--vs-card); border-radius: 0 var(--vs-radius-sm) var(--vs-radius-sm) 0; overflow-wrap: anywhere; white-space: pre-line; }
+.o3-mono { font-family: var(--font-mono, ui-monospace, monospace); }
+.o3-export { align-self: end; }
+
+/* Integrity verdict: big, unmistakable, colour plus words. */
+.o3-verify { display: flex; flex-direction: column; gap: var(--vs-sp-3); }
+.o3-verify p { margin: 0; }
+.o3-verdict { display: flex; gap: var(--vs-sp-3); align-items: flex-start; padding: var(--vs-sp-4); border-radius: var(--vs-radius); border: 2px solid; }
+.o3-verdict.is-pass { background: var(--vs-green-tint); border-color: var(--vs-green); }
+.o3-verdict.is-pass > .vs-icon { color: var(--vs-green); }
+.o3-verdict.is-fail { background: var(--vs-red-tint); border-color: var(--vs-red); }
+.o3-verdict.is-fail > .vs-icon { color: var(--vs-red); }
+.o3-verdict-title { font-size: var(--vs-fs-lg); font-weight: 800; }
+.o3-verdict.is-pass .o3-verdict-title { color: var(--vs-green); }
+.o3-verdict.is-fail .o3-verdict-title { color: var(--vs-red); }
+
+/* Simple bar chart (the table below carries the same numbers for screen readers). */
+.o3-bars { list-style: none; margin: var(--vs-sp-2) 0 var(--vs-sp-4); padding: 0; display: grid; gap: var(--vs-sp-2); }
+.o3-bars li { display: grid; grid-template-columns: minmax(90px, 28%) 1fr minmax(64px, auto); align-items: center; gap: var(--vs-sp-2); font-size: var(--vs-fs-sm); }
+.o3-bar-label { overflow-wrap: anywhere; font-weight: 600; }
+.o3-bar-track { height: 14px; background: var(--vs-grey-tint); border-radius: 999px; overflow: hidden; }
+.o3-bar-fill { display: block; height: 100%; background: var(--vs-primary); border-radius: 999px; }
+.o3-bar-fill.is-masked { background: repeating-linear-gradient(45deg, var(--vs-border-strong) 0 4px, transparent 4px 8px); }
+.o3-bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+.o3-table th[scope="row"] { background: transparent; color: var(--vs-ink); font-weight: 600; white-space: normal; text-align: left; vertical-align: top; }
+.o3-table th[scope="row"] .o3-sub { font-weight: 400; }
+@media (max-width: 640px) {
+  .o3-bars li { grid-template-columns: 1fr auto; }
+  .o3-bar-track { grid-column: 1 / -1; grid-row: 2; }
+  .o3-stepnav .vs-btn { flex: 1; justify-content: center; }
+}
+.o3-terms { margin-top: var(--vs-sp-2); font-size: var(--vs-fs-sm); }
+.o3-terms > summary { cursor: pointer; font-weight: 700; color: var(--vs-primary); min-height: var(--vs-tap); display: flex; align-items: center; }
+.o3-terms dl { margin: 0; display: grid; gap: var(--vs-sp-2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.o3-terms dt { font-weight: 700; }
+.o3-terms dd { margin: 0; color: var(--vs-muted); }

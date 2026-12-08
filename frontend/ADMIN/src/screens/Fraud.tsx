@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { PageGuide } from "../shared";
 import { useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import type { Cell, FraudAnalytics, FraudFlag, FraudFlags, QueueItem, Severity } from "../api/responses";
@@ -133,6 +134,7 @@ export default function FraudPanel() {
         {canAct && <Action variant="primary" icon="refresh" disabled={!selectedId} title={!selectedId ? t("fraud.selectFirst") : undefined} onClick={() => setCheckRunning((n) => n + 1)}>{t("fraud.runCheck")}</Action>}
       </div>
     </div>
+    <PageGuide purpose={t("g.fraud.purpose")} canDo={[t("g.fraud.do1"), t("g.fraud.do2"), t("g.fraud.do3")]} next={t("g.fraud.next")} />
 
     <FraudMetrics data={metrics} error={metricsRunner.error} busy={metricsRunner.busy} win={win} />
 

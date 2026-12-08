@@ -669,3 +669,123 @@ export interface Institution {
   state: string;
   district: string;
 }
+
+// ------------------------------------------------------- UI Stage 4
+/** GET /selections (selection-review): one row per selection of a scheme and year. */
+export interface SelectionRow {
+  selection_id: string;
+  application_id: string;
+  application_no: string;
+  current_stage: string;
+  merit_rank: number | null;
+  vertical_category: string | null;
+  is_female_reserved: boolean;
+  is_pwd_reserved: boolean;
+  selection_basis: string | null;
+  selection_run_id: string;
+  selection_status: string;
+  confirmed_at: string | null;
+  score: { score_type: string; score_value: number | string | null } | null;
+}
+export interface SelectionPage {
+  scheme: string;
+  academic_year: string;
+  page: number;
+  page_size: number;
+  total: number;
+  selections: SelectionRow[];
+}
+
+/** POST /schemes/:code/academic-years/:year/run-selection */
+export interface RunSelectionResult {
+  scheme_code: string;
+  academic_year: string;
+  dry_run: boolean;
+  selection_run_id: string | null;
+  message?: string;
+  selected: Array<{ application_id: string; application_no: string; merit_rank: number | null; vertical_category: string | null }>;
+  not_selected: Array<{ application_id: string; application_no: string; reason: string }>;
+  held: unknown[];
+}
+
+/** GET /applications/:id/disbursements: one instalment. */
+export interface Disbursement {
+  id: string;
+  installment_no: number;
+  academic_year: string | null;
+  component_type: string | null;
+  amount: number | string;
+  currency: string;
+  scheduled_date: string | null;
+  status: string;
+  transaction_reference: string | null;
+  disbursed_at: string | null;
+  failure_reason: string | null;
+}
+
+/** GET /grievances */
+export interface Grievance {
+  id: string;
+  application_id: string;
+  subject_type: string;
+  description: string;
+  status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'REJECTED' | string;
+  status_entered_at: string;
+  sla_due_at: string | null;
+  resolution_note: string | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
+/** GET /audit/events */
+export interface AuditEvent {
+  seq: string | null;
+  created_at: string;
+  area: string;
+  action: string;
+  actor_type: string | null;
+  actor_role: string | null;
+  application_id: string | null;
+  application_no: string | null;
+  detail: Record<string, string>;
+  record_hash: string;
+}
+export interface AuditEventsPage {
+  total: number;
+  page: number;
+  page_size: number;
+  areas: string[];
+  items: AuditEvent[];
+}
+
+/** Analytics views used by Reports. Counts may be "<5" or "suppressed" (privacy). */
+export type MaskedCount = number | string | null;
+export interface DistrictRow {
+  state: string;
+  district: string;
+  applications: MaskedCount;
+  under_review: MaskedCount;
+  approved: MaskedCount;
+  selected: MaskedCount;
+  rejected: MaskedCount;
+  paid_amount_inr: MaskedCount;
+}
+export interface SchemeReportRow {
+  scheme_code: string;
+  academic_year: string;
+  disbursement_mode: string;
+  applications: MaskedCount;
+  under_review: MaskedCount;
+  approved: MaskedCount;
+  selected: MaskedCount;
+  rejected: MaskedCount;
+  held: MaskedCount;
+}
+export interface AmountRow {
+  scheme_code: string;
+  currency?: string;
+  status?: string;
+  instalments: MaskedCount;
+  applications: MaskedCount;
+  amount: MaskedCount;
+}

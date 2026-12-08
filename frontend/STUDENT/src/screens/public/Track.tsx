@@ -4,7 +4,7 @@ import { trackApplication } from "../../api/endpoints";
 import type { TrackResult, TrackStepKey } from "../../api/responses";
 import { useI18n, type MessageKey } from "../../i18n";
 import { errorRequestId } from "../../i18n/errors";
-import { ErrorState, LoadingState, Notice, PageHeading, ProgressTimeline, useSubmitOnce } from "../../shared";
+import { ErrorState, LoadingState, Notice, PageHeading, ProgressTimeline, useSubmitOnce, PageGuide } from "../../shared";
 
 const STEP_LABEL: Record<TrackStepKey, MessageKey> = {
   SUBMITTED: "stage.submitted",
@@ -56,6 +56,7 @@ export default function TrackScreen() {
   return (
     <div className="vs-container">
       <PageHeading title={t("track.title")} lead={t("track.lead")} />
+      <PageGuide purpose={t("g.track.purpose")} canDo={[t("g.track.do1"), t("g.track.do2")]} next={t("g.track.next")} />
       <form className="vs-card" onSubmit={submit} noValidate style={{ maxWidth: 720 }}>
         <div className="vs-field">
           <label htmlFor="track-no">{t("track.number")}</label>

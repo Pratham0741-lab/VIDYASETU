@@ -1,0 +1,240 @@
+[
+  {
+    "screen": "awards-run",
+    "width": 1440,
+    "file": "awards-run-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "awards-merit",
+    "width": 1440,
+    "file": "awards-merit-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "awards-sanction",
+    "width": 1440,
+    "file": "awards-sanction-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "awards-payment",
+    "width": 1440,
+    "file": "awards-payment-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "awards-status",
+    "width": 1440,
+    "file": "awards-status-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "awards-state-dbt",
+    "width": 1440,
+    "file": "awards-state-dbt-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "schemes-basics",
+    "width": 1440,
+    "file": "schemes-basics-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "schemes-rules",
+    "width": 1440,
+    "file": "schemes-rules-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "schemes-documents",
+    "width": 1440,
+    "file": "schemes-documents-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "schemes-dates",
+    "width": 1440,
+    "file": "schemes-dates-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "reports-district",
+    "width": 1440,
+    "file": "reports-district-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "reports-scheme",
+    "width": 1440,
+    "file": "reports-scheme-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "reports-amount",
+    "width": 1440,
+    "file": "reports-amount-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "grievances",
+    "width": 1440,
+    "file": "grievances-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "audit-verified",
+    "width": 1440,
+    "file": "audit-verified-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "audit-access",
+    "width": 1440,
+    "file": "audit-access-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "dashboard-guide-state",
+    "width": 1440,
+    "file": "dashboard-guide-state-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "awards-run",
+    "width": 390,
+    "file": "awards-run-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "awards-merit",
+    "width": 390,
+    "file": "awards-merit-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "awards-sanction",
+    "width": 390,
+    "file": "awards-sanction-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "awards-payment",
+    "width": 390,
+    "file": "awards-payment-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "awards-status",
+    "width": 390,
+    "file": "awards-status-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "awards-state-dbt",
+    "width": 390,
+    "file": "awards-state-dbt-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "schemes-basics",
+    "width": 390,
+    "file": "schemes-basics-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "schemes-rules",
+    "width": 390,
+    "file": "schemes-rules-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "schemes-documents",
+    "width": 390,
+    "file": "schemes-documents-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "schemes-dates",
+    "width": 390,
+    "file": "schemes-dates-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "reports-district",
+    "width": 390,
+    "file": "reports-district-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "reports-scheme",
+    "width": 390,
+    "file": "reports-scheme-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "reports-amount",
+    "width": 390,
+    "file": "reports-amount-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "grievances",
+    "width": 390,
+    "file": "grievances-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "audit-verified",
+    "width": 390,
+    "file": "audit-verified-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "audit-access",
+    "width": 390,
+    "file": "audit-access-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "dashboard-guide-state",
+    "width": 390,
+    "file": "dashboard-guide-state-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  }
+]

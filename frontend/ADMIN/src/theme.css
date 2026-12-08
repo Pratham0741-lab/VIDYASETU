@@ -1,0 +1,43 @@
+/*
+ * Officer portal colour: deep teal, so officers and students can tell the two
+ * portals apart at a glance. Loaded after shared/vs.css and overrides only the
+ * brand tokens; status colours (green/amber/red/grey/blue) keep their meaning.
+ *
+ * Contrast (WCAG AA), checked: white on #0f5e63 is 7.5:1, on #0b474b 10.2:1;
+ * teal #0f5e63 text on white 7.5:1 and on the tint #e6f2f2 6.8:1.
+ */
+:root:root {
+  --vs-primary: #0f5e63;
+  --vs-primary-dark: #0b474b;
+  --vs-primary-hover: #0d5257;
+  --vs-primary-tint: #e6f2f2;
+  --vs-primary-line: #a9d0d1;
+
+  /* Older officer screens (index.css) use these names. */
+  --navy-950: #052426;
+  --navy-900: #082f32;
+  --navy-800: #0b3d40;
+  --navy-700: #0f4f53;
+  --blue-600: #0f6b70;
+  --blue-500: #13808a;
+  --blue-100: #e6f3f3;
+}
+
+/* The floating tab strip uses a fixed colour in the shared file. */
+.vs-tabs { background: rgba(15, 94, 99, 0.95); }
+
+/* Stage 4 accessibility fixes */
+.studio-screen h1.scheme-page-title { margin: 0; }
+/* Legacy grey captions fall below 4.5:1 on the light studio cards. */
+.studio-screen .kv-grid span,
+.studio-screen small { color: #4b5768; }
+/* Links inside running text must not rely on colour alone. */
+.vs-notice-body a,
+.screen-o3 p a,
+.vs-guide a { text-decoration: underline; text-underline-offset: 2px; }
+h1.page-title { margin: 0; }
+.audit-foot, .audit-screen .audit-foot > div { color: #4b5768; }
+.audit-screen .audit-table-card .filter-pill.lang-active { color: #fff; background: var(--vs-primary); border-color: var(--vs-primary); }
+
+/* Legacy caption grey (#778498) fails 4.5:1 on the tinted studio cards; darken it everywhere. */
+:root:root { --slate-500: #556173; }

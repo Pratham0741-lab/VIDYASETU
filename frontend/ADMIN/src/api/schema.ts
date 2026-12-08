@@ -1901,6 +1901,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit activity, newest first: time, record kind, action, actor role and a status-only detail. Read only. */
+        get: operations["AuditController_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/selections": {
         parameters: {
             query?: never;
@@ -5615,6 +5632,37 @@ export interface operations {
     AuditController_verify: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuditController_events: {
+        parameters: {
+            query?: {
+                /** @description From this date (inclusive), YYYY-MM-DD */
+                from?: string;
+                /** @description Up to this date (inclusive), YYYY-MM-DD */
+                to?: string;
+                /** @description Record kind (table name), e.g. workflow_transitions */
+                area?: string;
+                action?: "INSERT" | "UPDATE" | "DELETE";
+                /** @description Actor role code, e.g. DISTRICT_NODAL_OFFICER */
+                actor_role?: string;
+                /** @description Part of an application number */
+                application_no?: string;
+                page?: number;
+                page_size?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
