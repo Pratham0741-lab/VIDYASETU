@@ -57,6 +57,7 @@ export default function HomeScreen() {
                 ["/login", t("home.login")],
                 ["/eligibility", t("home.eligibility")],
                 [signedIn ? "/dashboard" : "/login", t("home.status")],
+                ["/students", t("home.allStudent")],
               ]}
             />
             <RoleTile

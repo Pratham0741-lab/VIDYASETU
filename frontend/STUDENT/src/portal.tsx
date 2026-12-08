@@ -4,6 +4,7 @@ import ErrorBoundary from "./ErrorBoundary";
 import { useI18n } from "./i18n";
 import {
   academicYearOf,
+  maskMobile,
   SharedTextProvider,
   SignedInLayout,
   SiteShell,
@@ -102,11 +103,12 @@ export function StudentLayout() {
   const props = useShellProps();
   const { t } = useI18n();
   const location = useLocation();
-  // Stage 1: the tabs whose screens exist; My Documents, My Profile and
-  // Grievance arrive with Stage 2.
   const tabs: TabItem[] = [
     { to: "/dashboard", label: t("nav.myApplications"), icon: "file" },
     { to: "/apply", label: t("nav.applyTab"), icon: "edit" },
+    { to: "/documents", label: t("nav.myDocuments"), icon: "download" },
+    { to: "/profile", label: t("nav.myProfile"), icon: "user" },
+    { to: "/grievances", label: t("nav.grievanceTab"), icon: "megaphone" },
     { to: "/my/faqs", label: t("nav.faqsTab"), icon: "help" },
   ];
   return (
@@ -139,8 +141,7 @@ function StudentAside() {
         rows={[
           { label: st("user.name"), value: name },
           { label: st("user.id"), value: profile ? profile.applicant_id.slice(0, 8).toUpperCase() : null },
-          // The applicant profile does not include a mobile number.
-          { label: st("user.mobile"), value: null },
+          { label: st("user.mobile"), value: maskMobile(profile?.phone) },
           { label: st("user.role"), value: t("user.roleStudent") },
           { label: t("user.district"), value: [profile?.domicile_district, profile?.domicile_state].filter(Boolean).join(", ") || null },
         ]}

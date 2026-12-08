@@ -119,6 +119,7 @@ function TrackFound({ result, formatDate }: { result: TrackResult; formatDate: (
   const { t } = useI18n();
   const returned = result.steps.find((s) => s.state === "returned");
   const rejected = result.steps.find((s) => s.state === "rejected");
+  const withdrawn = result.steps.find((s) => s.state === "withdrawn");
   return (
     <section className="vs-section" aria-labelledby="track-result" style={{ marginTop: 0 }}>
       <h2 id="track-result" className="vs-section-title">
@@ -141,6 +142,13 @@ function TrackFound({ result, formatDate }: { result: TrackResult; formatDate: (
         <div style={{ marginBottom: "var(--vs-sp-4)" }}>
           <Notice tone="red" title={t("track.rejectedTitle")}>
             {t("track.rejectedText")}
+          </Notice>
+        </div>
+      )}
+      {withdrawn && (
+        <div style={{ marginBottom: "var(--vs-sp-4)" }}>
+          <Notice tone="grey" title={t("track.withdrawnTitle")}>
+            {t("track.withdrawnText")}
           </Notice>
         </div>
       )}

@@ -30,7 +30,7 @@ export function StatusBadge({ tone, label, icon }: { tone: StatusTone; label: st
 
 /* ------------------------------------------------------- ProgressTimeline */
 
-export type TimelineState = "done" | "current" | "pending" | "held" | "returned" | "rejected";
+export type TimelineState = "done" | "current" | "pending" | "held" | "returned" | "rejected" | "withdrawn";
 
 export interface TimelineStep {
   key: string;
@@ -49,6 +49,7 @@ const STATE_ICON: Record<TimelineState, VsIconName | null> = {
   held: "pause",
   returned: "undo",
   rejected: "x",
+  withdrawn: "minus",
 };
 
 /** Horizontal on wide screens, vertical on phones. */
@@ -61,6 +62,7 @@ export function ProgressTimeline({ steps, label }: { steps: TimelineStep[]; labe
     held: st("timeline.held"),
     returned: st("timeline.returned"),
     rejected: st("timeline.rejected"),
+    withdrawn: st("timeline.withdrawn"),
   };
   return (
     <ol className="vs-timeline" aria-label={label ?? st("timeline.label")}>
@@ -70,7 +72,7 @@ export function ProgressTimeline({ steps, label }: { steps: TimelineStep[]; labe
           <li
             key={s.key}
             className={`vs-timeline-step is-${s.state}`}
-            aria-current={s.state === "current" || s.state === "held" || s.state === "returned" || s.state === "rejected" ? "step" : undefined}
+            aria-current={s.state === "current" || s.state === "held" || s.state === "returned" || s.state === "rejected" || s.state === "withdrawn" ? "step" : undefined}
           >
             <span className="vs-timeline-dot" aria-hidden="true">
               {icon ? <VsIcon name={icon} size={16} /> : <span>{i + 1}</span>}

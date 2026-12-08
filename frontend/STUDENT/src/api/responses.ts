@@ -66,6 +66,12 @@ export interface ApplicantProfile {
   domicile_state: string | null;
   domicile_district: string | null;
   annual_income: string | null;
+  email?: string | null;
+  phone?: string | null;
+  /** Masked by the backend, e.g. XXXXXX1234. */
+  bank_account_masked?: string | null;
+  caste_cert_number_masked?: string | null;
+  editable_fields?: string[];
   preferred_language: string;
   supported_languages: string[];
 }
@@ -147,7 +153,8 @@ export type Stage =
   | 'MINISTRY_APPROVED'
   | 'DEFECTIVE'
   | 'REJECTED'
-  | 'DISBURSED';
+  | 'DISBURSED'
+  | 'WITHDRAWN';
 export interface Application {
   id: string;
   application_no: string;
@@ -363,18 +370,64 @@ export interface NotificationList {
   notifications: Notification[];
 }
 
-/** POST /grievances */
+/** POST /grievances, GET /grievances, GET /grievances/{id} */
+export type GrievanceStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'REJECTED';
+export type GrievanceSubject = 'APPLICATION' | 'SELECTION' | 'DISBURSEMENT' | 'SELECTION_OBJECTION';
 export interface Grievance {
   id: string;
-  status: string;
-  subject_type: string;
+  application_id: string;
+  subject_type: GrievanceSubject;
+  description: string;
+  status: GrievanceStatus;
+  status_entered_at: string;
+  sla_due_at: string | null;
+  resolution_note: string | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
+/** GET /applications/{id}/contacts: the offices verifying an application (office helpdesks only). */
+export interface OfficeContact {
+  level: 'INSTITUTE' | 'DISTRICT' | 'STATE';
+  name: string;
+  helpdesk_email: string | null;
+  helpdesk_phone: string | null;
+  helpdesk_hours: string | null;
+}
+export interface ApplicationContacts {
+  application_id: string;
+  offices: OfficeContact[];
+}
+
+/** GET /applications/{id}/disbursements (amount is a decimal string) */
+export interface Disbursement {
+  id: string;
+  installment_no: number;
+  academic_year: string;
+  component_type: string;
+  amount: string;
+  currency: string;
+  payment_mode: string;
+  scheduled_date: string | null;
+  status: 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED' | string;
+  utr_number: string | null;
+  disbursed_at: string | null;
+  failure_reason: string | null;
+}
+
+/** GET /institutions (public) */
+export interface Institution {
+  code: string;
+  name: string;
+  state: string;
+  district: string;
 }
 
 /** GET /track/:application_no (public; progress only, no personal data) */
 export type TrackStepKey = 'SUBMITTED' | 'INSTITUTE' | 'DISTRICT' | 'STATE' | 'MINISTRY' | 'SELECTED' | 'SANCTIONED' | 'PAID';
 export interface TrackStep {
   key: TrackStepKey;
-  state: 'done' | 'current' | 'pending' | 'returned' | 'rejected';
+  state: 'done' | 'current' | 'pending' | 'returned' | 'rejected' | 'withdrawn';
   at: string | null;
 }
 export interface TrackResult {

@@ -76,6 +76,8 @@ export async function runScreens(cfg) {
       };
       for (const s of cfg.screens) {
         const page = await contextFor(s.as, s.lang);
+        // The demo API allows 120 reads a minute; SCREEN_DELAY_MS spaces screens out on long runs.
+        if (process.env.SCREEN_DELAY_MS) await page.waitForTimeout(Number(process.env.SCREEN_DELAY_MS));
         await page.goto(`${cfg.baseUrl}${s.path}`, { waitUntil: "networkidle" });
         if (s.before) await s.before(page);
         await page.waitForTimeout(300);

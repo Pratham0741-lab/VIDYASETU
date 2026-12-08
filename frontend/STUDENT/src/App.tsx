@@ -3,9 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { I18nProvider, useI18n } from "./i18n";
 import { PublicLayout, StudentLayout } from "./portal";
-import ApplicationScreen from "./screens/Apply";
 import ConsentScreen from "./screens/Consent";
-import DashboardScreen from "./screens/Dashboard";
 import DeficiencyScreen from "./screens/Deficiencies";
 import LoginScreen from "./screens/Login";
 import RegisterScreen from "./screens/Register";
@@ -17,6 +15,13 @@ import SchemeListScreen from "./screens/public/SchemeList";
 import TrackScreen from "./screens/public/Track";
 import UiKitScreen from "./screens/public/UiKit";
 import MeritScreen from "./screens/Result";
+import ApplicationStatusScreen from "./screens/student/ApplicationStatus";
+import ApplyWizardScreen from "./screens/student/ApplyWizard";
+import GrievancesScreen from "./screens/student/Grievances";
+import HubScreen from "./screens/student/Hub";
+import MyApplicationsScreen from "./screens/student/MyApplications";
+import MyDocumentsScreen from "./screens/student/MyDocuments";
+import MyProfileScreen from "./screens/student/MyProfile";
 
 /**
  * Signed-in routes. While the session is being restored (page refresh) the
@@ -52,6 +57,7 @@ export default function App() {
               <Route index element={<HomeScreen />} />
               <Route path="schemes" element={<SchemeListScreen />} />
               <Route path="schemes/:code" element={<SchemeDetailScreen />} />
+              <Route path="students" element={<HubScreen />} />
               <Route path="eligibility" element={<EligibilityScreen />} />
               <Route path="track" element={<TrackScreen />} />
               <Route path="faqs" element={<FaqPage />} />
@@ -69,8 +75,12 @@ export default function App() {
             </Route>
             {/* Signed-in pages: tabs, User Information, section menu. */}
             <Route element={<RequireAuth><StudentLayout /></RequireAuth>}>
-              <Route path="dashboard" element={<DashboardScreen />} />
-              <Route path="apply" element={<ApplicationScreen />} />
+              <Route path="dashboard" element={<MyApplicationsScreen />} />
+              <Route path="applications/:id" element={<ApplicationStatusScreen />} />
+              <Route path="apply" element={<ApplyWizardScreen />} />
+              <Route path="documents" element={<MyDocumentsScreen />} />
+              <Route path="profile" element={<MyProfileScreen />} />
+              <Route path="grievances" element={<GrievancesScreen />} />
               <Route path="deficiencies" element={<DeficiencyScreen />} />
               <Route path="result" element={<MeritScreen />} />
               <Route path="my/faqs" element={<FaqPage />} />
