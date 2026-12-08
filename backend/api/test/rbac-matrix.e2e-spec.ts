@@ -18,6 +18,7 @@ import { RenewalService } from '../src/post-selection/renewal.service';
 import { SanctionService } from '../src/post-selection/sanction.service';
 import { AppModule } from '../src/app.module';
 import { AnalyticsService } from '../src/analytics/analytics.service';
+import { AuditEventsService } from '../src/audit/audit-events';
 import { AuditService } from '../src/audit/audit.service';
 import { BulkActionsService } from '../src/bulk-actions/bulk-actions.service';
 import { DeficienciesService } from '../src/deficiencies/deficiencies.service';
@@ -689,6 +690,21 @@ const ROUTES: Record<string, RouteSpec> = {
   'GET /api/v1/audit/verify': {
     method: 'get',
     path: '/api/v1/audit/verify',
+    okStatus: 200,
+    matrix: {
+      APPLICANT: D,
+      SUPER_ADMIN: A,
+      MINISTRY_OFFICER: D,
+      STATE_NODAL_OFFICER: D,
+      DISTRICT_NODAL_OFFICER: D,
+      INSTITUTE_NODAL_OFFICER: D,
+      COMMITTEE: D,
+      AUDITOR: A,
+    },
+  },
+  'GET /api/v1/audit/events': {
+    method: 'get',
+    path: '/api/v1/audit/events?page=1&page_size=25',
     okStatus: 200,
     matrix: {
       APPLICANT: D,
@@ -2598,6 +2614,10 @@ describe('RBAC role-permission matrix (e2e)', () => {
       .useValue({ list: () => Promise.resolve({ selections: [], objections: [] }) })
       .overrideProvider(AuditService)
       .useValue({ verify: () => Promise.resolve({ ok: true }) })
+      .overrideProvider(AuditEventsService)
+      .useValue({
+        list: () => Promise.resolve({ total: 0, page: 1, page_size: 25, areas: [], items: [] }),
+      })
       .overrideProvider(AnalyticsService)
       .useValue({
         funnel: () =>
