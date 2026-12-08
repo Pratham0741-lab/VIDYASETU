@@ -11,6 +11,10 @@ import SchemeStudio from "./screens/SchemeStudio";
 import FraudPanel from "./screens/Fraud";
 import ScrutinyWorkspace from "./screens/Scrutiny";
 import SelectionDashboard from "./screens/Selection";
+import OfficerDashboard from "./screens/officer/Dashboard";
+import ApplicationsScreen from "./screens/officer/Applications";
+import ApplicationView from "./screens/officer/ApplicationView";
+import UnassignedScreen from "./screens/officer/Unassigned";
 
 /**
  * Signed-in routes. While the session is being restored (page refresh) the
@@ -36,9 +40,10 @@ function RequireModule({ permission, children }: { permission: Permission; child
 
 function Home() {
   const { me } = useAuth();
-  // Reviewers (including the Ministry, which can also author schemes) start on their queue.
+  // Reviewers (including the Ministry, which can also author schemes) start on their dashboard.
   const modules = modulesFor(me?.role);
-  const first = modules.includes("scrutiny") ? "scrutiny" : modules[0];
+  if (modules.includes("scrutiny")) return <Navigate to="/dashboard" replace />;
+  const first = modules[0];
   return first ? <Navigate to={`/${first}`} replace /> : null;
 }
 
@@ -59,6 +64,10 @@ export default function App() {
             <Route path="login" element={<AnonymousOnly><LoginScreen /></AnonymousOnly>} />
             <Route element={<RequireAuth><AppShell /></RequireAuth>}>
               <Route index element={<Home />} />
+              <Route path="dashboard" element={<RequireModule permission="module.scrutiny"><OfficerDashboard /></RequireModule>} />
+              <Route path="applications" element={<RequireModule permission="module.scrutiny"><ApplicationsScreen /></RequireModule>} />
+              <Route path="applications/:id" element={<RequireModule permission="module.scrutiny"><ApplicationView /></RequireModule>} />
+              <Route path="unassigned/:kind" element={<RequireModule permission="worklist.unassigned"><UnassignedScreen /></RequireModule>} />
               <Route path="scrutiny" element={<RequireModule permission="module.scrutiny"><ScrutinyWorkspace /></RequireModule>} />
               <Route path="fraud" element={<RequireModule permission="module.fraud"><FraudPanel /></RequireModule>} />
               <Route path="selection" element={<RequireModule permission="module.selection"><SelectionDashboard /></RequireModule>} />

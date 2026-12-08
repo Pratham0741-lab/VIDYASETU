@@ -28,8 +28,13 @@ import type {
   RejectDto,
   SelectionListsQuery,
   VerifyDto,
+  WorklistQuery,
 } from './types';
 import type {
+  ActiveScheme,
+  Institution,
+  WorklistPage,
+  WorklistSummary,
   AnalyticsView,
   ApplicationHistory,
   ApplicationDetail,
@@ -119,6 +124,14 @@ export const issueDeficiency = (id: string, dto: IssueDeficiencyDto) =>
   api.post<DeficiencyIssueResult>(`/applications/${enc(id)}/deficiencies`, dto);
 
 export const bulkAction = (dto: BulkActionDto) => api.post<BulkResult>('/applications/bulk-actions', dto);
+
+// ------------------------------------------------- worklist (UI Stage 3)
+export const getWorklistSummary = () => api.get<WorklistSummary>('/officer/summary');
+export const listWorklist = (query?: WorklistQuery) => api.get<WorklistPage>('/officer/applications', { query: q(query) });
+/** Schemes open for applications (public list; used for the scheme filter). */
+export const listActiveSchemes = () => api.get<{ schemes: ActiveScheme[] }>('/schemes', { auth: false });
+/** Active institutions (public list; used for the district and institution filters). */
+export const listInstitutions = () => api.get<{ institutions: Institution[] }>('/institutions', { auth: false });
 
 // ----------------------------------------------------------------- fraud
 export const getFraudFlags = (id: string) => api.get<FraudFlags>(`/applications/${enc(id)}/fraud-flags`);

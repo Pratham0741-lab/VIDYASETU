@@ -609,3 +609,63 @@ export interface SchemeDiff {
   change_count: number;
   changes: Array<{ path: string; change: 'added' | 'removed' | 'changed' | string; from?: unknown; to?: unknown }>;
 }
+
+// ------------------------------------------------------------ officer worklist (UI Stage 3)
+/** GET /officer/summary: counts in the caller's jurisdiction. */
+export interface WorklistSummary {
+  role: AppRole;
+  actionable_stages: string[];
+  actionable: number;
+  by_stage: Record<string, number>;
+  flagged: number;
+  held: number;
+  /** State officer and Ministry only. */
+  unassigned_district?: number;
+  unassigned_institution?: number;
+}
+
+/** One row of GET /officer/applications (no personal data). */
+export interface WorklistItem {
+  id: string;
+  application_no: string;
+  academic_year: string;
+  current_stage: string;
+  status: string;
+  jurisdiction_state: string | null;
+  jurisdiction_district: string | null;
+  institution_code: string | null;
+  institution_name: string | null;
+  submitted_at: string;
+  stage_entered_at: string;
+  stage_due_at: string | null;
+  needs_eligibility_review: boolean;
+  unassigned_district_at: string | null;
+  unassigned_institution_at: string | null;
+  scheme_code: string;
+  scheme_name: string;
+  open_flags: number;
+  held: boolean;
+}
+
+export interface WorklistPage {
+  total: number;
+  page: number;
+  page_size: number;
+  items: WorklistItem[];
+}
+
+/** GET /schemes (public): the schemes open for applications. */
+export interface ActiveScheme {
+  scheme_code: string;
+  scheme_name: string;
+  version_no: number;
+  scheme_version_id: string;
+}
+
+/** GET /institutions (public) */
+export interface Institution {
+  code: string;
+  name: string;
+  state: string;
+  district: string;
+}

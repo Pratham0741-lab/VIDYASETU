@@ -413,6 +413,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/applications/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw the applicant’s own application (final), before Ministry approval. A reason of at least 10 characters is required. */
+        post: operations["WorkflowController_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/applications": {
         parameters: {
             query?: never;
@@ -423,7 +440,7 @@ export interface paths {
         /** Applications visible to the caller (own / jurisdiction). */
         get: operations["ApplicationsController_list"];
         put?: never;
-        /** Apply to a scheme version (applicant). */
+        /** Apply to a scheme version (applicant). The application waits in SUBMITTED until its required documents are in: POST /applications/:id/documents/complete. */
         post: operations["ApplicationsController_create"];
         delete?: never;
         options?: never;
@@ -527,6 +544,57 @@ export interface paths {
         };
         /** The stage history of an application (stages, action, time; no officer or reason). */
         get: operations["ApplicationHistoryController_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{id}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The offices verifying the applicant’s own application (institute, district, state) and their helpdesk contacts. */
+        get: operations["ApplicationContactsController_contacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/officer/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard counts in the caller’s jurisdiction: per stage, the caller’s queue, flagged, held and (state and Ministry) unassigned. */
+        get: operations["OfficerWorklistController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/officer/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Applications in the caller’s jurisdiction with filters, search by application number and pages. No personal data. */
+        get: operations["OfficerWorklistController_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -758,6 +826,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/institutions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active institutions, filtered by state and district. Public. */
+        get: operations["InstitutionsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track/{application_no}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Track an application by number: the eight progress steps and their dates. Public; no personal data. */
+        get: operations["TrackController_track"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schemes/{code}/academic-years/{year}/run-selection": {
         parameters: {
             query?: never;
@@ -787,6 +889,23 @@ export interface paths {
         put?: never;
         /** Upload a document for a checklist slot (jpeg / png / pdf), or give its DigiLocker reference. */
         post: operations["DocumentsController_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{id}/documents/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move an application awaiting its documents on, once they are all uploaded and scanned. */
+        post: operations["DocumentsController_complete"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2280,23 +2399,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/applications/{id}/documents/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Move an application awaiting its documents on, once they are all uploaded and scanned. */
-        post: operations["DocumentsController_complete"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2365,7 +2467,8 @@ export interface components {
             /** @enum {string} */
             category: "ST" | "PVTG";
             domicile_state: string;
-            domicile_district?: string;
+            /** @example Gumla */
+            domicile_district: string;
             phone?: string;
             caste_cert_number: string;
             /** @example 185000.00 */
@@ -2440,6 +2543,9 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        WithdrawDto: {
+            reason: string;
+        };
         CreateApplicationDto: {
             /** Format: uuid */
             scheme_version_id: string;
@@ -2468,12 +2574,16 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        SubmitDraftDto: {
+            /** @default false */
+            await_documents: boolean;
+        };
         HistoryEntryDto: {
             /**
              * @description Stage before (null for the first entry).
              * @example INO_VERIFIED
              */
-            from_stage: Record<string, never> | null;
+            from_stage: string | null;
             /** @example DNO_VERIFIED */
             to_stage: string;
             /**
@@ -2489,6 +2599,21 @@ export interface components {
             application_id: string;
             /** @description Oldest first. */
             history: components["schemas"]["HistoryEntryDto"][];
+        };
+        OfficeContactDto: {
+            /** @enum {string} */
+            level: "INSTITUTE" | "DISTRICT" | "STATE";
+            name: string;
+            helpdesk_email: string | null;
+            helpdesk_phone: string | null;
+            /** @example Mon-Fri, 10:00-17:00 */
+            helpdesk_hours: string | null;
+        };
+        ApplicationContactsDto: {
+            /** Format: uuid */
+            application_id: string;
+            /** @description Institute first, then the district office, then the state office. An office not on record is left out. */
+            offices: components["schemas"]["OfficeContactDto"][];
         };
         ActiveSchemeVersionDto: {
             /** @example NFST */
@@ -2569,6 +2694,35 @@ export interface components {
              */
             effective_from?: string;
         };
+        InstitutionDto: {
+            code: string;
+            name: string;
+            state: string;
+            district: string;
+        };
+        InstitutionsDto: {
+            institutions: components["schemas"]["InstitutionDto"][];
+        };
+        TrackStepDto: {
+            /** @enum {string} */
+            key: "SUBMITTED" | "INSTITUTE" | "DISTRICT" | "STATE" | "MINISTRY" | "SELECTED" | "SANCTIONED" | "PAID";
+            /** @enum {string} */
+            state: "done" | "current" | "pending" | "returned" | "rejected" | "withdrawn";
+            /**
+             * Format: date-time
+             * @description When the step was completed (done), or when it was returned / not approved / withdrawn.
+             */
+            at: string | null;
+        };
+        TrackDto: {
+            /** @example VS-2025-26-363F036368 */
+            application_no: string;
+            /** @example 2025-26 */
+            academic_year: string;
+            scheme_name: string;
+            /** @description The eight steps in order. */
+            steps: components["schemas"]["TrackStepDto"][];
+        };
         RunSelectionDto: {
             /** @default false */
             dry_run: boolean;
@@ -2644,7 +2798,7 @@ export interface components {
             /** @enum {string} */
             check_code: "DOCUMENT_PRESENT" | "QUALITY_GATE" | "DOCUMENT_VALIDITY" | "OFFICER";
             /** @enum {string} */
-            document_type: "CASTE_CERTIFICATE" | "INCOME_CERTIFICATE" | "MARKSHEET" | "FEE_RECEIPT" | "BANK_PASSBOOK" | "BONAFIDE" | "DISABILITY_CERT" | "OFFER_LETTER";
+            document_type: "CASTE_CERTIFICATE" | "INCOME_CERTIFICATE" | "MARKSHEET" | "FEE_RECEIPT" | "BANK_PASSBOOK" | "BONAFIDE" | "DISABILITY_CERT" | "OFFER_LETTER" | "DOMICILE_CERTIFICATE" | "NET_SCORECARD" | "RESEARCH_PROGRESS_REPORT";
             /** @example deficiency.problem.not_attested */
             problem_code?: string;
         };
@@ -2734,7 +2888,7 @@ export interface components {
              * Format: date-time
              * @description When the objection window closes.
              */
-            window_closes_at: Record<string, never> | null;
+            window_closes_at: string | null;
         };
         SelectionResultDto: {
             /** Format: uuid */
@@ -2788,10 +2942,6 @@ export interface components {
             /** @enum {string} */
             decision: "APPROVE" | "REJECT";
             reason: string;
-        };
-        SubmitDraftDto: {
-            /** @default false */
-            await_documents: boolean;
         };
     };
     responses: never;
@@ -3314,6 +3464,29 @@ export interface operations {
             };
         };
     };
+    WorkflowController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ApplicationsController_list: {
         parameters: {
             query?: never;
@@ -3511,6 +3684,81 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApplicationHistoryDto"];
                 };
+            };
+        };
+    };
+    ApplicationContactsController_contacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationContactsDto"];
+                };
+            };
+        };
+    };
+    OfficerWorklistController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OfficerWorklistController_list: {
+        parameters: {
+            query?: {
+                /** @description Scheme code, e.g. NFST */
+                scheme?: string;
+                district?: string;
+                /** @description Institution code */
+                institution?: string;
+                /** @description One stage or several, comma-separated: SUBMITTED, INO_VERIFIED, DNO_VERIFIED, SNO_VERIFIED, MINISTRY_APPROVED, DEFECTIVE, REJECTED, DISBURSED, WITHDRAWN */
+                stage?: string;
+                /** @description Only applications with a live fraud flag */
+                flagged?: "true";
+                /** @description Only applications held by a HIGH flag */
+                held?: "true";
+                /** @description Only the stages the caller acts in (the queue) */
+                actionable?: "true";
+                /** @description State officer and Ministry only */
+                unassigned?: "district" | "institution";
+                /** @description Part of an application number */
+                q?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3836,6 +4084,49 @@ export interface operations {
             };
         };
     };
+    InstitutionsController_list: {
+        parameters: {
+            query?: {
+                state?: string;
+                district?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionsDto"];
+                };
+            };
+        };
+    };
+    TrackController_track: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_no: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackDto"];
+                };
+            };
+        };
+    };
     SelectionController_run: {
         parameters: {
             query?: never;
@@ -3900,6 +4191,25 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DocumentsController_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5998,25 +6308,6 @@ export interface operations {
                 "application/json": components["schemas"]["CorrectionDecisionDto"];
             };
         };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    DocumentsController_complete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             200: {
                 headers: {

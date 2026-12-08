@@ -9,6 +9,8 @@
  *
  *   module     routes it needs                                     roles
  *   scrutiny   GET /applications/queue, verify, reject, ...        MINISTRY, SNO, DNO, INO
+ *              GET /officer/summary, /officer/applications         MINISTRY, SNO, DNO, INO
+ *              (unassigned filter: MINISTRY, SNO)
  *   fraud      GET /applications + fraud-flags (jurisdiction scan),  MINISTRY, SNO, DNO, INO, AUDITOR (read)
  *              queue?fraud=HIGH, fraud-checks, disposition,        MINISTRY, SNO, DNO, INO
  *              GET /analytics/fraud
@@ -42,7 +44,8 @@ export type Permission =
   | 'studio.author'
   | 'studio.publish'
   | 'analytics.core'
-  | 'analytics.fairness';
+  | 'analytics.fairness'
+  | 'worklist.unassigned';
 
 const REVIEWERS: AppRole[] = ['MINISTRY_OFFICER', 'STATE_NODAL_OFFICER', 'DISTRICT_NODAL_OFFICER', 'INSTITUTE_NODAL_OFFICER'];
 const LOG_READERS: AppRole[] = ['MINISTRY_OFFICER', 'SUPER_ADMIN', 'STATE_NODAL_OFFICER', 'DISTRICT_NODAL_OFFICER', 'AUDITOR'];
@@ -73,6 +76,8 @@ export const PERMISSIONS: Record<Permission, readonly AppRole[]> = {
   'audit.logs': LOG_READERS,
   'analytics.core': ANALYTICS,
   'analytics.fairness': FAIRNESS,
+  // backend workflow.service UNASSIGNED_VIEWERS (GET /officer/applications?unassigned=...)
+  'worklist.unassigned': ['STATE_NODAL_OFFICER', 'MINISTRY_OFFICER'],
 };
 
 export function can(role: AppRole | null | undefined, permission: Permission): boolean {

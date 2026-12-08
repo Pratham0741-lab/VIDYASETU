@@ -47,3 +47,4 @@ export type DenialsQuery = NonNullable<operations['AuthorizationDenialsControlle
 export type DocumentAccessQuery = NonNullable<operations['DocumentAccessController_list']['parameters']['query']>;
 export type FairnessQuery = operations['FairnessController_report']['parameters']['query'];
 export type SelectionListsQuery = NonNullable<operations['SelectionListsController_index']['parameters']['query']>;
+export type WorklistQuery = NonNullable<operations['OfficerWorklistController_list']['parameters']['query']>;

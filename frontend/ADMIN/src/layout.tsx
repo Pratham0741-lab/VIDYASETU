@@ -1,7 +1,7 @@
 import { Component, type ReactNode } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "./auth/AuthProvider";
-import { modulesFor, type ModuleId } from "./auth/permissions";
+import { can, modulesFor, type Permission } from "./auth/permissions";
 import { useI18n, type MessageKey } from "./i18n";
 import {
   academicYearOf,
@@ -84,17 +84,36 @@ export function Providers({ children }: { children: ReactNode }) {
 }
 
 /**
- * Officer tabs mapped onto the existing modules (UI redesign, Stage 1).
- * Dashboard and Grievances arrive with Stages 3 and 4; each tab shows only
- * when the role holds the module's permission.
+ * Officer tabs (UI Stage 3). Each tab groups pages and shows only when the
+ * role holds the permission of at least one of them; it leads to the first
+ * page the role may open. Grievances arrive with Stage 4.
  */
-const TABS: Array<{ key: MessageKey; icon: VsIconName; modules: ModuleId[] }> = [
-  { key: "tab.applications", icon: "file", modules: ["scrutiny", "fraud"] },
-  { key: "tab.awards", icon: "rupee", modules: ["selection"] },
-  { key: "tab.schemes", icon: "edit", modules: ["studio"] },
-  { key: "tab.reports", icon: "search", modules: ["analytics"] },
-  { key: "tab.audit", icon: "shield", modules: ["audit"] },
+interface TabDef {
+  key: MessageKey;
+  icon: VsIconName;
+  pages: Array<{ to: string; label: MessageKey; permission: Permission }>;
+}
+const TABS: TabDef[] = [
+  { key: "tab.dashboard", icon: "clock", pages: [{ to: "/dashboard", label: "tab.dashboard", permission: "module.scrutiny" }] },
+  {
+    key: "tab.applications",
+    icon: "file",
+    pages: [
+      { to: "/applications", label: "sub.allApplications", permission: "module.scrutiny" },
+      { to: "/unassigned/district", label: "sub.unassigned", permission: "worklist.unassigned" },
+      { to: "/scrutiny", label: "sub.documentQueue", permission: "module.scrutiny" },
+      { to: "/fraud", label: "module.fraud", permission: "module.fraud" },
+    ],
+  },
+  { key: "tab.awards", icon: "rupee", pages: [{ to: "/selection", label: "module.selection", permission: "module.selection" }] },
+  { key: "tab.schemes", icon: "edit", pages: [{ to: "/studio", label: "module.studio", permission: "module.studio" }] },
+  { key: "tab.reports", icon: "search", pages: [{ to: "/analytics", label: "module.analytics", permission: "module.analytics" }] },
+  { key: "tab.audit", icon: "shield", pages: [{ to: "/audit", label: "module.audit", permission: "module.audit" }] },
 ];
+
+/** The first path segment of a page ("/unassigned/district" -> "/unassigned"). */
+const root = (to: string) => `/${to.split("/")[1]}`;
+const isIn = (tab: TabDef, path: string) => tab.pages.some((p) => path === root(p.to) || path.startsWith(`${root(p.to)}/`));
 
 export default function AppShell() {
   const props = useShellProps();
@@ -103,11 +122,10 @@ export default function AppShell() {
   const location = useLocation();
   const modules = modulesFor(me?.role);
   const tabs: TabItem[] = TABS.flatMap((tab) => {
-    const first = tab.modules.find((m) => modules.includes(m));
+    const first = tab.pages.find((p) => can(me?.role, p.permission));
     if (!first) return [];
-    // A tab stays active on every module it groups.
-    const active = tab.modules.some((m) => location.pathname.startsWith(`/${m}`));
-    return [{ to: active ? location.pathname : `/${first}`, label: t(tab.key), icon: tab.icon }];
+    // A tab stays active on every page it groups.
+    return [{ to: isIn(tab, location.pathname) ? location.pathname : first.to, label: t(tab.key), icon: tab.icon }];
   });
   return (
     <Providers>
@@ -133,16 +151,13 @@ function OfficerAside() {
   const navigate = useNavigate();
   const location = useLocation();
   const jurisdiction = useJurisdiction();
-  const modules = modulesFor(me?.role);
   const roleLabel = me ? t(`role.${me.role}` as MessageKey) : null;
   const signOut = async () => {
     await logout();
     navigate("/login");
   };
-  const current = TABS.find((tab) => tab.modules.some((m) => location.pathname.startsWith(`/${m}`)));
-  const items: SubMenuItem[] = (current?.modules ?? [])
-    .filter((m) => modules.includes(m))
-    .map((m) => ({ to: `/${m}`, label: t(`module.${m}` as MessageKey) }));
+  const current = TABS.find((tab) => isIn(tab, location.pathname));
+  const items: SubMenuItem[] = (current?.pages ?? []).filter((p) => can(me?.role, p.permission)).map((p) => ({ to: p.to, label: t(p.label) }));
   return (
     <>
       <UserInfoCard
@@ -156,7 +171,7 @@ function OfficerAside() {
         ]}
         onSignOut={() => void signOut()}
       />
-      {current && items.length > 0 && <SubMenu title={t(current.key)} items={items} />}
+      {current && items.length > 1 && <SubMenu title={t(current.key)} items={items} />}
     </>
   );
 }
