@@ -216,9 +216,9 @@ function Announcements() {
         <h2 id="announce-title">{t("home.announceTitle")}</h2>
       </div>
       {body}
-      <p style={{ padding: "var(--vs-sp-3) var(--vs-sp-4)", borderTop: "1px solid var(--vs-border)" }}>
+      <div className="vs-announce-foot">
         <Link to="/schemes">{t("home.announceAll")}</Link>
-      </p>
+      </div>
     </section>
   );
 }

@@ -180,8 +180,12 @@ export function Accordion({
                 <VsIcon name="chevronDown" className="vs-accordion-chevron" />
               </button>
             </H>
-            <div id={panelId} role="region" aria-labelledby={btnId} hidden={!isOpen} className="vs-accordion-panel">
-              {item.content}
+            {/* Always rendered so the height can animate; a closed panel is inert
+                (out of the tab order and hidden from assistive technology). */}
+            <div className="vs-accordion-collapse">
+              <div id={panelId} role="region" aria-labelledby={btnId} inert={!isOpen} className="vs-accordion-panel">
+                <div className="vs-accordion-inner">{item.content}</div>
+              </div>
             </div>
           </section>
         );
