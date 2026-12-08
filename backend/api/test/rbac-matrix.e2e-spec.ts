@@ -30,6 +30,7 @@ import { OfficerPreferencesService } from '../src/officers/officer-preferences';
 import { PrivacyService } from '../src/privacy/privacy.service';
 import { RetentionService } from '../src/retention/retention.service';
 import { ApplicationContactsService } from '../src/applications/application-contacts';
+import { OfficerWorklistService } from '../src/applications/officer-worklist';
 import { ApplicationHistoryService } from '../src/applications/application-history';
 import { MeService } from '../src/auth/me';
 import { DocumentAccessService } from '../src/documents/document-access';
@@ -2247,6 +2248,36 @@ const ROUTES: Record<string, RouteSpec> = {
       AUDITOR: D,
     },
   },
+  'GET /api/v1/officer/summary': {
+    method: 'get',
+    path: '/api/v1/officer/summary',
+    okStatus: 200,
+    matrix: {
+      APPLICANT: D,
+      SUPER_ADMIN: D,
+      MINISTRY_OFFICER: A,
+      STATE_NODAL_OFFICER: A,
+      DISTRICT_NODAL_OFFICER: A,
+      INSTITUTE_NODAL_OFFICER: A,
+      COMMITTEE: D,
+      AUDITOR: D,
+    },
+  },
+  'GET /api/v1/officer/applications': {
+    method: 'get',
+    path: '/api/v1/officer/applications?page=1&page_size=25',
+    okStatus: 200,
+    matrix: {
+      APPLICANT: D,
+      SUPER_ADMIN: D,
+      MINISTRY_OFFICER: A,
+      STATE_NODAL_OFFICER: A,
+      DISTRICT_NODAL_OFFICER: A,
+      INSTITUTE_NODAL_OFFICER: A,
+      COMMITTEE: D,
+      AUDITOR: D,
+    },
+  },
   'GET /api/v1/selection-lists/:id/objections': {
     method: 'get',
     path: `/api/v1/selection-lists/${APP_ID}/objections`,
@@ -2536,6 +2567,11 @@ describe('RBAC role-permission matrix (e2e)', () => {
         result: () => Promise.resolve({ ok: true }),
         createForRun: () => Promise.resolve('list'),
         objections: () => Promise.resolve({ selection_list_id: 'x', objections: [] }),
+      })
+      .overrideProvider(OfficerWorklistService)
+      .useValue({
+        summary: () => Promise.resolve({ role: 'x', by_stage: {} }),
+        list: () => Promise.resolve({ total: 0, page: 1, page_size: 25, items: [] }),
       })
       .overrideProvider(ApplicationContactsService)
       .useValue({ contacts: () => Promise.resolve({ application_id: 'x', offices: [] }) })

@@ -26,7 +26,7 @@ import {
 } from './vidyasetu-workflow';
 
 /** Roles shown the unassigned-district list with their queue (state and above). */
-const UNASSIGNED_VIEWERS: ReadonlySet<string> = new Set([
+export const UNASSIGNED_VIEWERS: ReadonlySet<string> = new Set([
   AppRole.STATE_NODAL_OFFICER,
   AppRole.MINISTRY_OFFICER,
 ]);

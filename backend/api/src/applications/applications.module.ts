@@ -8,6 +8,7 @@ import { ApplicationContactsController, ApplicationContactsService } from './app
 import { ApplicationHistoryController, ApplicationHistoryService } from './application-history';
 import { ApplicationsController } from './applications.controller';
 import { ApplicationsService } from './applications.service';
+import { OfficerWorklistController, OfficerWorklistService } from './officer-worklist';
 
 @Module({
   // Phase 17: the submit path checks consent (PrivacyService).
@@ -18,12 +19,14 @@ import { ApplicationsService } from './applications.service';
     ApplicationDraftsController,
     ApplicationHistoryController,
     ApplicationContactsController,
+    OfficerWorklistController,
   ],
   providers: [
     ApplicationsService,
     ApplicationDraftsService,
     ApplicationHistoryService,
     ApplicationContactsService,
+    OfficerWorklistService,
   ],
 })
 export class ApplicationsModule {}
