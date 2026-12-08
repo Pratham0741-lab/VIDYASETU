@@ -36,6 +36,7 @@ import type {
   ResubmitResult,
   SelectionResult,
   TokenPair,
+  TrackResult,
   TransitionResult,
   UploadResult,
 } from './responses';
@@ -71,6 +72,12 @@ export const getProfile = () => api.get<ApplicantProfile>('/applicants/me');
 export const updateProfile = (dto: UpdateProfileDto) => api.patch<ApplicantProfile>('/applicants/me', dto);
 export const getConsents = () => api.get<ConsentState>('/applicants/me/consents');
 export const recordConsent = (dto: ConsentDto) => api.post<ConsentState>('/applicants/me/consents', dto);
+
+// ----------------------------------------------------------------- track
+
+/** Public progress of an application by its number (no sign-in). */
+export const trackApplication = (applicationNo: string) =>
+  api.get<TrackResult>(`/track/${enc(applicationNo)}`, { auth: false });
 
 // --------------------------------------------------------------- schemes
 /** Public list of active scheme versions (60 per minute per IP: load once per page load). */

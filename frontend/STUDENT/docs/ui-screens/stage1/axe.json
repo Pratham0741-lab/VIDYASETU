@@ -42,6 +42,27 @@
     "violations": []
   },
   {
+    "screen": "track-result",
+    "width": 1440,
+    "file": "track-result-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "track-returned",
+    "width": 1440,
+    "file": "track-returned-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "track-not-found",
+    "width": 1440,
+    "file": "track-not-found-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
     "screen": "faqs",
     "width": 1440,
     "file": "faqs-1440.png",
@@ -122,6 +143,27 @@
     "screen": "track",
     "width": 390,
     "file": "track-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "track-result",
+    "width": 390,
+    "file": "track-result-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "track-returned",
+    "width": 390,
+    "file": "track-returned-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "track-not-found",
+    "width": 390,
+    "file": "track-not-found-390.png",
     "horizontalScroll": false,
     "violations": []
   },

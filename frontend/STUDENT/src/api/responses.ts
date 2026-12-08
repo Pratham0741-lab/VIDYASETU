@@ -369,3 +369,17 @@ export interface Grievance {
   status: string;
   subject_type: string;
 }
+
+/** GET /track/:application_no (public; progress only, no personal data) */
+export type TrackStepKey = 'SUBMITTED' | 'INSTITUTE' | 'DISTRICT' | 'STATE' | 'MINISTRY' | 'SELECTED' | 'SANCTIONED' | 'PAID';
+export interface TrackStep {
+  key: TrackStepKey;
+  state: 'done' | 'current' | 'pending' | 'returned' | 'rejected';
+  at: string | null;
+}
+export interface TrackResult {
+  application_no: string;
+  academic_year: string;
+  scheme_name: string;
+  steps: TrackStep[];
+}

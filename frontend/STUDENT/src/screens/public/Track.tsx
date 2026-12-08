@@ -1,34 +1,58 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { ApiError } from "../../api/client";
+import { trackApplication } from "../../api/endpoints";
+import type { TrackResult, TrackStepKey } from "../../api/responses";
 import { useI18n, type MessageKey } from "../../i18n";
-import { Notice, PageHeading, ProgressTimeline } from "../../shared";
+import { errorRequestId } from "../../i18n/errors";
+import { ErrorState, LoadingState, Notice, PageHeading, ProgressTimeline, useSubmitOnce } from "../../shared";
 
-const STAGES: MessageKey[] = [
-  "stage.submitted",
-  "stage.institute",
-  "stage.district",
-  "stage.state",
-  "stage.ministry",
-  "stage.selected",
-  "stage.sanctioned",
-  "stage.paid",
-];
+const STEP_LABEL: Record<TrackStepKey, MessageKey> = {
+  SUBMITTED: "stage.submitted",
+  INSTITUTE: "stage.institute",
+  DISTRICT: "stage.district",
+  STATE: "stage.state",
+  MINISTRY: "stage.ministry",
+  SELECTED: "stage.selected",
+  SANCTIONED: "stage.sanctioned",
+  PAID: "stage.paid",
+};
+const STAGES = Object.values(STEP_LABEL);
 const NUMBER = /^VS-\d{4}-\d{2}-[0-9A-F]{10}$/i;
 
+type View =
+  | { kind: "idle" }
+  | { kind: "invalid" }
+  | { kind: "notFound"; number: string }
+  | { kind: "error"; error: unknown }
+  | { kind: "found"; result: TrackResult };
+
 /**
- * Track an application by number (UI redesign, Stage 1). The API has no
- * public lookup yet, so after checking the number's format the page says so
- * and points to sign-in; it never shows invented progress. The stage list
- * below is the fixed verification chain, not data.
+ * Track an application by number, without signing in (GET /track/:no). The
+ * public lookup returns only the progress steps and their dates: never the
+ * applicant, institution or place.
  */
 export default function TrackScreen() {
-  const { t } = useI18n();
+  const { t, formatDate } = useI18n();
   const [number, setNumber] = useState("");
-  const [state, setState] = useState<"idle" | "invalid" | "unavailable">("idle");
+  const [view, setView] = useState<View>({ kind: "idle" });
+  const { run, pending } = useSubmitOnce(async (no: string) => {
+    try {
+      setView({ kind: "found", result: await trackApplication(no) });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) setView({ kind: "notFound", number: no });
+      else setView({ kind: "error", error: e });
+    }
+  });
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    setState(NUMBER.test(number.trim()) ? "unavailable" : "invalid");
+    const no = number.trim().toUpperCase();
+    if (!NUMBER.test(no)) {
+      setView({ kind: "invalid" });
+      return;
+    }
+    void run(no);
   };
+  const invalid = view.kind === "invalid";
   return (
     <div className="vs-container">
       <PageHeading title={t("track.title")} lead={t("track.lead")} />
@@ -42,40 +66,95 @@ export default function TrackScreen() {
               autoComplete="off"
               spellCheck={false}
               style={{ flex: "1 1 240px", textTransform: "uppercase" }}
-              aria-invalid={state === "invalid"}
+              aria-invalid={invalid}
               aria-describedby="track-hint"
               onChange={(e) => {
                 setNumber(e.target.value);
-                if (state === "invalid") setState("idle");
+                if (invalid) setView({ kind: "idle" });
               }}
             />
-            <button type="submit" className="vs-btn vs-btn-primary">
+            <button type="submit" className="vs-btn vs-btn-primary" disabled={pending} aria-busy={pending}>
               {t("track.submit")}
             </button>
           </div>
-          <p id="track-hint" className={state === "invalid" ? "vs-field-error" : "vs-field-hint"} role={state === "invalid" ? "alert" : undefined}>
-            {state === "invalid" ? t("track.invalid") : t("track.numberHint")}
+          <p id="track-hint" className={invalid ? "vs-field-error" : "vs-field-hint"} role={invalid ? "alert" : undefined}>
+            {invalid ? t("track.invalid") : t("track.numberHint")}
           </p>
         </div>
+        <p className="vs-field-hint" style={{ marginTop: "var(--vs-sp-2)" }}>
+          {t("track.privacy")}
+        </p>
       </form>
-      {state === "unavailable" && (
-        <div style={{ marginTop: "var(--vs-sp-4)", maxWidth: 720 }} role="status">
-          <Notice tone="amber" title={t("track.unavailableTitle")}>
-            <p>{t("track.unavailableText")}</p>
-            <p style={{ marginTop: 8 }}>
-              <Link to="/login">{t("track.signIn")}</Link>
-            </p>
+
+      <div aria-live="polite" style={{ marginTop: "var(--vs-sp-4)" }}>
+        {pending && <LoadingState />}
+        {!pending && view.kind === "notFound" && (
+          <div style={{ maxWidth: 720 }}>
+            <Notice tone="amber" title={t("track.notFoundTitle")}>
+              {t("track.notFoundText", { number: view.number })}
+            </Notice>
+          </div>
+        )}
+        {!pending && view.kind === "error" && (
+          <ErrorState reference={errorRequestId(view.error)} onRetry={() => void run(number.trim().toUpperCase())} />
+        )}
+        {!pending && view.kind === "found" && <TrackFound result={view.result} formatDate={formatDate} />}
+      </div>
+
+      {view.kind !== "found" && (
+        <section className="vs-section" aria-labelledby="track-stages">
+          <h2 id="track-stages" className="vs-section-title">
+            {t("track.stagesTitle")}
+          </h2>
+          <div className="vs-card vs-card-white">
+            <ProgressTimeline steps={STAGES.map((k) => ({ key: k, label: t(k), state: "pending" as const }))} label={t("track.stagesTitle")} />
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function TrackFound({ result, formatDate }: { result: TrackResult; formatDate: (iso: string | null | undefined) => string }) {
+  const { t } = useI18n();
+  const returned = result.steps.find((s) => s.state === "returned");
+  const rejected = result.steps.find((s) => s.state === "rejected");
+  return (
+    <section className="vs-section" aria-labelledby="track-result" style={{ marginTop: 0 }}>
+      <h2 id="track-result" className="vs-section-title">
+        {t("track.resultTitle", { number: result.application_no })}
+      </h2>
+      <dl className="vs-kv vs-card" style={{ marginBottom: "var(--vs-sp-4)" }}>
+        <dt>{t("track.scheme")}</dt>
+        <dd>{result.scheme_name}</dd>
+        <dt>{t("track.year")}</dt>
+        <dd>{result.academic_year}</dd>
+      </dl>
+      {returned && (
+        <div style={{ marginBottom: "var(--vs-sp-4)" }}>
+          <Notice tone="amber" title={t("track.returnedTitle")}>
+            {t("track.returnedText")}
           </Notice>
         </div>
       )}
-      <section className="vs-section" aria-labelledby="track-stages">
-        <h2 id="track-stages" className="vs-section-title">
-          {t("track.stagesTitle")}
-        </h2>
-        <div className="vs-card vs-card-white">
-          <ProgressTimeline steps={STAGES.map((k) => ({ key: k, label: t(k), state: "pending" as const }))} label={t("track.stagesTitle")} />
+      {rejected && (
+        <div style={{ marginBottom: "var(--vs-sp-4)" }}>
+          <Notice tone="red" title={t("track.rejectedTitle")}>
+            {t("track.rejectedText")}
+          </Notice>
         </div>
-      </section>
-    </div>
+      )}
+      <div className="vs-card vs-card-white">
+        <ProgressTimeline
+          label={t("track.resultTitle", { number: result.application_no })}
+          steps={result.steps.map((s) => ({
+            key: s.key,
+            label: t(STEP_LABEL[s.key]),
+            state: s.state,
+            meta: s.at ? formatDate(s.at) : undefined,
+          }))}
+        />
+      </div>
+    </section>
   );
 }
