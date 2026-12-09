@@ -128,7 +128,7 @@ export default function FraudPanel() {
 
   return <div className="screen fraud-screen">
     <div className="page-header compact">
-      <div><div className="page-title">{t("fraud.title")}</div></div>
+      <div><h1 className="page-title">{t("fraud.title")}</h1></div>
       <div className="header-actions">
         <Action icon="refresh" disabled={loader.busy} onClick={load}>{t("common.refresh")}</Action>
         {canAct && <Action variant="primary" icon="refresh" disabled={!selectedId} title={!selectedId ? t("fraud.selectFirst") : undefined} onClick={() => setCheckRunning((n) => n + 1)}>{t("fraud.runCheck")}</Action>}

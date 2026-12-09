@@ -51,3 +51,9 @@ export function nearbyYears(now = new Date()): string[] {
   const fmt = (s: number) => `${s}-${String((s + 1) % 100).padStart(2, "0")}`;
   return [fmt(y - 1), fmt(y), fmt(y + 1)];
 }
+
+/** Last resort for a code with no translation: "WRONG_STAGE" -> "Wrong stage". Never shows underscores. */
+export function plainCode(code: string): string {
+  const s = code.replace(/_/g, " ").toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

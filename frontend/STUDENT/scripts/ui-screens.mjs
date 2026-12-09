@@ -109,6 +109,11 @@ const STAGES = {
     { name: "guide-apply-step1", path: "/apply?new=1", as: applicant, before: async (p) => (await chooseFirstScheme(p), await settle(p)) },
     { name: "guide-documents", path: "/documents", as: RETURNED, before: settle },
   ],
+  stage5: [
+    { name: "scheme-list", path: "/schemes", before: settle },
+    { name: "scheme-detail-nfst", path: "/schemes/NFST", before: settle },
+    { name: "deficiencies-returned", path: "/deficiencies", as: RETURNED, before: settle },
+  ],
 };
 
 async function settle(page) {

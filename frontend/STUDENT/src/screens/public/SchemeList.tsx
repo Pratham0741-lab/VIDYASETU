@@ -23,7 +23,7 @@ export default function SchemeListScreen() {
               <article key={s.versionId} className="vs-scheme-card">
                 <div className="vs-scheme-meta">
                   <StatusBadge tone="green" label={t("plist.open")} />
-                  <StatusBadge tone="blue" icon="file" label={`${s.code} · ${t("plist.version", { version: s.version })}`} />
+                  <StatusBadge tone="blue" icon="file" label={`${s.code.replace(/_/g, " ")} · ${t("plist.version", { version: s.version })}`} />
                 </div>
                 <h2 className="vs-card-title" style={{ marginBottom: 0 }}>
                   {s.name}

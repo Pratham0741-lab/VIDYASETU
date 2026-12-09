@@ -513,11 +513,11 @@ export const en = {
   "accessKind.DOWNLOAD": "Download",
   "denial.AUDITOR_READ_ONLY": "Auditor is read-only",
   "denial.DOCUMENT_NOT_ACCESSIBLE": "Document not accessible",
-  "denial.FORBIDDEN": "Forbidden",
+  "denial.FORBIDDEN": "Not allowed",
   "denial.OBJECTION_WINDOW_OPEN": "Objection window still open",
   "denial.OUT_OF_JURISDICTION": "Outside jurisdiction",
   "denial.ROLE_NOT_PERMITTED": "Role not permitted",
-  "denial.SYSTEM_ACTOR_GUARD_FAILED": "System guard failed",
+  "denial.SYSTEM_ACTOR_GUARD_FAILED": "Blocked by a system safety check",
   "denial.WRONG_ROLE": "Wrong role for this stage",
   "breakKind.CHECKPOINT_MISSING": "Checkpoint missing",
   "breakKind.SEQUENCE_GAP": "Sequence gap",
@@ -836,7 +836,7 @@ export const en = {
   "o.stage.INO_VERIFIED": "With the institute",
   "o.stage.DNO_VERIFIED": "With the district office",
   "o.stage.SNO_VERIFIED": "With the state office",
-  "o.stage.MINISTRY_APPROVED": "Approved by the state",
+  "o.stage.MINISTRY_APPROVED": "Approved, with the Ministry for selection",
   "o.stage.DISBURSED": "Paid",
   "o.stage.DEFECTIVE": "Returned for correction",
   "o.stage.REJECTED": "Not approved",
@@ -1413,6 +1413,17 @@ export const en = {
   "o.termsTitle": "What these words mean",
   "au.countTerm": "Why this number differs from the check",
   "au.countNote": "This list shows only changes to records. The integrity check also counts a few system markers in the log, so its total can be slightly higher. That is normal.",
+  // Stage 5: plain denial reasons
+  "denial.WRONG_STAGE": "Not possible at this stage",
+  "denial.WRONG_STAGE_FOR_ROLE": "Not this role's turn at this stage",
+  "denial.TRANSITION_NOT_ALLOWED": "That move is not allowed",
+  "denial.PRINCIPAL_NOT_PERMITTED": "This account may not do that",
+  "denial.CONSENT_NOT_GRANTED": "The student has not given consent",
+  "denial.METHOD_NOT_ALLOWED": "Action not allowed",
+  "denial.FRAUD_REVIEW_PENDING": "On hold for fraud review",
+  // Stage 5: column labels for screen readers
+  "o.col.actions": "Actions",
+  "o.col.select": "Select",
 } as const;
 
 export type MessageKey = keyof typeof en;

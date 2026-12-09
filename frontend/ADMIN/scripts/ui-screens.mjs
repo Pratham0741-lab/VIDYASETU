@@ -79,6 +79,14 @@ const STAGES = {
     { name: "audit-access", path: "/audit/access", as: MIN, before: settle },
     { name: "dashboard-guide-state", path: "/dashboard", as: SNO, before: settle },
   ],
+  stage5: [
+    { name: "selection-committee", path: "/selection", as: "committee.jharkhand.demo@example.org", before: settle },
+    { name: "scrutiny-state", path: "/scrutiny", as: SNO, before: settle },
+    { name: "fraud-state", path: "/fraud", as: SNO, before: settle },
+    { name: "analytics-state", path: "/analytics", as: SNO, before: settle },
+    { name: "access-records", path: "/audit/access", as: MIN, before: settle },
+    { name: "audit-verified", path: "/audit", as: AUD, before: verifyChain },
+  ],
 };
 
 async function settle(page) {

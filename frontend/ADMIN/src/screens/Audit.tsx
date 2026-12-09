@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { PageGuide } from "../shared";
+import { plainCode } from "./s4/common";
 import * as ep from "../api/endpoints";
 import type { AuditVerifyReport, AuthorizationDenial, ChainBreak, ChainReport, DocumentAccess, LegacyReport } from "../api/responses";
 import { useAuth } from "../auth/AuthProvider";
@@ -120,7 +121,7 @@ function DenialsTable() {
         <td><span className="event-type">{d.action_attempted}</span></td>
         <td><div className="actor-cell"><span className="actor-dot">{(d.actor_role ?? "–").slice(0, 2)}</span>{d.actor_role ? i18n.tk(`role.${d.actor_role}`, d.actor_role) : "–"}</div></td>
         <td>{d.subject_type ?? "–"}{d.subject_id ? ` · ${shortId(d.subject_id)}` : ""}</td>
-        <td>{i18n.tk(`denial.${d.denial_reason}`, d.denial_reason)}</td>
+        <td>{i18n.tk(`denial.${d.denial_reason}`, plainCode(d.denial_reason))}</td>
         <td>{jurisdiction(d.jurisdiction_state, d.jurisdiction_district)}</td>
         <td><div className="hash-cell"><Icon name="fingerprint" size={15} /><span>{d.seq ?? t("audit.legacy")} · {hash(d.record_hash)}</span>{rows && k < rows.length - 1 && <span className="chain-link">↓</span>}</div></td>
       </tr>)}

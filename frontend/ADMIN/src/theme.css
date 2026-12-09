@@ -41,3 +41,7 @@ h1.page-title { margin: 0; }
 
 /* Legacy caption grey (#778498) fails 4.5:1 on the tinted studio cards; darken it everywhere. */
 :root:root { --slate-500: #556173; }
+/* Fraud cards use bright fills (pink, yellow, orange, green): captions need near-black. */
+.fraud-screen .metric-main small { color: #1f2937; }
+/* The fraud table toolbar is dark teal with a white title: its description is light too. */
+.fraud-screen .table-toolbar .section-description { color: #e6f2f1; }

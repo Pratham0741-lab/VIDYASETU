@@ -134,7 +134,7 @@ export default function ScrutinyWorkspace() {
 
   return <div className="screen scrutiny-screen">
     <div className="page-header compact">
-      <div><div className="page-title">{t("scrutiny.title")}</div><div className="page-subtitle">{queue ? t("scrutiny.subtitle", { n: queue.count, stages: queue.stages.map((s) => stageLabel(i18n, s)).join(", ") }) : ""}</div></div>
+      <div><h1 className="page-title">{t("scrutiny.title")}</h1><div className="page-subtitle">{queue ? t("scrutiny.subtitle", { n: queue.count, stages: queue.stages.map((s) => stageLabel(i18n, s)).join(", ") }) : ""}</div></div>
       <div className="header-actions">
         <Action icon="refresh" onClick={load}>{t("common.refresh")}</Action>
         {canAct && <Action variant={showBulk ? "primary" : "secondary"} icon="check" onClick={() => setShowBulk((s) => !s)}>{t("bulk.open", { n: checked.length })}</Action>}
@@ -162,7 +162,7 @@ export default function ScrutinyWorkspace() {
         </div>
       </div>
       {loader.busy && !queue ? <Loading /> : <table>
-        <thead><tr>{canAct && <th />}<th>{t("scrutiny.colApp")}</th><th>{t("scrutiny.colInstitution")}</th><th>{t("scrutiny.colStage")}</th><th>{t("scrutiny.colPriority")}</th><th>{t("scrutiny.colDue")}</th><th>{t("scrutiny.colFlags")}</th><th /></tr></thead>
+        <thead><tr>{canAct && <th><span className="vs-sr-only">{t("o.col.select")}</span></th>}<th>{t("scrutiny.colApp")}</th><th>{t("scrutiny.colInstitution")}</th><th>{t("scrutiny.colStage")}</th><th>{t("scrutiny.colPriority")}</th><th>{t("scrutiny.colDue")}</th><th>{t("scrutiny.colFlags")}</th><th><span className="vs-sr-only">{t("o.col.actions")}</span></th></tr></thead>
         <tbody>
           {rows.map((r) => <QueueRow key={r.id} row={r} selectable={canAct} checked={checked.includes(r.id)} active={r.id === selectedId}
             onCheck={(on) => setChecked((c) => (on ? [...c, r.id].slice(0, 25) : c.filter((x) => x !== r.id)))} onOpen={() => setParam("app", r.id)} />)}
@@ -206,7 +206,7 @@ function UnassignedPanel({ items, onOpen }: { items: UnassignedItem[]; onOpen: (
   return <section className="card table-card">
     <div className="table-toolbar"><div><div className="section-title">{t("unassigned.title")} <Badge tone="warning">{items.length}</Badge></div><div className="section-description">{t("unassigned.note")}</div></div></div>
     <table>
-      <thead><tr><th>{t("scrutiny.colApp")}</th><th>{t("unassigned.colDistrict")}</th><th>{t("scrutiny.colStage")}</th><th>{t("unassigned.colSince")}</th><th /></tr></thead>
+      <thead><tr><th>{t("scrutiny.colApp")}</th><th>{t("unassigned.colDistrict")}</th><th>{t("scrutiny.colStage")}</th><th>{t("unassigned.colSince")}</th><th><span className="vs-sr-only">{t("o.col.actions")}</span></th></tr></thead>
       <tbody>{items.map((a) => <tr key={a.id}>
         <td><strong>{a.application_no}</strong></td>
         <td><Badge tone="warning">{t("unassigned.badge")}</Badge> {[a.jurisdiction_district ?? t("unassigned.noDistrict"), a.jurisdiction_state].filter(Boolean).join(", ")}</td>

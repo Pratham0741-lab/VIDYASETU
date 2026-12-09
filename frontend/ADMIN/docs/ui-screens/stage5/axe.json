@@ -1,0 +1,86 @@
+[
+  {
+    "screen": "selection-committee",
+    "width": 1440,
+    "file": "selection-committee-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "scrutiny-state",
+    "width": 1440,
+    "file": "scrutiny-state-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "fraud-state",
+    "width": 1440,
+    "file": "fraud-state-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "analytics-state",
+    "width": 1440,
+    "file": "analytics-state-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "access-records",
+    "width": 1440,
+    "file": "access-records-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "audit-verified",
+    "width": 1440,
+    "file": "audit-verified-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "selection-committee",
+    "width": 390,
+    "file": "selection-committee-390.png",
+    "horizontalScroll": true,
+    "violations": []
+  },
+  {
+    "screen": "scrutiny-state",
+    "width": 390,
+    "file": "scrutiny-state-390.png",
+    "horizontalScroll": true,
+    "violations": []
+  },
+  {
+    "screen": "fraud-state",
+    "width": 390,
+    "file": "fraud-state-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "analytics-state",
+    "width": 390,
+    "file": "analytics-state-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "access-records",
+    "width": 390,
+    "file": "access-records-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "audit-verified",
+    "width": 390,
+    "file": "audit-verified-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  }
+]

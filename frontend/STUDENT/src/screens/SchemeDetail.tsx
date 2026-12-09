@@ -19,7 +19,6 @@ function FieldRow({ field }: { field: FormField }) {
     <div className="check-row">
       <span className="rule-check"><Icon name="check" /></span>
       <div>
-        <small>{field.key}</small>
         <strong>{tk(`formField.${field.key}`, humanise(field.key))}</strong>
         {field.options.length > 0 && <small>{t("detail.options", { options: field.options.map(String).join(" · ") })}</small>}
       </div>
@@ -116,7 +115,7 @@ export default function SchemeDetailScreen() {
             ))}
             {ruleDocs.length > 0 && <p className="scheme-note">{t("detail.ruleDocsIntro")}</p>}
             {ruleDocs.map((d) => (
-              <div className="doc-row" key={d.doc_ref}><Icon name="document" /><div><strong>{tk(`slot.${d.doc_ref}`, humanise(d.doc_ref))}</strong><small>{t("detail.usedBy", { rules: d.rule_ids.join(", ") })}</small></div></div>
+              <div className="doc-row" key={d.doc_ref}><Icon name="document" /><div><strong>{tk(`slot.${d.doc_ref}`, humanise(d.doc_ref))}</strong><small>{t("detail.usedBy", { rules: d.rule_ids.map((r) => tk(`rule.${r}`, humanise(r))).join(", ") })}</small></div></div>
             ))}
             <p className="scheme-note">{t("schemes.englishOnly")}</p>
           </Card>
