@@ -4,7 +4,9 @@ import { deriveFormSchema, isUploadSlot } from '../schemes/form-schema';
 import {
   canonicalTypeForSlot,
   CANONICAL_DOCUMENT_TYPES,
+  checklistRowFor,
   isOptionalSlot,
+  isVisualCheckSlot,
   SLOT_DOCUMENT_TYPE,
 } from './document-types';
 import { consistencyStatus, routeByConfidence } from './review-routing';
@@ -15,6 +17,41 @@ const SEED: SeedVersion[] = JSON.parse(
 ) as SeedVersion[];
 
 describe('checklist slot -> canonical document type', () => {
+  it('every active checklist lists each document once (no rule key next to its own label)', () => {
+    for (const v of SEED.filter((x) => x.effective_to === null)) {
+      const required = deriveFormSchema(v.config).documents.checklist.filter(
+        (s) => !isOptionalSlot(s),
+      );
+      for (const key of ['income_certificate', 'caste_certificate', 'ugc_net_scorecard']) {
+        const row = checklistRowFor(key, required);
+        // Either the key is the row itself, or a guideline label of the same document is.
+        if (row !== null && row !== key) expect(required).not.toContain(key);
+      }
+    }
+  });
+
+  it('a file uploaded to a retired row shows in the row of the same document', () => {
+    const checklist = [
+      'Family Income Certificate',
+      'PVTG certificate issued by competent authority (if applicable)',
+      'ST certificate issued by competent authority',
+      'UGC-NET (JRF) or Joint CSIR-UGC NET qualifying scorecard',
+    ];
+    expect(checklistRowFor('Family Income Certificate', checklist)).toBe(
+      'Family Income Certificate',
+    );
+    expect(checklistRowFor('income_certificate', checklist)).toBe('Family Income Certificate');
+    // A required row of the type first, not the optional PVTG row.
+    expect(checklistRowFor('caste_certificate', checklist)).toBe(
+      'ST certificate issued by competent authority',
+    );
+    expect(checklistRowFor('ugc_net_scorecard', checklist)).toBe(
+      'UGC-NET (JRF) or Joint CSIR-UGC NET qualifying scorecard',
+    );
+    expect(checklistRowFor('research_progress_report', checklist)).toBeNull();
+    expect(checklistRowFor('Something else entirely', checklist)).toBeNull();
+  });
+
   it('covers every slot of every active seeded version (Phase 3 derivation)', () => {
     const slots = new Set(
       SEED.filter((v) => v.effective_to === null).flatMap(
@@ -43,7 +80,12 @@ describe('checklist slot -> canonical document type', () => {
       if (t !== null) expect(CANONICAL_DOCUMENT_TYPES).toContain(t);
     }
     expect(canonicalTypeForSlot('Family Income Certificate')).toBe('INCOME_CERTIFICATE');
-    expect(canonicalTypeForSlot('Domicile certificate')).toBeNull();
+    expect(canonicalTypeForSlot('Domicile certificate')).toBe('DOMICILE_CERTIFICATE');
+    expect(canonicalTypeForSlot('Scanned copy of the passport size photograph')).toBeNull();
+    expect(isVisualCheckSlot('Scanned copy of the passport size photograph')).toBe(true);
+    expect(isVisualCheckSlot('Latest coloured passport size photograph')).toBe(true);
+    expect(isVisualCheckSlot('Specimen signature of the applicant')).toBe(true);
+    expect(isVisualCheckSlot('Family Income Certificate')).toBe(false);
     expect(canonicalTypeForSlot('constructor')).toBeNull();
     expect(canonicalTypeForSlot('never seen before')).toBeNull();
   });

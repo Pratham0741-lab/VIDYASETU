@@ -4,6 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AppConfigService } from '../config/app-config.service';
 import { AuthController } from './auth.controller';
+import { LoginThrottlerGuard } from './login-throttler.guard';
 import { AuthService } from './auth.service';
 import { MeService } from './me';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -29,11 +30,13 @@ export const JWT_AUDIENCE = 'vidyasetu-api';
     }),
     // In-memory counters: correct for the single api container; move to a
     // shared (Redis) store before running more than one api instance.
-    // TODO(deployment phase): set 'trust proxy' so req.ip is the client, not the proxy.
+    // Login / register limits come from AUTH_THROTTLE_* (LoginThrottlerGuard);
+    // req.ip honours TRUST_PROXY (app.setup.ts).
     ThrottlerModule.forRoot({ throttlers: [{ name: 'auth', limit: 5, ttl: 60_000 }] }),
   ],
   controllers: [AuthController],
   providers: [
+    LoginThrottlerGuard,
     AuthService,
     MeService,
     // Order matters: authenticate, then authorize.

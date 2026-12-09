@@ -39,3 +39,20 @@ describe('POST /applications/:id/resubmit (Phase 13D, M39)', () => {
     expect(deficiencies.resubmit).not.toHaveBeenCalled();
   });
 });
+
+describe('POST /applications/:id/withdraw (UI Stage 2)', () => {
+  it('passes the trimmed reason to the withdraw transition', async () => {
+    const { controller, act } = setup(null);
+    await controller.withdraw(applicant, APP, { reason: '  I got another scholarship  ' });
+    expect(act).toHaveBeenCalledWith(applicant, APP, T.WITHDRAW, {
+      remarks: 'I got another scholarship',
+    });
+  });
+
+  it('without a reason of 10+ characters: REASON_REQUIRED, nothing changes', () => {
+    const { controller, act } = setup(null);
+    expect(() => controller.withdraw(applicant, APP, { reason: 'short' })).toThrow();
+    expect(() => controller.withdraw(applicant, APP, {})).toThrow();
+    expect(act).not.toHaveBeenCalled();
+  });
+});

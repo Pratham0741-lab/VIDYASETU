@@ -5,7 +5,10 @@ import type { Actor } from '../auth/actor';
 import { REVIEWER_ROLES } from '../auth/roles';
 import { AppError } from '../common/errors/app-error';
 import { ErrorCode } from '../common/errors/error-code.enum';
+import { canonicalPlace } from '../common/place-names';
+import { InstitutionsService } from '../institutions/institutions.service';
 import { DbContext } from '../database/db-context';
+import { checkDeclared } from '../schemes/eligibility.service';
 import { EligibilityGateResult, WorkflowService } from '../workflow/workflow.service';
 import { privacyMessage } from '../privacy/privacy-messages';
 import { PrivacyService } from '../privacy/privacy.service';
@@ -23,6 +26,8 @@ const APPLICATION_SELECT = {
   status: true,
   jurisdiction_state: true,
   jurisdiction_district: true,
+  unassigned_district_at: true,
+  unassigned_institution_at: true,
   institution_name: true,
   institution_code: true,
   course_name: true,
@@ -49,6 +54,7 @@ export class ApplicationsService {
     private readonly db: DbContext,
     private readonly workflow: WorkflowService,
     private readonly privacy: PrivacyService,
+    private readonly institutions: InstitutionsService,
   ) {}
 
   list(): Promise<ApplicationView[]> {
@@ -98,20 +104,27 @@ export class ApplicationsService {
   /**
    * An applicant applies to a scheme version; jurisdiction comes from their
    * domicile. The application enters the workflow's initial stage
-   * (SUBMITTED) and the automatic eligibility gate runs in this same
-   * transaction, so it lands in INO_VERIFIED or DEFECTIVE before the
-   * response is sent.
+   * (SUBMITTED) and waits there - in no officer's queue - until its
+   * documents are in.
    *
-   * awaitDocuments (the student portal's draft submit): the gate is not run
-   * yet. The application waits in SUBMITTED - in no officer's queue - until
-   * its documents are in, and DocumentsService.complete runs the gate then.
+   * The submission gate is one rule for every path (the student portal's
+   * draft submit and this route alike): an application leaves SUBMITTED
+   * only through POST /applications/:id/documents/complete
+   * (DocumentsService.complete), once every required checklist document of
+   * its scheme version is uploaded and scanned; the automatic eligibility
+   * gate runs then. The declared answers wait on a frozen draft row
+   * (owner-only), where complete() reads them for either path.
+   *
+   * fromDraft: the caller (ApplicationDraftsService.submit) freezes its own
+   * draft; otherwise one is written here.
    */
   async create(
     actor: Actor,
     dto: CreateApplicationDto,
-    awaitDocuments = false,
+    fromDraft = false,
   ): Promise<ApplicationView & { eligibility_gate: EligibilityGateResult | null }> {
     const client = this.db.client;
+    const declared = checkDeclared(dto.declared);
     const applicant = await client.applicant.findUnique({
       where: { user_id: actor.accountId },
       select: { id: true, domicile_state: true, domicile_district: true },
@@ -119,6 +132,44 @@ export class ApplicationsService {
     if (!applicant) {
       throw new AppError(ErrorCode.FORBIDDEN, { details: { reason: 'no_applicant_profile' } });
     }
+    // The district decides which institute and district officers see the
+    // application; without one it would be in no INO or DNO queue (an orphan).
+    // Registration requires it; profiles from before that rule may lack it.
+    const place = canonicalPlace(applicant.domicile_state, applicant.domicile_district, {
+      districtRequired: false,
+    });
+    if (place.district === null) {
+      throw new AppError(ErrorCode.CONFLICT, {
+        message:
+          'Your profile has no district of domicile, so no district officer could review this application. Ask the helpdesk to add it.',
+        details: { reason: 'domicile_district_missing' },
+      });
+    }
+    // UI Stage 0: the institution comes from the registry (the form's dropdown);
+    // a code that is not an active institution is refused on institution_code.
+    // The registry name fills institution_name when the form sends none.
+    const institution =
+      dto.institution_code !== undefined && dto.institution_code !== null
+        ? await this.institutions.requireActive(dto.institution_code)
+        : null;
+    const institutionCode = institution?.code ?? null;
+    const institutionName = dto.institution_name ?? institution?.name;
+    // INO -> DNO -> SNO. With no institute or district officer for the district
+    // the application is still accepted and keeps its stage, but nobody below the
+    // state can act on it: recorded here (audited with the INSERT) and listed live
+    // in the state officer's queue as an unassigned district (WorkflowService.queue).
+    // Step 3b: an institute officer sees its own institution only, so a district
+    // with officers but no active INO for this institution is an unassigned
+    // institution, recorded and listed the same way (the district takes precedence).
+    const [{ available, institution_available }] = await client.$queryRaw<
+      Array<{ available: boolean | null; institution_available: boolean | null }>
+    >`SELECT district_reviewers_available(${place.state}, ${place.district}) AS available,
+             institution_reviewer_available(${place.state}, ${place.district},
+                                            ${institutionCode}::text) AS institution_available`;
+    const now = new Date();
+    const unassignedAt = available === true ? null : now;
+    const unassignedInstitutionAt =
+      available === true && institution_available !== true ? now : null;
     // Phase 17 (B2): a current consent for every required purpose. Nobody's
     // consent is backfilled: an applicant without one is asked for it here
     // (and GET /applicants/me/consents lists what is missing).
@@ -149,10 +200,12 @@ export class ApplicationsService {
         scheme_id: version.scheme_id,
         scheme_version_id: version.id,
         academic_year: dto.academic_year,
-        jurisdiction_state: applicant.domicile_state,
-        jurisdiction_district: applicant.domicile_district,
-        institution_name: dto.institution_name,
-        institution_code: dto.institution_code,
+        jurisdiction_state: place.state ?? applicant.domicile_state,
+        jurisdiction_district: place.district,
+        unassigned_district_at: unassignedAt,
+        unassigned_institution_at: unassignedInstitutionAt,
+        institution_name: institutionName,
+        institution_code: institutionCode,
         course_name: dto.course_name,
         course_year: dto.course_year,
         is_hosteller: dto.is_hosteller ?? false,
@@ -161,8 +214,27 @@ export class ApplicationsService {
       select: { id: true },
     });
 
-    const gate = awaitDocuments ? null : await this.workflow.runAutomatic(created.id, dto.declared);
-    return { ...(await this.get(created.id)), eligibility_gate: gate };
+    if (!fromDraft) {
+      await client.applicationDraft.create({
+        data: {
+          applicant_id: applicant.id,
+          status: 'SUBMITTED',
+          scheme_version_id: version.id,
+          academic_year: dto.academic_year,
+          institution_name: institutionName ?? null,
+          institution_code: institutionCode,
+          course_name: dto.course_name ?? null,
+          course_year: dto.course_year ?? null,
+          is_hosteller: dto.is_hosteller ?? null,
+          declared: declared as Prisma.InputJsonObject,
+          submitted_application_id: created.id,
+          submitted_at: new Date(),
+        },
+        select: { id: true },
+      });
+    }
+    // The gate runs in DocumentsService.complete, once the documents are in.
+    return { ...(await this.get(created.id)), eligibility_gate: null };
   }
 
   /** Officer takes ownership of an application in their jurisdiction. */

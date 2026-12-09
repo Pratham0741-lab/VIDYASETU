@@ -49,7 +49,7 @@ export default function ConsentScreen() {
   const missing = state?.missing_for_applications ?? [];
   const lastChange = state?.history.length ? state.history[state.history.length - 1].at : null;
   return (
-    <main className="app-page">
+    <div className="app-page">
       <ScreenTitle
         eyebrow={t("consent.eyebrow")}
         title={t("consent.title")}
@@ -104,6 +104,6 @@ export default function ConsentScreen() {
           {lastChange && <p>{t("consent.lastChange", { date: formatDate(lastChange, true) })}</p>}
         </Card>
       </div>
-    </main>
+    </div>
   );
 }

@@ -89,4 +89,48 @@ describe('validateEnv', () => {
       expect((err as ConfigValidationError).invalidVariables[0].variable).toBe('MINIO_SECRET_KEY');
     }
   });
+
+  describe('hosted-demo settings', () => {
+    it('defaults: trust proxy off, auth limits 5 / 60 s / 30 per IP', () => {
+      const config = validateEnv(VALID_ENV);
+      expect(config.http.trustProxy).toBe(false);
+      expect(config.authThrottle).toEqual({ limit: 5, ttlMs: 60_000, ipLimit: 30 });
+    });
+
+    it('parses TRUST_PROXY presets, hop counts and CIDRs', () => {
+      expect(
+        validateEnv({ ...VALID_ENV, TRUST_PROXY: 'loopback, linklocal, uniquelocal' }).http
+          .trustProxy,
+      ).toEqual(['loopback', 'linklocal', 'uniquelocal']);
+      expect(validateEnv({ ...VALID_ENV, TRUST_PROXY: '1' }).http.trustProxy).toBe(1);
+      expect(validateEnv({ ...VALID_ENV, TRUST_PROXY: '172.16.0.0/12' }).http.trustProxy).toEqual([
+        '172.16.0.0/12',
+      ]);
+    });
+
+    it.each(['true', '*', 'everyone', 'loopback, evil.example'])(
+      'rejects TRUST_PROXY=%s',
+      (value) => {
+        expect(invalidVariablesOf({ ...VALID_ENV, TRUST_PROXY: value })).toEqual(['TRUST_PROXY']);
+      },
+    );
+
+    it('turns Swagger off in production unless it is set explicitly', () => {
+      expect(validateEnv({ ...VALID_ENV, NODE_ENV: 'production' }).swagger.enabled).toBe(false);
+      expect(
+        validateEnv({ ...VALID_ENV, NODE_ENV: 'production', SWAGGER_ENABLED: '' }).swagger.enabled,
+      ).toBe(false);
+      expect(
+        validateEnv({ ...VALID_ENV, NODE_ENV: 'production', SWAGGER_ENABLED: 'true' }).swagger
+          .enabled,
+      ).toBe(true);
+      expect(validateEnv({ ...VALID_ENV, NODE_ENV: 'development' }).swagger.enabled).toBe(true);
+    });
+
+    it('accepts https Vercel and Funnel origins in CORS_ORIGINS', () => {
+      const origins =
+        'http://localhost:5173,https://vidyasetu-student.vercel.app,https://demo-host.tail1234.ts.net';
+      expect(validateEnv({ ...VALID_ENV, CORS_ORIGINS: origins }).cors.origins).toHaveLength(3);
+    });
+  });
 });

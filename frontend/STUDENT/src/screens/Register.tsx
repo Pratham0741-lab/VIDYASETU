@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import * as ep from "../api/endpoints";
+import { DISTRICTS_BY_STATE, STATES } from "../places";
 import type { RegisterDto } from "../api/types";
 import { NotApplicantError, useAuth } from "../auth/AuthProvider";
 import { useI18n } from "../i18n";
@@ -38,7 +39,7 @@ const EMPTY: Form = {
   gender: "",
   dob: "",
   phone: "",
-  domicile_state: "",
+  domicile_state: STATES.length === 1 ? STATES[0] : "",
   domicile_district: "",
   annual_income: "",
   caste_cert_number: "",
@@ -75,12 +76,12 @@ export default function RegisterScreen() {
       first_name: form.first_name.trim(),
       last_name: form.last_name.trim(),
       category: form.category,
-      domicile_state: form.domicile_state.trim(),
+      domicile_state: form.domicile_state,
+      domicile_district: form.domicile_district,
       caste_cert_number: form.caste_cert_number.trim(),
       annual_income: Number(form.annual_income || 0).toFixed(2),
       bank_account: `${form.ifsc}:${form.account_number}`, // stored as "IFSC:account", as for the seeded applicants
       preferred_language: lang,
-      ...(form.domicile_district.trim() ? { domicile_district: form.domicile_district.trim() } : {}),
       ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
       ...(form.gender ? { gender: form.gender } : {}),
       ...(form.dob ? { dob: form.dob } : {}),
@@ -100,7 +101,7 @@ export default function RegisterScreen() {
   };
 
   return (
-    <main className="app-page">
+    <div className="app-page">
       <ScreenTitle eyebrow={t("register.eyebrow")} title={t("register.title")} description={t("register.description")} />
       <div className="split auth-grid">
         <Card>
@@ -137,8 +138,18 @@ export default function RegisterScreen() {
               <label>{t("field.phone")}<span>{t("common.optional")}</span><input type="tel" inputMode="numeric" autoComplete="tel" value={form.phone} onChange={(e) => set("phone", e.target.value.replace(/[^\d+]/g, ""))} /></label>
             </div>
             <div className="field-row">
-              <label>{t("field.domicileState")}<input required value={form.domicile_state} onChange={(e) => set("domicile_state", e.target.value)} /></label>
-              <label>{t("field.domicileDistrict")}<span>{t("common.optional")}</span><input value={form.domicile_district} onChange={(e) => set("domicile_district", e.target.value)} /></label>
+              <label>{t("field.domicileState")}
+                <select required value={form.domicile_state} onChange={(e) => setForm((f) => ({ ...f, domicile_state: e.target.value, domicile_district: "" }))}>
+                  {STATES.length > 1 && <option value="">{t("field.chooseState")}</option>}
+                  {STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </label>
+              <label>{t("field.domicileDistrict")}<span>{t("field.districtHint")}</span>
+                <select required value={form.domicile_district} onChange={(e) => set("domicile_district", e.target.value)}>
+                  <option value="">{t("field.chooseDistrict")}</option>
+                  {(DISTRICTS_BY_STATE[form.domicile_state] ?? []).map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </label>
             </div>
             <div className="field-row">
               <label>{t("field.annualIncome")}<input required inputMode="numeric" value={form.annual_income} onChange={(e) => set("annual_income", e.target.value.replace(/\D/g, ""))} /></label>
@@ -177,6 +188,6 @@ export default function RegisterScreen() {
           <Card className="tip-card"><Icon name="document" /><h3>{t("register.tipTitle")}</h3><ul><li>{t("register.tip1")}</li><li>{t("register.tip2")}</li><li>{t("register.tip3")}</li></ul></Card>
         </aside>
       </div>
-    </main>
+    </div>
   );
 }

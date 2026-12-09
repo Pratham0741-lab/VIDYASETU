@@ -24,8 +24,14 @@ export interface Env {
   API_PORT: number;
   LOG_LEVEL: LogLevel;
   CORS_ORIGINS: string;
-  SWAGGER_ENABLED: boolean;
+  /** Unset: on outside production, off in production. */
+  SWAGGER_ENABLED: boolean | undefined;
   BODY_LIMIT: string;
+  /** Express 'trust proxy': 'false', a hop count, or a comma list of presets / IPs / CIDRs. */
+  TRUST_PROXY: string;
+  AUTH_THROTTLE_LIMIT: number;
+  AUTH_THROTTLE_TTL_SECONDS: number;
+  AUTH_THROTTLE_IP_LIMIT: number;
 
   DATABASE_URL: string;
 
@@ -92,6 +98,32 @@ export interface Env {
   SMTP_PORT: number;
   MAIL_FROM: string;
 }
+
+/**
+ * Express 'trust proxy'. 'true' (trust every hop, so any client can forge
+ * X-Forwarded-For) is refused on purpose: name the proxy instead.
+ */
+const TRUST_PROXY_PRESETS = ['loopback', 'linklocal', 'uniquelocal'];
+const trustProxy = Joi.string()
+  .trim()
+  .custom((value: string, helpers) => {
+    if (value === 'false' || /^\d{1,2}$/.test(value)) return value;
+    const parts = value
+      .split(',')
+      .map((p) => p.trim())
+      .filter((p) => p.length > 0);
+    const ipLike = /^[0-9a-fA-F:.]+(\/\d{1,3})?$/;
+    if (
+      parts.length === 0 ||
+      parts.some((p) => !TRUST_PROXY_PRESETS.includes(p) && !ipLike.test(p))
+    ) {
+      return helpers.message({
+        custom:
+          '{{#label}} must be false, a hop count, or a comma list of loopback / linklocal / uniquelocal / IP / CIDR',
+      });
+    }
+    return value;
+  });
 
 /** Comma-separated list of explicit http(s) origins. Wildcards are rejected. */
 const corsOrigins = Joi.string()
@@ -212,7 +244,13 @@ export const envSchema = Joi.object<Env, true>({
     .valid(...LOG_LEVELS)
     .default('info'),
   CORS_ORIGINS: corsOrigins.required(),
-  SWAGGER_ENABLED: Joi.boolean().default(true),
+  SWAGGER_ENABLED: Joi.boolean().empty('').optional(),
+  TRUST_PROXY: trustProxy.default('false'),
+  // Sign-in / registration: per e-mail address + client IP, plus a looser
+  // ceiling per client IP across all e-mail addresses (password spraying).
+  AUTH_THROTTLE_LIMIT: Joi.number().integer().min(1).max(1000).default(5),
+  AUTH_THROTTLE_TTL_SECONDS: Joi.number().integer().min(1).max(3600).default(60),
+  AUTH_THROTTLE_IP_LIMIT: Joi.number().integer().min(1).max(10_000).default(30),
   BODY_LIMIT: Joi.string()
     .pattern(/^\d+(b|kb|mb)$/i)
     .default('1mb'),

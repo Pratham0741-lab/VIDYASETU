@@ -185,6 +185,7 @@ export class NotificationDeliveryService extends NotificationDispatcher {
         phone: true,
         jurisdiction_state: true,
         jurisdiction_district: true,
+        institution_code: true,
         role: { select: { name: true } },
       },
       orderBy: { email: 'asc' },

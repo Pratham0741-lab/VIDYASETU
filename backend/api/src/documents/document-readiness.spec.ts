@@ -88,6 +88,27 @@ describe('slotResult: one row of the applicant checklist', () => {
     });
   });
 
+  it('a photograph or signature is a visual check: never "not read", never an officer-review slot', () => {
+    const photo = 'Scanned copy of the passport size photograph';
+    const read = done({ review_status: 'NEEDS_REVIEW', fields: [] });
+    expect(slotResult(photo, read)).toEqual({
+      outcome: 'VISUAL_CHECK',
+      reasons: [{ code: 'visual_check' }],
+    });
+    expect(slotResult(photo, { ...read, state: 'FAILED' }).outcome).toBe('VISUAL_CHECK');
+    expect(slotResult(photo, read, true).outcome).toBe('VERIFIED');
+    const r = readiness(
+      [photo],
+      { [photo]: slotResult(photo, read) },
+      { [photo]: '2026-10-01T00:00:00.000Z' },
+      { status: 'CONSISTENT', checked_at: new Date('2026-10-02') },
+      new Date('2026-10-03'),
+    );
+    expect(r.officer_review_slots).toEqual([]);
+    expect(r.attention_slots).toEqual([]);
+    expect(r.verified).toBe(true);
+  });
+
   it('names why a document is left to an officer', () => {
     const low = done({
       review_status: 'NEEDS_REVIEW',
@@ -119,9 +140,12 @@ describe('slotResult: one row of the applicant checklist', () => {
       review_status: 'NEEDS_REVIEW',
       classification: { type: 'MARKSHEET', confidence: 0.9, matches_slot: false },
     });
-    expect(slotResult('Domicile certificate', unmapped).reasons).toEqual([
-      { code: 'manual_check' },
-    ]);
+    expect(
+      slotResult(
+        'Self-certification for only one child in family and one-time assistance',
+        unmapped,
+      ).reasons,
+    ).toEqual([{ code: 'manual_check' }]);
 
     const unknownType = done({
       review_status: 'NEEDS_REVIEW',

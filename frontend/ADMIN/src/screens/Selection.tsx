@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { PageGuide } from "../shared";
+import { plainCode } from "./s4/common";
 import { useSearchParams } from "react-router-dom";
 import * as ep from "../api/endpoints";
 import { ApiError } from "../api/client";
@@ -45,17 +47,18 @@ export default function SelectionDashboard() {
 
   return <div className="screen selection-screen">
     <div className="page-header compact">
-      <div><div className="page-title">{t("selection.title")}</div><div className="page-subtitle">{t("selection.subtitle")}</div></div>
+      <div><h1 className="page-title">{t("selection.title")}</h1><div className="page-subtitle">{t("selection.subtitle")}</div></div>
       <div className="header-actions"><Action icon="refresh" onClick={load}>{t("common.refresh")}</Action></div>
     </div>
+    <PageGuide purpose={t("g.selection.purpose")} canDo={[t("g.selection.do1"), t("g.selection.do2"), t("g.selection.do3")]} next={t("g.selection.next")} />
     <ErrorNote error={loader.error} />
     <section className="card table-card">
       <div className="table-toolbar"><div><div className="section-title">{t("selection.lists")}</div><div className="section-description">{t("selection.listsNote")}</div></div></div>
       {!lists && loader.busy ? <Loading /> : <table>
-        <thead><tr><th>{t("selection.colScheme")}</th><th>{t("selection.colYear")}</th><th>{t("selection.colStatus")}</th><th>{t("selection.colApprovals")}</th><th>{t("selection.colWindow")}</th><th>{t("selection.colCreated")}</th><th /></tr></thead>
+        <thead><tr><th>{t("selection.colScheme")}</th><th>{t("selection.colYear")}</th><th>{t("selection.colStatus")}</th><th>{t("selection.colApprovals")}</th><th>{t("selection.colWindow")}</th><th>{t("selection.colCreated")}</th><th><span className="vs-sr-only">{t("o.col.actions")}</span></th></tr></thead>
         <tbody>
           {(lists ?? []).map((l) => <tr key={l.id} className={l.id === selectedId ? "row-active" : ""}>
-            <td><strong>{l.scheme_code}</strong></td><td>{l.academic_year}</td>
+            <td><strong>{l.scheme_code.replace(/_/g, " ")}</strong></td><td>{l.academic_year}</td>
             <td><Badge tone={STATUS_TONE[l.status]}>{listStatus(i18n, l.status)}</Badge></td>
             <td>{l.approvals_required}</td>
             <td>{l.window_closes_at ? i18n.formatDate(l.window_closes_at, true) : "–"}</td>
@@ -105,7 +108,7 @@ function ListView({ id, onChanged }: { id: string; onChanged: () => void }) {
   const approvals = validApprovals(list);
   return <>
     <div className="page-header compact list-header">
-      <div><div className="page-title">{list.scheme_code} · {list.academic_year}</div><div className="page-subtitle"><Badge tone={STATUS_TONE[list.status]}>{listStatus(i18n, list.status)}</Badge> {t("selection.run", { id: shortId(list.selection_run_id) })}</div></div>
+      <div><h2 className="page-title">{list.scheme_code.replace(/_/g, " ")} · {list.academic_year}</h2><div className="page-subtitle"><Badge tone={STATUS_TONE[list.status]}>{listStatus(i18n, list.status)}</Badge> {t("selection.run", { id: shortId(list.selection_run_id) })}</div></div>
     </div>
     <div className="allocation-summary">
       <div><span>{t("selection.inScope")}</span><strong>{list.entries_in_scope}</strong></div>
@@ -119,11 +122,11 @@ function ListView({ id, onChanged }: { id: string; onChanged: () => void }) {
       <section className="card ranking-card">
         <div className="table-toolbar"><div><div className="section-title">{t("selection.entries")}</div><div className="section-description">{t("selection.entriesNote")}</div></div></div>
         <table className="ranking-table">
-          <thead><tr><th>{t("selection.colRank")}</th><th>{t("scrutiny.colApp")}</th><th>{t("selection.colCategory")}</th><th>{t("selection.colComputed")}</th><th>{t("selection.colCommittee")}</th><th>{t("selection.colFinal")}</th>{committee && list.status === "DRAFT" && <th />}</tr></thead>
+          <thead><tr><th>{t("selection.colRank")}</th><th>{t("scrutiny.colApp")}</th><th>{t("selection.colCategory")}</th><th>{t("selection.colComputed")}</th><th>{t("selection.colCommittee")}</th><th>{t("selection.colFinal")}</th>{committee && list.status === "DRAFT" && <th><span className="vs-sr-only">{t("o.col.actions")}</span></th>}</tr></thead>
           <tbody>{(list.entries ?? []).map((e) => <tr key={e.id}>
             <td><span className="rank-number">{e.computed_rank ?? "–"}</span></td>
             <td><strong>{e.application_no ?? shortId(e.application_id)}</strong>{e.not_selected_reason && <small>{i18n.tk(`notSelected.${e.not_selected_reason}`, e.not_selected_reason)}</small>}</td>
-            <td><span className="category-text">{[e.vertical_category, e.horizontal_reservation].filter(Boolean).join(" · ") || "–"}</span></td>
+            <td><span className="category-text">{[e.vertical_category ? i18n.tk(`studio.pool.${e.vertical_category}`, plainCode(e.vertical_category)) : null, e.horizontal_reservation ? plainCode(e.horizontal_reservation) : null].filter(Boolean).join(" · ") || "–"}</span></td>
             <td><Badge tone={OUTCOME_TONE[e.computed_outcome] ?? "neutral"}>{outcome(i18n, e.computed_outcome)}</Badge></td>
             <td>{e.committee_decision ? <Badge tone="warning">{t(`decisionKind.${e.committee_decision}` as MessageKey)}</Badge> : "–"}</td>
             <td>{e.final_outcome ? <Badge tone={OUTCOME_TONE[e.final_outcome] ?? "neutral"}>{outcome(i18n, e.final_outcome)}</Badge> : "–"}</td>
@@ -133,7 +136,7 @@ function ListView({ id, onChanged }: { id: string; onChanged: () => void }) {
           </tbody>
         </table>
       </section>
-      <aside className="quota-widget">
+      <aside className="quota-widget" aria-label={t("selection.workflow")}>
         <div className="widget-head"><div><div className="section-title">{t("selection.workflow")}</div></div></div>
         <div className="vertical-quota"><div><span>{t("selection.approvals")}</span><strong>{t("selection.approvalsOf", { n: approvals, m: list.approvals_required })}</strong></div><div className="big-total">{approvals}</div></div>
         <div className="quota-breakdown">
@@ -273,7 +276,7 @@ function ObjectionsPanel({ list, committee, onChanged }: { list: SelectionListDe
     <div className="decision-body">
       <ErrorNote error={loader.error} />
       {loader.busy && !objections && !fallback && <Loading />}
-      {objections && <table><thead><tr>{canDecide && <th />}<th>{t("scrutiny.colApp")}</th><th>{t("selection.colStatus")}</th><th>{t("selection.colCreated")}</th><th>{t("selection.colDecided")}</th></tr></thead>
+      {objections && <table><thead><tr>{canDecide && <th><span className="vs-sr-only">{t("o.col.select")}</span></th>}<th>{t("scrutiny.colApp")}</th><th>{t("selection.colStatus")}</th><th>{t("selection.colCreated")}</th><th>{t("selection.colDecided")}</th></tr></thead>
         <tbody>{objections.map((o) => <tr key={o.grievance_id} className={o.grievance_id === selected ? "row-active" : ""}>
           {canDecide && <td><input type="radio" name="objection" aria-label={o.application_no} disabled={o.decided} checked={o.grievance_id === selected} onChange={() => { setSelected(o.grievance_id); setDone(null); }} /></td>}
           <td><strong>{o.application_no}</strong></td>

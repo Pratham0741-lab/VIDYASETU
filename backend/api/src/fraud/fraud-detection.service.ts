@@ -196,7 +196,13 @@ export function actorCoversApplication(actor: Actor, app: AppFacts): boolean {
   if (actor.officerId && app.assigned_officer_id === actor.officerId) return true;
   if (actor.jurisdictionState === null) return true;
   if (actor.jurisdictionState !== app.jurisdiction_state) return false;
-  return (
-    actor.jurisdictionDistrict === null || actor.jurisdictionDistrict === app.jurisdiction_district
-  );
+  if (actor.jurisdictionDistrict === null) return true;
+  if (actor.jurisdictionDistrict !== app.jurisdiction_district) return false;
+  // Step 3b: an institute officer covers its own institution only (as
+  // officer_sees_application); otherwise the guard would answer 409 with flag
+  // ids for an application the officer gets 404 on.
+  if (actor.role === AppRole.INSTITUTE_NODAL_OFFICER) {
+    return !!actor.institutionCode && actor.institutionCode === app.institution_code;
+  }
+  return true;
 }

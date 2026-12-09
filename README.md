@@ -9,7 +9,7 @@ A prototype scholarship and fellowship management platform built for the Smart I
 
 ## Run
 1. Backend: cd backend, copy .env.example to .env, then docker compose up -d. API at http://localhost:3000 (Swagger at /docs).
-2. Demo data: see backend/docs/DEMO.md. Demo credentials are kept outside the repository.
+2. Demo data and the click-path through both portals: see backend/docs/DEMO.md. Demo credentials are kept outside the repository.
 3. Frontends: cd frontend/STUDENT (or frontend/ADMIN), pnpm install, pnpm dev.
 
 ## Tests

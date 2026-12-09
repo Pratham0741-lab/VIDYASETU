@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import { PageGuide } from "../shared";
 import * as ep from "../api/endpoints";
 import type { AnalyticsView } from "../api/responses";
 import { useAuth } from "../auth/AuthProvider";
@@ -83,7 +84,8 @@ export default function AnalyticsScreen() {
 
   const meta = data?.meta ?? {};
   return <div className="screen analytics-screen">
-    <div className="page-header compact"><div><div className="page-title">{t("analytics.title")}</div><div className="page-subtitle">{t("analytics.subtitle")}</div></div></div>
+    <div className="page-header compact"><div><h1 className="page-title">{t("analytics.title")}</h1><div className="page-subtitle">{t("analytics.subtitle")}</div></div></div>
+    <PageGuide purpose={t("g.analytics.purpose")} canDo={[t("g.analytics.do1"), t("g.analytics.do2")]} next={t("g.analytics.next")} />
     <section className="card table-card">
       <form className="table-toolbar analytics-controls" onSubmit={load}>
         <div className="table-tools">{views.map((v) => <button key={v} type="button" className={`filter-pill${view === v ? " lang-active" : ""}`} onClick={() => { setView(v); setData(null); }}>{t(`analytics.view.${v}` as MessageKey)}</button>)}</div>

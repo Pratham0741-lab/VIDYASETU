@@ -1,6 +1,9 @@
 import { Prisma } from '@prisma/client';
 import { DOMAIN_EVENTS } from '../events/domain-events';
 import { DocumentPipelineProcessor, PipelineJob } from './document-pipeline.processor';
+import { slotResult } from './document-readiness';
+import { canonicalTypeForSlot } from './document-types';
+import { verifyDocument } from './document-verification';
 
 jest.mock('../lib/crypto/pii', () => ({
   encryptPII: (plain: string) => Buffer.from(`enc:${plain.length}`),
@@ -171,6 +174,95 @@ describe('DocumentPipelineProcessor eligibility cross-check', () => {
       expect.objectContaining({
         fields: [{ field: 'category', sensitive: false, source: 'recorded' }],
       }),
+    );
+  });
+});
+
+/**
+ * ML_MODE=real and the three types the ml service does not know (domicile,
+ * UGC-NET scorecard, research progress report): the upload is processed, the
+ * document goes to an officer ("needs review"), and the officer is told. Never
+ * an error, never "upload again" (that is only for a file unusable as a file).
+ */
+describe('ML_MODE=real: document types the ml service does not know', () => {
+  const slots = [
+    'Domicile certificate',
+    'UGC-NET (JRF) or Joint CSIR-UGC NET qualifying scorecard',
+    'research_progress_report',
+  ];
+
+  it.each(slots)('%s: completed, routed to an officer, officer notified', async (slot) => {
+    const { processor, events, created } = build(realGenericDocument);
+
+    await processor.process({ ...job, slot }, { attempt: 1, finalAttempt: true });
+
+    expect(created).toHaveLength(1);
+    expect(created[0].status).toBe('COMPLETED');
+    expect(created[0].review_status).toBe('NEEDS_REVIEW');
+    expect(events.record).toHaveBeenCalledWith(
+      DOMAIN_EVENTS.DOCUMENT_NEEDS_REVIEW,
+      expect.objectContaining({ document_id: 'doc-1', document_slot: slot }),
+    );
+  });
+
+  it.each(slots)(
+    '%s: what the generic reader returns is "officer review", not re-upload',
+    (slot) => {
+      const type = canonicalTypeForSlot(slot);
+      expect(['DOMICILE_CERTIFICATE', 'NET_SCORECARD', 'RESEARCH_PROGRESS_REPORT']).toContain(type);
+      const fields = realGenericDocument.extraction.value;
+      const verification = verifyDocument(type, fields, {
+        applicant_name: 'Anita Lakra',
+        category: 'ST',
+        entered_income: null,
+        entered_percentage: null,
+        entered_marks: null,
+        institution_name: 'Ranchi University',
+        institution_code: 'JH-RAN-01',
+        academic_year: '2026-27',
+        income_ceiling: null,
+        min_percentage: null,
+        income_validity_months: 12,
+        domicile_state: 'Jharkhand',
+        domicile_district: 'Ranchi',
+        now: new Date('2026-12-06T00:00:00Z'),
+      });
+      expect(verification!.result).toBe('UNREAD');
+      const doc = {
+        state: 'COMPLETED',
+        quality: { usable: true, issues: [] },
+        extraction: {
+          status: 'COMPLETED',
+          review_status: 'NEEDS_REVIEW',
+          review_threshold: 0.85,
+          classification: { type: 'CASTE_CERTIFICATE', confidence: 0.12, matches_slot: false },
+          fields: Object.entries(fields).map(([name, value]) => ({
+            name,
+            value,
+            review: 'NEEDS_REVIEW',
+          })),
+          eligibility_mismatches: null,
+        },
+      };
+      const outcome = slotResult(slot, doc as never, false, verification).outcome;
+      expect(['RECEIVED_REVIEW', 'RECEIVED_MANUAL']).toContain(outcome);
+    },
+  );
+
+  it('the ml service unreachable after retries: stored as FAILED, an officer reads it', async () => {
+    const { processor, created } = build(realGenericDocument);
+    (
+      processor as unknown as { ml: { extractFields: jest.Mock } }
+    ).ml.extractFields.mockRejectedValue(new Error('ml down'));
+
+    await processor.process(
+      { ...job, slot: 'Domicile certificate' },
+      { attempt: 3, finalAttempt: true },
+    );
+
+    expect(created[0].status).toBe('FAILED');
+    expect(slotResult('Domicile certificate', { state: 'FAILED' } as never).outcome).toBe(
+      'RECEIVED_MANUAL',
     );
   });
 });

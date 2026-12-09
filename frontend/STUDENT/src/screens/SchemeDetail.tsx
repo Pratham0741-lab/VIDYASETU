@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { PageGuide } from "../shared";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { FormField } from "../api/responses";
 import { useAuth } from "../auth/AuthProvider";
@@ -18,7 +19,6 @@ function FieldRow({ field }: { field: FormField }) {
     <div className="check-row">
       <span className="rule-check"><Icon name="check" /></span>
       <div>
-        <small>{field.key}</small>
         <strong>{tk(`formField.${field.key}`, humanise(field.key))}</strong>
         {field.options.length > 0 && <small>{t("detail.options", { options: field.options.map(String).join(" · ") })}</small>}
       </div>
@@ -57,34 +57,35 @@ export default function SchemeDetailScreen() {
   // The list is still loading (or failed before any list arrived).
   if (!schemes) {
     return (
-      <main className="app-page">
+      <div className="app-page">
         <ScreenTitle eyebrow={t("schemes.eyebrow")} title={t("detail.loadingTitle")} description={code} action={back} />
         <ErrorNote error={listError} />
         {listError ? <Button variant="secondary" icon="refresh" disabled={loading || refreshIn > 0} onClick={refresh}>{t("common.retry")}</Button> : <p>{t("common.loading")}</p>}
-      </main>
+      </div>
     );
   }
 
   // Unknown or no longer active code.
   if (!scheme) {
     return (
-      <main className="app-page">
+      <div className="app-page">
         <ScreenTitle eyebrow={t("schemes.eyebrow")} title={t("detail.notFoundTitle")} description={t("detail.notFoundText", { code })} action={back} />
         <Card className="scheme-card"><Icon name="search" /><h3>{t("detail.notFoundHint")}</h3><div className="scheme-card-actions"><Button onClick={() => navigate("/schemes")}>{t("detail.allSchemes")}</Button></div></Card>
-      </main>
+      </div>
     );
   }
 
   const required = form?.documents.required_documents ?? [];
   const ruleDocs = form?.documents.rule_doc_refs ?? [];
   return (
-    <main className="app-page">
+    <div className="app-page">
       <ScreenTitle
         eyebrow={`${t("schemes.eyebrow")} · ${scheme.scheme_code}`}
         title={scheme.scheme_name}
         description={`${t("schemes.version", { n: scheme.version_no })} · ${schemeDates(scheme, i18n)}`}
         action={back}
       />
+      <PageGuide purpose={t("g.scheme.purpose")} canDo={[t("g.scheme.do1"), t("g.scheme.do2")]} next={t("g.scheme.next")} />
       <div className="scheme-card-actions detail-actions">
         <Button variant="secondary" onClick={() => navigate(`/?scheme=${enc}#checker`)}>{t("detail.checkThis")}</Button>
         <Button onClick={apply}>{t("detail.apply")} <Icon name="arrow" /></Button>
@@ -114,13 +115,13 @@ export default function SchemeDetailScreen() {
             ))}
             {ruleDocs.length > 0 && <p className="scheme-note">{t("detail.ruleDocsIntro")}</p>}
             {ruleDocs.map((d) => (
-              <div className="doc-row" key={d.doc_ref}><Icon name="document" /><div><strong>{tk(`slot.${d.doc_ref}`, humanise(d.doc_ref))}</strong><small>{t("detail.usedBy", { rules: d.rule_ids.join(", ") })}</small></div></div>
+              <div className="doc-row" key={d.doc_ref}><Icon name="document" /><div><strong>{tk(`slot.${d.doc_ref}`, humanise(d.doc_ref))}</strong><small>{t("detail.usedBy", { rules: d.rule_ids.map((r) => tk(`rule.${r}`, humanise(r))).join(", ") })}</small></div></div>
             ))}
             <p className="scheme-note">{t("schemes.englishOnly")}</p>
           </Card>
         </div>
       )}
       {form && form.unparseable_rules.length > 0 && <InfoNote icon="warning" title={t("detail.unparseable", { n: form.unparseable_rules.length })} />}
-    </main>
+    </div>
   );
 }

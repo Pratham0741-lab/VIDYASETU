@@ -67,10 +67,10 @@ export class SaveApplicationDraftDto {
 /** POST /application-drafts/:id/submit (body optional). */
 export class SubmitDraftDto {
   /**
-   * true (the student portal): the application waits in SUBMITTED until its
-   * required documents are uploaded and scanned; the automatic eligibility
-   * gate runs then (POST /applications/:id/documents/complete). Default
-   * false: the gate runs now, as for POST /applications.
+   * Ignored; kept so older clients still validate. Every submission (this
+   * route and POST /applications alike) waits in SUBMITTED until its required
+   * documents are uploaded and scanned; the automatic eligibility gate runs
+   * then (POST /applications/:id/documents/complete).
    */
   @ApiPropertyOptional({ default: false }) @IsOptional() @IsBoolean() await_documents?: boolean;
 }

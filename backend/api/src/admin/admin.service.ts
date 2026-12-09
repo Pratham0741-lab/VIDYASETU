@@ -4,6 +4,7 @@ import { hashPassword } from '../auth/password';
 import { AppRole } from '../auth/roles';
 import { AppError } from '../common/errors/app-error';
 import { ErrorCode } from '../common/errors/error-code.enum';
+import { canonicalPlace } from '../common/place-names';
 import { DbContext } from '../database/db-context';
 import { ProvisionOfficerDto } from './admin.dto';
 
@@ -55,7 +56,18 @@ export class AdminService {
   constructor(private readonly db: DbContext) {}
 
   /** Account + officer in the request's actor transaction (one unit of work). */
-  async provisionOfficer(dto: ProvisionOfficerDto): Promise<ProvisionedOfficer> {
+  async provisionOfficer(input: ProvisionOfficerDto): Promise<ProvisionedOfficer> {
+    // The same spelling as the applications the officer will see (scope matches with `=`);
+    // in a state with a controlled list, the district must be on it.
+    const place = canonicalPlace(input.jurisdiction_state, input.jurisdiction_district, {
+      districtRequired: false,
+      fields: { state: 'jurisdiction_state', district: 'jurisdiction_district' },
+    });
+    const dto: ProvisionOfficerDto = {
+      ...input,
+      jurisdiction_state: place.state ?? undefined,
+      jurisdiction_district: place.district ?? undefined,
+    };
     const reason = jurisdictionViolation(dto);
     if (reason) {
       throw new AppError(ErrorCode.VALIDATION_ERROR, {

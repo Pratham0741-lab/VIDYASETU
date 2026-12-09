@@ -1,0 +1,212 @@
+[
+  {
+    "screen": "home",
+    "width": 1440,
+    "file": "home-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "home-hindi",
+    "width": 1440,
+    "file": "home-hindi-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "schemes",
+    "width": 1440,
+    "file": "schemes-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "eligibility",
+    "width": 1440,
+    "file": "eligibility-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "eligibility-result",
+    "width": 1440,
+    "file": "eligibility-result-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "track",
+    "width": 1440,
+    "file": "track-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "track-result",
+    "width": 1440,
+    "file": "track-result-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "track-returned",
+    "width": 1440,
+    "file": "track-returned-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "track-not-found",
+    "width": 1440,
+    "file": "track-not-found-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "faqs",
+    "width": 1440,
+    "file": "faqs-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "about",
+    "width": 1440,
+    "file": "about-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "grievance-info",
+    "width": 1440,
+    "file": "grievance-info-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "accessibility",
+    "width": 1440,
+    "file": "accessibility-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "ui-kit",
+    "width": 1440,
+    "file": "ui-kit-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "signed-in-shell",
+    "width": 1440,
+    "file": "signed-in-shell-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "home",
+    "width": 390,
+    "file": "home-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "home-hindi",
+    "width": 390,
+    "file": "home-hindi-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "schemes",
+    "width": 390,
+    "file": "schemes-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "eligibility",
+    "width": 390,
+    "file": "eligibility-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "eligibility-result",
+    "width": 390,
+    "file": "eligibility-result-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "track",
+    "width": 390,
+    "file": "track-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "track-result",
+    "width": 390,
+    "file": "track-result-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "track-returned",
+    "width": 390,
+    "file": "track-returned-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "track-not-found",
+    "width": 390,
+    "file": "track-not-found-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "faqs",
+    "width": 390,
+    "file": "faqs-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "about",
+    "width": 390,
+    "file": "about-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "grievance-info",
+    "width": 390,
+    "file": "grievance-info-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "accessibility",
+    "width": 390,
+    "file": "accessibility-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "ui-kit",
+    "width": 390,
+    "file": "ui-kit-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "signed-in-shell",
+    "width": 390,
+    "file": "signed-in-shell-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  }
+]

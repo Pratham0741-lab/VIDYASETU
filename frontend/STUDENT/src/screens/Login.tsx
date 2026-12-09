@@ -2,23 +2,27 @@ import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { NotApplicantError, useAuth } from "../auth/AuthProvider";
 import { useI18n } from "../i18n";
-import { Button, Card, ErrorNote, Icon, InfoNote, ScreenTitle } from "../ui";
+import { errorRequestId, errorText } from "../i18n/errors";
+import { OFFICER_PORTAL_URL } from "../portal";
+import { Notice, PageHeading, useSubmitOnce, VsIcon } from "../shared";
 
+/**
+ * Student sign-in. The API supports one method (email and password), so the
+ * method strip has a single tab; others would appear beside it.
+ */
 export default function LoginScreen() {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const { login, signOutReason } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "/dashboard";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [refused, setRefused] = useState(false);
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
+  const { run, pending } = useSubmitOnce(async () => {
     setError(null);
     setRefused(false);
     try {
@@ -29,41 +33,96 @@ export default function LoginScreen() {
       setPassword("");
       if (e instanceof NotApplicantError) setRefused(true);
       else setError(e);
-    } finally {
-      setBusy(false);
     }
+  });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    void run();
   };
 
   const notApplicant = refused || signOutReason === "not-applicant";
+  const ref = errorRequestId(error);
   return (
-    <main className="app-page">
-      <ScreenTitle eyebrow={t("login.eyebrow")} title={t("login.title")} description={t("login.description")} />
-      <div className="split auth-grid">
-        <Card>
-          <div className="card-heading"><div><h2>{t("login.heading")}</h2><p>{t("login.subheading")}</p></div></div>
-          {signOutReason === "expired" && !notApplicant && <InfoNote icon="clock" title={t("auth.expiredTitle")} text={t("auth.expiredText")} />}
-          {notApplicant && (
-            <div className="alert-danger" role="alert"><Icon name="warning" /><div><strong>{t("auth.notApplicantTitle")}</strong><p>{t("auth.notApplicantText")}</p></div></div>
-          )}
-          <ErrorNote error={error} id="form-error" />
-          <form onSubmit={submit} aria-describedby={error ? "form-error" : undefined}>
-            <label>{t("field.email")}
-              <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            </label>
-            <label>{t("field.password")}
-              <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-            </label>
-            <div className="form-actions">
-              <Button variant="secondary" onClick={() => navigate("/register")}>{t("login.toRegister")}</Button>
-              <Button type="submit" disabled={busy}>{busy ? t("common.pleaseWait") : t("login.submit")} <Icon name="arrow" /></Button>
-            </div>
-          </form>
-        </Card>
-        <aside className="stack">
-          <Card className="tip-card"><Icon name="shield" /><h3>{t("login.tipTitle")}</h3><ul><li>{t("login.tip1")}</li><li>{t("login.tip2")}</li><li>{t("login.tip3")}</li></ul></Card>
-          <Card className="help-card"><h3>{t("login.newTitle")}</h3><p>{t("login.newText")}</p><Link to="/register" className="btn btn-secondary">{t("header.register")}</Link></Card>
+    <div className="vs-container">
+      <PageHeading title={t("login.title")} lead={t("login.description")} />
+      <div className="vs-two-col">
+        <section className="vs-card vs-card-white" aria-labelledby="login-heading">
+          <div className="s2-method-tabs" role="tablist" aria-label={t("login.methods")}>
+            <button type="button" role="tab" id="tab-email" aria-selected="true" aria-controls="panel-email" className="is-active">
+              {t("login.methodEmail")}
+            </button>
+          </div>
+          <div id="panel-email" role="tabpanel" aria-labelledby="tab-email">
+            <h2 id="login-heading" className="vs-card-title">
+              {t("login.heading")}
+            </h2>
+            {signOutReason === "expired" && !notApplicant && (
+              <div className="s2-gap">
+                <Notice tone="amber" title={t("auth.expiredTitle")}>
+                  {t("auth.expiredText")}
+                </Notice>
+              </div>
+            )}
+            {notApplicant && (
+              <div className="s2-gap">
+                <Notice tone="red" title={t("auth.notApplicantTitle")}>
+                  <p>{t("auth.notApplicantText")}</p>
+                  <p>
+                    <a href={OFFICER_PORTAL_URL}>{t("login.officerPortal")}</a>
+                  </p>
+                </Notice>
+              </div>
+            )}
+            {error ? (
+              <div className="s2-gap" id="login-error">
+                <Notice tone="red" title={t("login.failed")}>
+                  <p>{errorText(error, i18n)}</p>
+                  {ref && <p className="vs-field-hint">{t("login.reference", { id: ref })}</p>}
+                </Notice>
+              </div>
+            ) : null}
+            <form onSubmit={submit} aria-describedby={error ? "login-error" : undefined}>
+              <div className="vs-field">
+                <label htmlFor="login-email">{t("field.email")}</label>
+                <input id="login-email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              </div>
+              <div className="vs-field">
+                <label htmlFor="login-password">{t("field.password")}</label>
+                <input id="login-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+              </div>
+              <div className="s2-form-actions">
+                <button type="submit" className="vs-btn vs-btn-primary" disabled={pending} aria-busy={pending}>
+                  {t("login.submit")}
+                  <VsIcon name="arrowRight" size={18} />
+                </button>
+                <Link to="/register" className="vs-btn vs-btn-secondary">
+                  {t("login.toRegister")}
+                </Link>
+              </div>
+            </form>
+          </div>
+        </section>
+        <aside className="vs-card" aria-labelledby="login-tips">
+          <h2 id="login-tips" className="vs-card-title">
+            {t("login.tipsTitle")}
+          </h2>
+          <ul className="s2-tips">
+            {(["login.tip1", "login.tip2", "login.tip3", "login.tip4"] as const).map((k) => (
+              <li key={k}>
+                <VsIcon name="check" size={18} />
+                <span>{t(k)}</span>
+              </li>
+            ))}
+          </ul>
+          <h3 className="s2-subtitle">{t("login.newTitle")}</h3>
+          <p>{t("login.newText")}</p>
+          <p className="s2-actions">
+            <Link to="/register" className="vs-btn vs-btn-secondary vs-btn-sm">
+              {t("header.registerBtn")}
+            </Link>
+          </p>
         </aside>
       </div>
-    </main>
+    </div>
   );
 }

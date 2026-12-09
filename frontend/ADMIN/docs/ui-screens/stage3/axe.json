@@ -1,0 +1,184 @@
+[
+  {
+    "screen": "dashboard-institute",
+    "width": 1440,
+    "file": "dashboard-institute-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "dashboard-district",
+    "width": 1440,
+    "file": "dashboard-district-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "dashboard-state",
+    "width": 1440,
+    "file": "dashboard-state-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "dashboard-ministry",
+    "width": 1440,
+    "file": "dashboard-ministry-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "applications-state",
+    "width": 1440,
+    "file": "applications-state-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "applications-filtered",
+    "width": 1440,
+    "file": "applications-filtered-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "applications-institute-bulk",
+    "width": 1440,
+    "file": "applications-institute-bulk-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "application-institute-actions",
+    "width": 1440,
+    "file": "application-institute-actions-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "application-documents",
+    "width": 1440,
+    "file": "application-documents-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "application-return-dialog",
+    "width": 1440,
+    "file": "application-return-dialog-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "application-held",
+    "width": 1440,
+    "file": "application-held-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "unassigned-district",
+    "width": 1440,
+    "file": "unassigned-district-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "unassigned-institution",
+    "width": 1440,
+    "file": "unassigned-institution-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "dashboard-institute",
+    "width": 390,
+    "file": "dashboard-institute-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "dashboard-district",
+    "width": 390,
+    "file": "dashboard-district-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "dashboard-state",
+    "width": 390,
+    "file": "dashboard-state-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "dashboard-ministry",
+    "width": 390,
+    "file": "dashboard-ministry-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "applications-state",
+    "width": 390,
+    "file": "applications-state-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "applications-filtered",
+    "width": 390,
+    "file": "applications-filtered-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "applications-institute-bulk",
+    "width": 390,
+    "file": "applications-institute-bulk-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "application-institute-actions",
+    "width": 390,
+    "file": "application-institute-actions-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "application-documents",
+    "width": 390,
+    "file": "application-documents-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "application-return-dialog",
+    "width": 390,
+    "file": "application-return-dialog-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "application-held",
+    "width": 390,
+    "file": "application-held-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "unassigned-district",
+    "width": 390,
+    "file": "unassigned-district-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "unassigned-institution",
+    "width": 390,
+    "file": "unassigned-institution-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  }
+]

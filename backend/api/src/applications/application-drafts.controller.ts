@@ -53,6 +53,7 @@ export class ApplicationDraftsController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: SubmitDraftDto,
   ) {
-    return this.drafts.submit(actor, id, dto?.await_documents === true);
+    void dto; // await_documents is accepted for older clients; every submission now waits for its documents
+    return this.drafts.submit(actor, id);
   }
 }

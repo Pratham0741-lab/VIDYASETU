@@ -29,13 +29,17 @@ import type {
   DraftSubmitResult,
   EligibilityCheck,
   FormSchema,
+  ApplicationContacts,
+  Disbursement,
   Grievance,
+  Institution,
   Me,
   NotificationList,
   RegisterResult,
   ResubmitResult,
   SelectionResult,
   TokenPair,
+  TrackResult,
   TransitionResult,
   UploadResult,
 } from './responses';
@@ -71,6 +75,12 @@ export const getProfile = () => api.get<ApplicantProfile>('/applicants/me');
 export const updateProfile = (dto: UpdateProfileDto) => api.patch<ApplicantProfile>('/applicants/me', dto);
 export const getConsents = () => api.get<ConsentState>('/applicants/me/consents');
 export const recordConsent = (dto: ConsentDto) => api.post<ConsentState>('/applicants/me/consents', dto);
+
+// ----------------------------------------------------------------- track
+
+/** Public progress of an application by its number (no sign-in). */
+export const trackApplication = (applicationNo: string) =>
+  api.get<TrackResult>(`/track/${enc(applicationNo)}`, { auth: false });
 
 // --------------------------------------------------------------- schemes
 /** Public list of active scheme versions (60 per minute per IP: load once per page load). */
@@ -118,10 +128,29 @@ export const resubmitApplication = (applicationId: string, dto: ResubmitDto = {}
 export const resubmitDeficiency = (applicationId: string, deficiencyId: string) =>
   api.post<ResubmitResult>(`/applications/${enc(applicationId)}/deficiencies/${enc(deficiencyId)}/resubmit`);
 
-// ------------------------------------------------------ result, grievance
+/** Withdraw the applicant's own application before Ministry approval (final; reason of 10+ characters). */
+export const withdrawApplication = (applicationId: string, reason: string) =>
+  api.post<TransitionResult>(`/applications/${enc(applicationId)}/withdraw`, { reason });
+/** The offices verifying the application, institute first, with their helpdesk contacts. */
+export const getApplicationContacts = (applicationId: string) =>
+  api.get<ApplicationContacts>(`/applications/${enc(applicationId)}/contacts`);
+
+/** Active institutions for the form's cascading dropdowns (public). */
+export const listInstitutions = (filter: { state?: string; district?: string } = {}) => {
+  const q = new URLSearchParams();
+  if (filter.state) q.set('state', filter.state);
+  if (filter.district) q.set('district', filter.district);
+  const qs = q.toString();
+  return api.get<{ institutions: Institution[] }>(`/institutions${qs ? `?${qs}` : ''}`, { auth: false });
+};
+
+// ------------------------------------------------- result, payment, grievance
 export const getSelectionResult = (applicationId: string) =>
   api.get<SelectionResult>(`/applications/${enc(applicationId)}/selection-result`);
+export const listDisbursements = (applicationId: string) =>
+  api.get<Disbursement[]>(`/applications/${enc(applicationId)}/disbursements`);
 export const raiseGrievance = (dto: RaiseGrievanceDto) => api.post<Grievance>('/grievances', dto);
+export const listGrievances = () => api.get<Grievance[]>('/grievances');
 
 // --------------------------------------------------------- notifications
 export const listNotifications = () => api.get<NotificationList>('/notifications');
