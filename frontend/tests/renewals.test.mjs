@@ -26,12 +26,16 @@ test("the institute sends a report back, with a reason", async () => {
   assert.ok(await institute.waitsForReason(), "a reason is required");
   await institute.page.keyboard.press("Escape");
   await act(institute, "Send back", { reason: ASK });
+  await institute.sees(/send it again by \d+ \w+ 20\d\d/);
+  await institute.goto("/renewals?status=RETURNED");
+  assert.match(await card(institute).innerText(), /has until \d+ \w+ 20\d\d/);
 });
 
 test("the student is told, corrects the report and sends it again", async () => {
   await a02.goto("/dashboard");
   await a02.main().getByText(ASK).first().waitFor();
   await a02.goto("/renewal");
+  await a02.sees(/Send it again by \d+ \w+ 20\d\d/);
   const form = a02.main().locator("form.vs-card").first();
   assert.notEqual(await form.locator("textarea").inputValue(), "", "the first answers are kept");
   await form.locator("textarea").fill("Chapters 1 and 2 are finished. The survey ran from 4 to 20 May.");

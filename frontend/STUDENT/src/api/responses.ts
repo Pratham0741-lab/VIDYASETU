@@ -449,6 +449,8 @@ export interface Renewal {
   verification_status: string;
   /** the last return by the institute; kept after the report is sent again */
   returned_at: string | null;
+  /** when the corrected report is due; null when the server gave no date */
+  return_due_at: string | null;
   return_remarks: string | null;
   resubmitted_at: string | null;
   endorsed_at: string | null;

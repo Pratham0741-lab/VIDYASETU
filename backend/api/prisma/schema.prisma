@@ -618,6 +618,8 @@ model Renewal {
   returned_by_officer_id String?   @db.Uuid
   returned_by_officer    Officer?  @relation("RenewalReturnedBy", fields: [returned_by_officer_id], references: [id], onDelete: Restrict)
   returned_at            DateTime? @db.Timestamptz(6)
+  // The date the student was given, fixed at the return. Null: returned before there was a deadline.
+  return_due_at          DateTime? @db.Timestamptz(6)
   return_remarks         String?
   resubmitted_at         DateTime? @db.Timestamptz(6)
 

@@ -61,6 +61,7 @@ export interface Env {
   OBJECTION_WINDOW_DAYS: number;
 
   DEFICIENCY_DEADLINE_DAYS: number;
+  RENEWAL_RETURN_DAYS: number;
   SUPPORTED_LANGUAGES: string;
   SELECTION_LIST_APPROVALS_REQUIRED: number;
   SCHEME_AUTHOR_ROLES: string;
@@ -304,6 +305,8 @@ export const envSchema = Joi.object<Env, true>({
   // deficiency item (a scheme version's config may set its own), and how old
   // a certificate may be, per canonical document type.
   DEFICIENCY_DEADLINE_DAYS: Joi.number().integer().min(1).max(365).default(15),
+  // Days a student has to correct a yearly renewal report the institute sent back.
+  RENEWAL_RETURN_DAYS: Joi.number().integer().min(1).max(365).default(15),
   DOCUMENT_VALIDITY_MONTHS: validityMonths.default('{"INCOME_CERTIFICATE":12}'),
 
   // Phase 13D: languages an applicant may choose (ISO 639 codes; must include

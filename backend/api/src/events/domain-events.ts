@@ -203,6 +203,8 @@ export interface RenewalStatusChangedEvent extends ApplicationRef {
   status: 'PENDING' | 'RETURNED' | 'ENDORSED' | 'APPROVED' | 'DISCONTINUED';
   /** The reason of a return or a discontinuation (the officer's own words). */
   reason: string | null;
+  /** RETURNED only: when the corrected report is due. */
+  due_at: string | null;
   actor: EventActor;
   occurred_at: string;
 }

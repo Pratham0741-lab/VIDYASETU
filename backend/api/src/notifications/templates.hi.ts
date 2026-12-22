@@ -105,7 +105,7 @@ export const TEMPLATES_HI: Record<string, { subject: string; body: string }> = {
   },
   'renewal.returned': {
     subject: 'आवेदन {application_no}: {academic_year} का नवीनीकरण सुधारें',
-    body: 'आपके संस्थान ने {academic_year} की आपकी प्रगति रिपोर्ट (आवेदन {application_no}) लौटा दी है।\nकारण: {officer_reason}\nवार्षिक नवीनीकरण खोलें, रिपोर्ट सुधारें और फिर भेजें।',
+    body: 'आपके संस्थान ने {academic_year} की आपकी प्रगति रिपोर्ट (आवेदन {application_no}) लौटा दी है।\nकारण: {officer_reason}\nवार्षिक नवीनीकरण खोलें, रिपोर्ट सुधारें और {due_on} तक फिर भेजें।',
   },
   'renewal.endorsed': {
     subject: 'आवेदन {application_no}: संस्थान ने नवीनीकरण की पुष्टि की',

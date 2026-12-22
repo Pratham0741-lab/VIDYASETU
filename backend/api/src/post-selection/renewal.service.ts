@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import type { Actor } from '../auth/actor';
 import { AppError } from '../common/errors/app-error';
 import { ErrorCode } from '../common/errors/error-code.enum';
+import { AppConfigService } from '../config/app-config.service';
 import { DbContext } from '../database/db-context';
 import { applicationRef, DOMAIN_EVENTS, eventActor } from '../events/domain-events';
 import { DomainEvents } from '../events/domain-events.service';
@@ -35,6 +36,7 @@ export const RENEWAL_STATUSES = [
 ] as const;
 export type RenewalStatus = (typeof RENEWAL_STATUSES)[number];
 const RENEWAL_LIST_LIMIT = 100;
+const DAY_MS = 86_400_000;
 
 const RENEWAL_SELECT = {
   id: true,
@@ -47,6 +49,7 @@ const RENEWAL_SELECT = {
   progress_report: true,
   verification_status: true,
   returned_at: true,
+  return_due_at: true,
   return_remarks: true,
   resubmitted_at: true,
   endorsed_by_officer_id: true,
@@ -87,6 +90,7 @@ export class RenewalService {
     private readonly db: DbContext,
     private readonly eligibility: EligibilityService,
     private readonly events: DomainEvents,
+    private readonly config: AppConfigService,
   ) {}
 
   /**
@@ -101,6 +105,7 @@ export class RenewalService {
     data: Prisma.RenewalUncheckedUpdateManyInput,
     at: Date,
     reason: string | null = null,
+    dueAt: Date | null = null,
   ) {
     const updated = await this.db.client.renewal.updateMany({
       where: { id: r.id, verification_status: r.verification_status },
@@ -109,7 +114,7 @@ export class RenewalService {
     if (updated.count !== 1) {
       throw new AppError(ErrorCode.CONFLICT, { details: { reason: 'renewal_changed' } });
     }
-    this.announce(actor, r, app, r.verification_status, to, at, reason);
+    this.announce(actor, r, app, r.verification_status, to, at, reason, dueAt);
   }
 
   /** Recorded now, sent to listeners after the request's transaction commits. */
@@ -121,6 +126,7 @@ export class RenewalService {
     status: RenewalStatus,
     at: Date,
     reason: string | null = null,
+    dueAt: Date | null = null,
   ) {
     this.events.record(DOMAIN_EVENTS.RENEWAL_STATUS_CHANGED, {
       ...applicationRef(app),
@@ -129,6 +135,7 @@ export class RenewalService {
       previous_status: previous,
       status,
       reason,
+      due_at: dueAt?.toISOString() ?? null,
       actor: eventActor(actor),
       occurred_at: at.toISOString(),
     });
@@ -311,19 +318,30 @@ export class RenewalService {
     return this.load(r.id);
   }
 
-  /** INSTITUTE_NODAL_OFFICER sends the report back (PENDING -> RETURNED). */
+  /**
+   * INSTITUTE_NODAL_OFFICER sends the report back (PENDING -> RETURNED), with
+   * a date to correct it by. A missed date closes nothing: the portals show
+   * the report as overdue and the student can still send it.
+   */
   async sendBack(actor: Actor, id: string, remarks: string) {
     const officerId = requireOfficer(actor);
     const { r, app } = await this.loadIn(id, 'PENDING', 'not_pending');
     const now = new Date();
+    const dueAt = new Date(now.getTime() + this.config.postSelection.renewalReturnDays * DAY_MS);
     await this.move(
       actor,
       r,
       app,
       'RETURNED',
-      { returned_by_officer_id: officerId, returned_at: now, return_remarks: remarks },
+      {
+        returned_by_officer_id: officerId,
+        returned_at: now,
+        return_due_at: dueAt,
+        return_remarks: remarks,
+      },
       now,
       remarks,
+      dueAt,
     );
     return this.load(r.id);
   }

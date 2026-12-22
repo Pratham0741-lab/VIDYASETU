@@ -257,8 +257,9 @@ Steps marked **(live)** change the demo data. Do them last, or restore the backu
 | 21 | auditor.jharkhand | Audit, then Verify integrity | a green "Pass: the record is intact" over every entry; the activity log with filters (date, kind of record, action, role, application number) and CSV |
 | 22 | auditor.jharkhand | Audit, then Access records | who viewed which document, and refused actions (a verify tried on a held application shows here) |
 | 23 | A01 (student portal) | Yearly renewal | the 2026-27 renewal approved, step by step; the 2027-28 one opens when that academic year starts |
-| 24 (live) | ino.jh-loh-02 | Awards & Payments, then Yearly renewals | A02's progress report for year 3: Confirm report sends it to the Ministry. To show the correction loop first: Send back with a reason; A02 gets a notification (My Applications), corrects the report under Yearly renewal and sends it again |
+| 24 (live) | ino.jh-loh-02 | Awards & Payments, then Yearly renewals | A02's progress report for year 3: Confirm report sends it to the Ministry. To show the correction loop first: Send back with a reason (the student gets 15 days; a missed date shows as overdue but stays open); A02 gets a notification (My Applications), corrects the report under Yearly renewal and sends it again |
 | 25 (live) | ministry.demo | same page | Check year limit, then Approve renewal: 4 more quarterly instalments are scheduled. Stop award needs a reason, which the student sees |
+| any | any reviewing officer | Notifications (top right) | what reached this officer, newest first, each leading to its page; "Still waiting for you" marks applications that need action now. The seed leaves them all unread; opening one marks it read |
 
 Hindi: the language switch at the top of every page changes the whole portal. The Hindi text is machine-drafted and not yet reviewed.
 

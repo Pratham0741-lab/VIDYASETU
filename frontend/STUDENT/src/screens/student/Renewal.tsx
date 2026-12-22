@@ -15,6 +15,9 @@ interface Item {
   list: RenewalList;
 }
 
+/** A returned report whose date has passed. It can still be sent. */
+const isOverdue = (r: Renewal) => r.verification_status === "RETURNED" && !!r.return_due_at && new Date(r.return_due_at).getTime() < Date.now();
+
 /** null when the scheme has no renewals; other errors are rethrown. */
 const ifRenewable = (id: string): Promise<RenewalList | null> =>
   ep.listRenewals(id).catch((e) => {
@@ -114,7 +117,10 @@ function Award({ item: { app, list }, onSent }: { item: Item; onSent: () => Prom
                     {r.resubmitted_at && <> · {t("ren.resentOn", { date: formatDate(r.resubmitted_at) })}</>}
                   </p>
                 </div>
-                <StatusBadge tone={TONE[r.verification_status] ?? "grey"} label={tk(`ren.s.${r.verification_status}`, r.verification_status)} />
+                <span className="s2-actions">
+                  {isOverdue(r) && <StatusBadge tone="red" label={t("ren.overdue")} />}
+                  <StatusBadge tone={TONE[r.verification_status] ?? "grey"} label={tk(`ren.s.${r.verification_status}`, r.verification_status)} />
+                </span>
               </div>
               <p className="s2-ticket-text">{tk(`ren.say.${r.verification_status}`, "")}</p>
               <ProgressTimeline steps={steps(r, t, formatDate)} label={t("ren.progress")} />
@@ -173,7 +179,7 @@ function steps(r: Renewal, t: I18n["t"], date: I18n["formatDate"]): TimelineStep
 /** The report for a new year, or - with `returned` - the one the institute sent back, to correct. */
 function RenewalForm({ app, year, number, returned, onSent }: { app: Application; year: string; number: number; returned?: Renewal; onSent: () => Promise<void> }) {
   const i18n = useI18n();
-  const { t } = i18n;
+  const { t, formatDate } = i18n;
   const toast = useToast();
   const [passed, setPassed] = useState<boolean | null>(returned?.passed_previous_year ?? null);
   const [marks, setMarks] = useState(returned?.percentage_obtained == null ? "" : String(returned.percentage_obtained));
@@ -204,6 +210,11 @@ function RenewalForm({ app, year, number, returned, onSent }: { app: Application
         {returned ? (
           <Notice tone="red" title={t("ren.returnReason")}>
             <p>{returned.return_remarks}</p>
+            {returned.return_due_at && (
+              <p>
+                <strong>{t(isOverdue(returned) ? "ren.overdueText" : "ren.dueBy", { date: formatDate(returned.return_due_at) })}</strong>
+              </p>
+            )}
           </Notice>
         ) : (
           <p>{t("ren.formText", { n: number })}</p>

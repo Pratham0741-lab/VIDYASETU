@@ -1,6 +1,7 @@
 import type { Actor } from '../auth/actor';
 import { DOMAIN_EVENTS, type RenewalStatusChangedEvent } from '../events/domain-events';
 import { renewalIntents } from '../notifications/notification-intents';
+import { render } from '../notifications/templates';
 import { nextRenewal } from './policies';
 import { RenewalService } from './renewal.service';
 
@@ -36,7 +37,14 @@ function setup(status: string, count = 1) {
     },
   };
   const record = jest.fn();
-  const service = new RenewalService(db as never, {} as never, { record } as never);
+  const service = new RenewalService(
+    db as never,
+    {} as never,
+    { record } as never,
+    {
+      postSelection: { renewalReturnDays: 15 },
+    } as never,
+  );
   return { service, updateMany, record, row };
 }
 const as = (a: object) => a as Actor;
@@ -50,6 +58,8 @@ describe('sending a renewal report back and sending it again', () => {
       returned_by_officer_id: 'off-1',
       return_remarks: 'Name the chapters you finished.',
     });
+    const due = row.return_due_at as Date;
+    expect(due.getTime() - (row.returned_at as Date).getTime()).toBe(15 * 86_400_000);
     expect(updateMany.mock.calls[0][0]).toMatchObject({
       where: { id: 'r1', verification_status: 'PENDING' },
     });
@@ -59,6 +69,7 @@ describe('sending a renewal report back and sending it again', () => {
         status: 'RETURNED',
         previous_status: 'PENDING',
         reason: 'Name the chapters you finished.',
+        due_at: due.toISOString(),
       }),
     );
   });
@@ -76,6 +87,13 @@ describe('sending a renewal report back and sending it again', () => {
     });
     expect(row.resubmitted_at).toBeInstanceOf(Date);
     expect(record.mock.calls[0][1]).toMatchObject({ status: 'PENDING', reason: null });
+  });
+
+  it('a missed date closes nothing: an overdue report can still be sent', async () => {
+    const { service, row } = setup('RETURNED');
+    row.return_due_at = new Date('2020-01-01T00:00:00Z');
+    await service.resubmit(as(student), 'r1', report);
+    expect(row.verification_status).toBe('PENDING');
   });
 
   it.each(['RETURNED', 'ENDORSED', 'APPROVED', 'DISCONTINUED'])(
@@ -135,6 +153,7 @@ describe('who is told about a renewal', () => {
     previous_status: null,
     status,
     reason: null,
+    due_at: null,
     actor: { type: 'SYSTEM', role: 'SYSTEM', account_id: null, officer_id: null },
     occurred_at: '2026-12-22T00:00:00.000Z',
   });
@@ -150,6 +169,15 @@ describe('who is told about a renewal', () => {
       template_key: theirs,
       audience: { kind: 'OFFICERS', roles: [role], institution_code: 'JH-GUM-02' },
     });
+  });
+
+  it('a return names the day to answer by, as the calendar in India shows it', () => {
+    const [n] = renewalIntents({ ...event('RETURNED'), due_at: '2027-01-05T20:00:00.000Z' });
+    expect(n.params).toMatchObject({ due_on: '2027-01-06' });
+    for (const locale of ['en', 'hi'])
+      expect(render(n.template_key, n.params, { forStorage: true, locale }).body).toContain(
+        '2027-01-06',
+      );
   });
 
   it.each([
