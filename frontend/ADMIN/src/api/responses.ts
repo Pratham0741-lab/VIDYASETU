@@ -821,3 +821,15 @@ export interface OfficerRenewal extends Renewal {
   /** The year on record before this renewal; an approval must be for the next one. */
   recorded_year: number | null;
 }
+
+/** GET /notifications: the officer's own notices, newest first (the api sends at most 50). */
+export interface OfficerNotification {
+  id: string;
+  template_key: string;
+  locale: string;
+  application_id: string | null;
+  subject: string | null;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+}

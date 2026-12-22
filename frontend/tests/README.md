@@ -13,6 +13,7 @@ uses Chrome).
 | `payments` | sanction, due instalments sent once, who may not, the result, the student's view |
 | `renewals` | send back, correct, confirm, year limit, approve, a new renewal |
 | `grievances` | raise, start, resolve, not upheld, the student's view |
+| `notifications` | the officer's unread count, plain wording, opening the work, mark all as read, who has no list |
 | `accessibility` | axe on the main signed-in pages in English and Hindi, a 320 px phone, Windows high contrast |
 
 ## Run them

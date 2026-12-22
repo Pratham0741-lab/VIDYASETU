@@ -52,6 +52,7 @@ import type {
   FraudFlags,
   ListObjections,
   Me,
+  OfficerNotification,
   OfficerPreferences,
   PreviewResult,
   PublishResult,
@@ -224,6 +225,13 @@ export const returnRenewal = (id: string, remarks: string) => api.post<Renewal>(
 export const checkRenewal = (id: string) => api.post<{ verdict: string }>(`/renewals/${enc(id)}/continuation-check`);
 export const decideRenewal = (id: string, decision: 'APPROVE' | 'DISCONTINUE', remarks?: string) =>
   api.post<Renewal & { schedule?: { instalments: unknown[] } }>(`/renewals/${enc(id)}/decide`, remarks ? { decision, remarks } : { decision });
+
+// --------------------------------------------------------- notifications
+/** The most the api sends in one answer. */
+export const NOTIFICATIONS_PAGE = 50;
+export const listNotifications = (unreadOnly: boolean) =>
+  api.get<{ count: number; notifications: OfficerNotification[] }>('/notifications', { query: unreadOnly ? { unread: 'true' } : {} });
+export const markNotificationRead = (id: string) => api.post<{ id: string; read: boolean }>(`/notifications/${enc(id)}/read`);
 
 export const listAuditEvents = (query: AuditEventsQuery) => api.get<AuditEventsPage>('/audit/events', { query: q(query) });
 /** CSV/XLSX/PDF export of an analytics view (same filters as the view). */

@@ -48,6 +48,7 @@ export type Permission =
   | 'worklist.unassigned'
   | 'module.grievances'
   | 'module.renewals'
+  | 'module.notifications'
   | 'renewal.endorse'
   | 'renewal.decide';
 
@@ -86,6 +87,8 @@ export const PERMISSIONS: Record<Permission, readonly AppRole[]> = {
   'module.grievances': REVIEWERS,
   // backend post-selection RenewalController: GET /renewals; endorse; continuation-check and decide
   'module.renewals': REVIEWERS,
+  // backend NotificationsController: the caller's own list. These are the roles it writes officer notices for.
+  'module.notifications': REVIEWERS,
   'renewal.endorse': ['INSTITUTE_NODAL_OFFICER'],
   'renewal.decide': ['MINISTRY_OFFICER'],
 };

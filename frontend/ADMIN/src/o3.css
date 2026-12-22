@@ -139,9 +139,15 @@
 .o3-terms dt { font-weight: 700; }
 .o3-terms dd { margin: 0; color: var(--vs-muted); }
 
+/* Notifications */
+.o3-count { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: var(--vs-red); color: #fff; font-size: var(--vs-fs-xs); text-align: center; font-variant-numeric: tabular-nums; }
+.o3-note.is-unread { border-left: 4px solid var(--vs-primary); }
+.o3-note-body { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+
 /* Windows high contrast: bars are backgrounds, which the system removes. */
 @media (forced-colors: active) {
   .o3-bar-track { border: 1px solid CanvasText; }
   .o3-bar-fill { forced-color-adjust: none; background: CanvasText; }
+  .o3-count { border: 1px solid ButtonText; }
   .row-active { outline: 3px solid Highlight; outline-offset: -3px; }
 }

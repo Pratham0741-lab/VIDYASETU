@@ -1,5 +1,6 @@
-import { Component, type ReactNode } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Component, useEffect, useState, type ReactNode } from "react";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import * as ep from "./api/endpoints";
 import { useAuth } from "./auth/AuthProvider";
 import { can, modulesFor, type Permission } from "./auth/permissions";
 import { useI18n, type MessageKey } from "./i18n";
@@ -14,6 +15,7 @@ import {
   ToastProvider,
   useSharedText,
   UserInfoCard,
+  VsIcon,
   type SiteLinks,
   type SubMenuItem,
   type TabItem,
@@ -138,6 +140,40 @@ const TABS: TabDef[] = [
 const root = (to: string) => `/${to.split("/")[1]}`;
 const isIn = (tab: TabDef, path: string) => tab.pages.some((p) => path === root(p.to) || path.startsWith(`${root(p.to)}/`));
 
+/** Fired after notifications are marked read, so the number in the header is counted again. */
+export const NOTIFICATIONS_CHANGED = "vidyasetu:notifications-changed";
+
+/** Header link to the officer's notifications, with how many are not read (counted again on every page change). */
+function NotificationsLink() {
+  const { t, formatNumber } = useI18n();
+  const { pathname } = useLocation();
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    let live = true;
+    // The number is a convenience: when it cannot be read, the link stays without one.
+    const load = () => void ep.listNotifications(true).then((r) => live && setUnread(r.count), () => live && setUnread(0));
+    load();
+    window.addEventListener(NOTIFICATIONS_CHANGED, load);
+    return () => {
+      live = false;
+      window.removeEventListener(NOTIFICATIONS_CHANGED, load);
+    };
+  }, [pathname]);
+  const shown = `${formatNumber(unread)}${unread >= ep.NOTIFICATIONS_PAGE ? "+" : ""}`;
+  return (
+    <Link to="/notifications" className="vs-btn vs-btn-secondary vs-btn-sm" aria-current={pathname === "/notifications" ? "page" : undefined}>
+      <VsIcon name="bell" size={18} />
+      {t("nt.title")}
+      {unread > 0 && (
+        <>
+          <span className="o3-count" aria-hidden="true">{shown}</span>
+          <span className="vs-sr-only">{t("nt.count", { n: shown })}</span>
+        </>
+      )}
+    </Link>
+  );
+}
+
 export default function AppShell() {
   const props = useShellProps();
   const { t } = useI18n();
@@ -152,7 +188,7 @@ export default function AppShell() {
   });
   return (
     <Providers>
-      <SiteShell {...props} tabs={tabs.length ? <TabStrip tabs={tabs} /> : undefined}>
+      <SiteShell {...props} headerActions={can(me?.role, "module.notifications") ? <NotificationsLink /> : undefined} tabs={tabs.length ? <TabStrip tabs={tabs} /> : undefined}>
         <SignedInLayout aside={<OfficerAside />}>
           <div className="officer-content">
             {modules.length === 0 && <Notice tone="grey" title={t("shell.noModules")} />}

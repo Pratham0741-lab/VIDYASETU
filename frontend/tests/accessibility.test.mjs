@@ -41,7 +41,7 @@ async function highContrast(who, path) {
 }
 const people = [
   ["student", () => student(browser, "a02.prem.bage"), ["/dashboard", "/apply?new=1", "/documents", "/profile", "/grievances", "/renewal", "/result"]],
-  ["institute officer", () => officer(browser, "ino.jh-gum-03"), ["/dashboard", "/applications", "/scrutiny", "/fraud", "/renewals"]],
+  ["institute officer", () => officer(browser, "ino.jh-gum-03"), ["/dashboard", "/applications", "/scrutiny", "/fraud", "/renewals", "/notifications?show=all"]],
   ["Ministry officer", () => officer(browser, "ministry"), ["/awards?scheme=TOP_CLASS&year=2025-26&step=1", "/selection", "/studio", "/reports", "/grievances"]],
   ["auditor", () => officer(browser, "auditor.jharkhand"), ["/audit", "/audit/access"]],
 ];
