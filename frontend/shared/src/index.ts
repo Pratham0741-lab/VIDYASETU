@@ -6,6 +6,7 @@ export * from "./explain";
 export * from "./icons";
 export * from "./Logo";
 export * from "./PageAccess";
+export * from "./plainDates";
 export * from "./shell";
 export * from "./strings";
 export * from "./text";

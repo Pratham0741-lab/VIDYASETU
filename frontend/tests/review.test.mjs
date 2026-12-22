@@ -54,6 +54,12 @@ test("an officer returns an application; the student corrects it; the officer ve
   assert.equal(w.length, 1, "returned once");
   await o.sees(/Returned for correction: \d+ item/);
 
+  // The message names its last day in the title and in the list, both in plain form.
+  await s.goto("/dashboard");
+  const note = await s.main().locator(".s2-notes > li").first().innerText();
+  assert.ok(note.match(/\d+ \w+ 20\d\d/g).length >= 3, "when it was sent, and the last day twice");
+  assert.doesNotMatch(note, /\d{4}-\d{2}-\d{2}(?![\w-])/, "no computer dates");
+
   await s.goto(`/deficiencies?app=${app.id}`);
   await s.sees(/fee receipt/i);
   const submit = s.button(/Submit corrections/);

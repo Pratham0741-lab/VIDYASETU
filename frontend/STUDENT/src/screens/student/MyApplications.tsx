@@ -6,7 +6,7 @@ import { useI18n } from "../../i18n";
 import { errorRequestId } from "../../i18n/errors";
 import { NOTIFICATIONS_CHANGED } from "../../layout";
 import { useSchemeCatalogue } from "../../schemes";
-import { EmptyState, ErrorState, LoadingState, Notice, PageHeading, StatusBadge, useSubmitOnce, VsIcon, PageGuide } from "../../shared";
+import { EmptyState, ErrorState, LoadingState, Notice, PageHeading, plainDates, StatusBadge, useSubmitOnce, VsIcon, PageGuide } from "../../shared";
 import { STAGE_SENTENCE, stageBadge } from "./status";
 
 /** The officer's reasons for returning an application, in plain words (never raw codes or objects). */
@@ -225,8 +225,8 @@ function Notifications() {
             <li key={n.id} className={n.read_at ? "is-read" : "is-unread"}>
               <div>
                 <p className="s2-note-date">{formatDate(n.created_at, true)}</p>
-                <p className="s2-note-title">{n.subject ?? t("apps.noteUpdate")}</p>
-                {n.body && <p className="s2-note-body">{n.body}</p>}
+                <p className="s2-note-title">{n.subject ? plainDates(n.subject, (iso) => formatDate(iso)) : t("apps.noteUpdate")}</p>
+                {n.body && <p className="s2-note-body">{plainDates(n.body, (iso) => formatDate(iso))}</p>}
                 {n.template_key.startsWith("renewal.") && n.application_id && (
                   <Link to={`/renewal?app=${encodeURIComponent(n.application_id)}`}>{t("dash.openRenewal")}</Link>
                 )}
