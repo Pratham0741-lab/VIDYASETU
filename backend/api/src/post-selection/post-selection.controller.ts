@@ -22,6 +22,7 @@ import {
   EndorseRenewalDto,
   GrievanceQueryDto,
   RaiseGrievanceDto,
+  RenewalQueryDto,
   ResolveGrievanceDto,
   SubmitRenewalDto,
   VerifySanctionOrderDto,
@@ -158,6 +159,13 @@ export class RenewalController {
     @Body() dto: SubmitRenewalDto,
   ) {
     return this.renewals.submit(actor, id, dto);
+  }
+
+  @Get('renewals')
+  @Roles(...REVIEWER_ROLES)
+  @ApiOperation({ summary: "Renewals in the officer's area, optionally by status." })
+  listAll(@Query() query: RenewalQueryDto) {
+    return this.renewals.listForOfficer(query.status);
   }
 
   @Post('renewals/:id/endorse')

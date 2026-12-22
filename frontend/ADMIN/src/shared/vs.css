@@ -507,6 +507,7 @@ button.vs-stepper-btn:hover { border-color: var(--vs-primary); }
 
 /* ---------------------------------------------------------------- dialog */
 .vs-dialog {
+  margin: auto; /* Tailwind's reset removes the browser's centring */
   width: min(560px, calc(100vw - 2rem)); border: 0; border-radius: var(--vs-radius); padding: 0;
   box-shadow: 0 20px 50px rgba(24, 32, 47, 0.3); color: var(--vs-ink); font-family: var(--vs-font);
 }

@@ -68,6 +68,8 @@ import type {
   TransitionResult,
   AuditEventsPage,
   Disbursement,
+  OfficerRenewal,
+  Renewal,
   Grievance,
   RunSelectionResult,
   SelectionPage,
@@ -215,6 +217,12 @@ export const listGrievances = (status?: string) => api.get<Grievance[]>('/grieva
 export const startGrievance = (id: string) => api.post<Grievance>(`/grievances/${enc(id)}/start`);
 export const resolveGrievance = (id: string, outcome: 'RESOLVED' | 'REJECTED', note: string) =>
   api.post<Grievance>(`/grievances/${enc(id)}/resolve`, { outcome, note });
+
+export const listRenewals = (status?: string) => api.get<{ total: number; renewals: OfficerRenewal[] }>('/renewals', { query: status ? { status } : undefined });
+export const endorseRenewal = (id: string, remarks?: string) => api.post<Renewal>(`/renewals/${enc(id)}/endorse`, remarks ? { remarks } : {});
+export const checkRenewal = (id: string) => api.post<{ verdict: string }>(`/renewals/${enc(id)}/continuation-check`);
+export const decideRenewal = (id: string, decision: 'APPROVE' | 'DISCONTINUE', remarks?: string) =>
+  api.post<Renewal & { schedule?: { instalments: unknown[] } }>(`/renewals/${enc(id)}/decide`, remarks ? { decision, remarks } : { decision });
 
 export const listAuditEvents = (query: AuditEventsQuery) => api.get<AuditEventsPage>('/audit/events', { query: q(query) });
 /** CSV/XLSX/PDF export of an analytics view (same filters as the view). */

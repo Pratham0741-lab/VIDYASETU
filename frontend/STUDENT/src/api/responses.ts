@@ -436,3 +436,28 @@ export interface TrackResult {
   scheme_name: string;
   steps: TrackStep[];
 }
+
+/** One yearly renewal: PENDING (institute) -> ENDORSED (Ministry) -> APPROVED | DISCONTINUED. */
+export interface Renewal {
+  id: string;
+  parent_application_id: string;
+  academic_year: string;
+  academic_year_number: number;
+  passed_previous_year: boolean;
+  percentage_obtained: number | null;
+  progress_report: string;
+  verification_status: string;
+  endorsed_at: string | null;
+  endorsement_remarks: string | null;
+  continuation_verdict: string | null;
+  decision_remarks: string | null;
+  verified_at: string | null;
+  created_at: string;
+}
+/** GET /applications/:id/renewals; `next` is the renewal that can be sent next. */
+export interface RenewalList {
+  application_id: string;
+  scheme_code: string;
+  renewals: Renewal[];
+  next: { academic_year: string; academic_year_number: number | null; can_submit: boolean; blocked_reason: string | null };
+}

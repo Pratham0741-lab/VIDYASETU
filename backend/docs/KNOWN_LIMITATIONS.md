@@ -1214,6 +1214,11 @@ outcome, an HMAC of the number and its last four digits. Notes: M55.
   with no recorded year records `year_advanced_from` NULL.
 - Rates stay PENDING_CONFIRMATION (Phase 12 D1); HRA and the contingency
   grant remain unscheduled; FORWARDED_TO_STATE schemes schedule nothing.
+- The student screen takes the year from the server and opens only once that
+  academic year has started (April). The API itself still accepts any year at
+  submission; a wrong one is caught at approval.
+- An institute cannot send a renewal back: it confirms it or leaves it
+  pending. No notification is sent for renewals.
 
 **ACCEPTED.**
 

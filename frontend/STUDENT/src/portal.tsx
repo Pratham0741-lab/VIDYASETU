@@ -153,6 +153,7 @@ function StudentAside() {
           { to: "/dashboard", label: t("nav.myApplications") },
           { to: "/deficiencies", label: t("nav.returned") },
           { to: "/result", label: t("nav.resultTab") },
+          { to: "/renewal", label: t("nav.renewalTab") },
         ]}
       />
     </>

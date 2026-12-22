@@ -111,6 +111,7 @@ const TABS: TabDef[] = [
     pages: [
       { to: "/awards", label: "sub.awards", permission: "module.selection" },
       { to: "/selection", label: "sub.listApprovals", permission: "module.selection" },
+      { to: "/renewals", label: "sub.renewals", permission: "module.renewals" },
     ],
   },
   { key: "tab.schemes", icon: "edit", pages: [{ to: "/studio", label: "module.studio", permission: "module.studio" }] },

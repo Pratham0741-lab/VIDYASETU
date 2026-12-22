@@ -22,6 +22,7 @@ import HubScreen from "./screens/student/Hub";
 import MyApplicationsScreen from "./screens/student/MyApplications";
 import MyDocumentsScreen from "./screens/student/MyDocuments";
 import MyProfileScreen from "./screens/student/MyProfile";
+import RenewalScreen from "./screens/student/Renewal";
 
 /**
  * Signed-in routes. While the session is being restored (page refresh) the
@@ -81,6 +82,7 @@ export default function App() {
               <Route path="documents" element={<MyDocumentsScreen />} />
               <Route path="profile" element={<MyProfileScreen />} />
               <Route path="grievances" element={<GrievancesScreen />} />
+              <Route path="renewal" element={<RenewalScreen />} />
               <Route path="deficiencies" element={<DeficiencyScreen />} />
               <Route path="result" element={<MeritScreen />} />
               <Route path="my/faqs" element={<FaqPage />} />

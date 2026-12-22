@@ -1231,6 +1231,21 @@ const ROUTES: Record<string, RouteSpec> = {
       AUDITOR: D,
     },
   },
+  'GET /api/v1/renewals': {
+    method: 'get',
+    path: '/api/v1/renewals?status=PENDING',
+    okStatus: 200,
+    matrix: {
+      APPLICANT: D,
+      SUPER_ADMIN: D,
+      MINISTRY_OFFICER: A,
+      STATE_NODAL_OFFICER: A,
+      DISTRICT_NODAL_OFFICER: A,
+      INSTITUTE_NODAL_OFFICER: A,
+      COMMITTEE: D,
+      AUDITOR: D,
+    },
+  },
   'POST /api/v1/renewals/:id/endorse': {
     method: 'post',
     path: `/api/v1/renewals/${APP_ID}/endorse`,
@@ -2469,6 +2484,7 @@ describe('RBAC role-permission matrix (e2e)', () => {
       .overrideProvider(RenewalService)
       .useValue({
         listForApplication: () => Promise.resolve({}),
+        listForOfficer: () => Promise.resolve({ total: 0, renewals: [] }),
         submit: () => Promise.resolve({}),
         endorse: () => Promise.resolve({}),
         continuationCheck: () => Promise.resolve({}),
