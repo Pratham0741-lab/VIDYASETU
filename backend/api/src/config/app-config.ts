@@ -28,7 +28,7 @@ export interface AppConfig {
     consistencyMinConfidence: number;
     workerEnabled: boolean;
   };
-  postSelection: { objectionWindowDays: number };
+  postSelection: { objectionWindowDays: number; renewalReturnDays: number };
   deficiencies: {
     /** Default days to fix an item (a scheme version's config may override). */
     deadlineDays: number;
@@ -162,7 +162,10 @@ function toAppConfig(env: Env): AppConfig {
       consistencyMinConfidence: env.DOC_CONSISTENCY_MIN_CONFIDENCE,
       workerEnabled: env.DOCUMENT_WORKER_ENABLED,
     },
-    postSelection: { objectionWindowDays: env.OBJECTION_WINDOW_DAYS },
+    postSelection: {
+      objectionWindowDays: env.OBJECTION_WINDOW_DAYS,
+      renewalReturnDays: env.RENEWAL_RETURN_DAYS,
+    },
     deficiencies: {
       deadlineDays: env.DEFICIENCY_DEADLINE_DAYS,
       validityMonths: JSON.parse(env.DOCUMENT_VALIDITY_MONTHS) as Record<string, number>,

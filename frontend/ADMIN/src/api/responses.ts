@@ -802,6 +802,8 @@ export interface Renewal {
   verification_status: string;
   /** the last return by the institute; kept after the report is sent again */
   returned_at: string | null;
+  /** when the corrected report is due; null when the server gave no date */
+  return_due_at: string | null;
   return_remarks: string | null;
   resubmitted_at: string | null;
   endorsed_at: string | null;
@@ -820,4 +822,16 @@ export interface OfficerRenewal extends Renewal {
   jurisdiction_district: string | null;
   /** The year on record before this renewal; an approval must be for the next one. */
   recorded_year: number | null;
+}
+
+/** GET /notifications: the officer's own notices, newest first (the api sends at most 50). */
+export interface OfficerNotification {
+  id: string;
+  template_key: string;
+  locale: string;
+  application_id: string | null;
+  subject: string | null;
+  body: string;
+  created_at: string;
+  read_at: string | null;
 }

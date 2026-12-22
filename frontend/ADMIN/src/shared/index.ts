@@ -1,4 +1,5 @@
 // GENERATED from frontend/shared/src by frontend/shared/sync.mjs. Do not edit here.
+export * from "./checklistHi";
 export * from "./components";
 export * from "./ConfirmDialog";
 export * from "./DataTable";

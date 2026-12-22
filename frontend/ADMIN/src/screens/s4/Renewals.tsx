@@ -15,6 +15,9 @@ type Action = "endorse" | "return" | "check" | "approve" | "stop";
 const TONE: Record<string, StatusTone> = { PENDING: "amber", RETURNED: "red", ENDORSED: "blue", APPROVED: "green", DISCONTINUED: "red" };
 const VERDICT_TONE: Record<string, StatusTone> = { PASS: "green", FAIL: "red", ERROR: "amber" };
 
+/** A returned report whose date has passed. The student can still send it. */
+const isOverdue = (r: OfficerRenewal) => r.verification_status === "RETURNED" && !!r.return_due_at && new Date(r.return_due_at).getTime() < Date.now();
+
 /** An approval must be for the year right after the recorded one (the API's rule). */
 const wrongYear = (r: OfficerRenewal) => r.recorded_year !== null && r.academic_year_number !== r.recorded_year + 1;
 
@@ -65,8 +68,8 @@ export default function RenewalsScreen() {
       await ep.endorseRenewal(r.id, remark.trim() || undefined);
       setDone({ tone: "green", title: t("rn.done.endorse"), text: t("rn.done.endorseText", { number: no }) });
     } else if (kind === "return") {
-      await ep.returnRenewal(r.id, reason);
-      setDone({ tone: "green", title: t("rn.done.return"), text: t("rn.done.returnText", { number: no }) });
+      const { return_due_at: due } = await ep.returnRenewal(r.id, reason);
+      setDone({ tone: "green", title: t("rn.done.return"), text: due ? t("rn.done.returnBy", { number: no, date: formatDate(due) }) : t("rn.done.returnText", { number: no }) });
     } else if (kind === "check") {
       const { verdict } = await ep.checkRenewal(r.id);
       setDone({ tone: VERDICT_TONE[verdict] ?? "grey", title: tk(`rn.verdict.${verdict}`, verdict), text: `${no}: ${tk(`rn.verdictWhy.${verdict}`, "")}` });
@@ -118,7 +121,10 @@ export default function RenewalsScreen() {
                       {r.application_no}
                     </Link>
                   </p>
-                  <StatusBadge tone={TONE[r.verification_status] ?? "grey"} label={tk(`rn.s.${r.verification_status}`, r.verification_status)} />
+                  <span className="o3-actions">
+                    {isOverdue(r) && <StatusBadge tone="red" label={t("rn.overdue")} />}
+                    <StatusBadge tone={TONE[r.verification_status] ?? "grey"} label={tk(`rn.s.${r.verification_status}`, r.verification_status)} />
+                  </span>
                 </div>
                 <p className="o3-sub">{t("rn.line", { scheme: r.scheme_code, year: r.academic_year, n: r.academic_year_number, date: formatDate(r.created_at) })}</p>
                 <dl className="vs-kv">
@@ -141,7 +147,7 @@ export default function RenewalsScreen() {
                     <strong>{t("rn.returnedOn", { date: formatDate(r.returned_at) })}</strong> {r.return_remarks} {r.resubmitted_at && t("rn.resentOn", { date: formatDate(r.resubmitted_at) })}
                   </p>
                 )}
-                {r.verification_status === "RETURNED" && <WhyLine>{t("rn.waitStudent")}</WhyLine>}
+                {r.verification_status === "RETURNED" && <WhyLine tone={isOverdue(r) ? "amber" : undefined}>{r.return_due_at ? t(isOverdue(r) ? "rn.overdueText" : "rn.waitUntil", { date: formatDate(r.return_due_at) }) : t("rn.waitStudent")}</WhyLine>}
                 {r.endorsed_at && (
                   <p>
                     <strong>{t("rn.endorsedOn", { date: formatDate(r.endorsed_at) })}</strong> {r.endorsement_remarks}

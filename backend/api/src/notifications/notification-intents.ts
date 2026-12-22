@@ -541,6 +541,10 @@ export function grievanceIntents(e: GrievanceStatusChangedEvent): NotificationIn
   return intents;
 }
 
+/** The calendar day in India (YYYY-MM-DD), the day the portals show. */
+const indiaDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
 const RENEWAL_TEMPLATE: Record<RenewalStatusChangedEvent['status'], string> = {
   PENDING: 'renewal.sent',
   RETURNED: 'renewal.returned',
@@ -556,7 +560,12 @@ const RENEWAL_TEMPLATE: Record<RenewalStatusChangedEvent['status'], string> = {
  */
 export function renewalIntents(e: RenewalStatusChangedEvent): NotificationIntent[] {
   const b = base(e, DOMAIN_EVENTS.RENEWAL_STATUS_CHANGED, e.occurred_at);
-  const params: Params = { ...common(e), academic_year: e.academic_year, officer_reason: e.reason };
+  const params: Params = {
+    ...common(e),
+    academic_year: e.academic_year,
+    officer_reason: e.reason,
+    due_on: e.due_at ? indiaDate(e.due_at) : null,
+  };
   const intents: NotificationIntent[] = [
     {
       ...b,

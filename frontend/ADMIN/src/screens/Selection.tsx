@@ -20,6 +20,12 @@ function outcome(i18n: I18n, s: string | null): string {
   return s ? i18n.tk(`outcome.${s}`, s) : "–";
 }
 
+/** The committee's written reason for including or excluding an entry: the latest override decides. */
+function overrideReason(e: SelectionEntry): string | null {
+  const overrides = (e.decisions ?? []).filter((d) => d.kind?.startsWith("OVERRIDE")).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  return overrides[overrides.length - 1]?.reason ?? null;
+}
+
 /** Committee approvals given after the latest override (the backend's publish guard counts the same). */
 function validApprovals(list: SelectionListDetail): number {
   const overrides = (list.entries ?? []).flatMap((e) => e.decisions ?? []).filter((d) => d.kind?.startsWith("OVERRIDE")).map((d) => d.created_at).sort();
@@ -128,7 +134,7 @@ function ListView({ id, onChanged }: { id: string; onChanged: () => void }) {
             <td><strong>{e.application_no ?? shortId(e.application_id)}</strong>{e.not_selected_reason && <small>{i18n.tk(`notSelected.${e.not_selected_reason}`, e.not_selected_reason)}</small>}</td>
             <td><span className="category-text">{[e.vertical_category ? i18n.tk(`studio.pool.${e.vertical_category}`, plainCode(e.vertical_category)) : null, e.horizontal_reservation ? plainCode(e.horizontal_reservation) : null].filter(Boolean).join(" · ") || "–"}</span></td>
             <td><Badge tone={OUTCOME_TONE[e.computed_outcome] ?? "neutral"}>{outcome(i18n, e.computed_outcome)}</Badge></td>
-            <td>{e.committee_decision ? <Badge tone="warning">{t(`decisionKind.${e.committee_decision}` as MessageKey)}</Badge> : "–"}</td>
+            <td>{e.committee_decision ? <><Badge tone="warning">{t(`decisionKind.${e.committee_decision}` as MessageKey)}</Badge>{overrideReason(e) && <small className="override-reason">{t("selection.reasonGiven", { reason: overrideReason(e) ?? "" })}</small>}</> : "–"}</td>
             <td>{e.final_outcome ? <Badge tone={OUTCOME_TONE[e.final_outcome] ?? "neutral"}>{outcome(i18n, e.final_outcome)}</Badge> : "–"}</td>
             {committee && list.status === "DRAFT" && <td><Action variant="ghost" onClick={() => setOverrideEntry(e)}>{t("selection.override")}</Action></td>}
           </tr>)}
@@ -144,7 +150,7 @@ function ListView({ id, onChanged }: { id: string; onChanged: () => void }) {
         </div>
         <ListActions list={list} approvals={approvals} committee={committee} ministry={ministry} onChanged={changed} />
         {(list.list_decisions ?? []).length > 0 && <div className="decisions-log"><div className="intersection-label">{t("selection.decisions")}</div>
-          {(list.list_decisions ?? []).map((d, k) => <div key={k} className="muted">{i18n.formatDate(d.created_at, true)} · {i18n.tk(`decisionKind.${d.kind}`, d.kind)}</div>)}</div>}
+          {(list.list_decisions ?? []).map((d, k) => <div key={k} className="muted">{i18n.formatDate(d.created_at, true)} · {i18n.tk(`decisionKind.${d.kind}`, d.kind)}{d.reason ? <><br />{t("selection.reasonGiven", { reason: d.reason })}</> : null}</div>)}</div>}
       </aside>
     </div>
     {committee && list.status === "DRAFT" && <OverridePanel list={list} entry={overrideEntry} onPick={setOverrideEntry} onChanged={changed} />}
@@ -176,7 +182,7 @@ function ListActions({ list, approvals, committee, ministry, onChanged }: { list
   if (ministry && s === "PROVISIONAL_PUBLISHED") buttons.push(<Action key="close" variant="primary" disabled={runner.busy || windowOpen} title={windowOpen ? t("selection.windowStillOpen") : undefined} onClick={() => act(t("selection.closed"), () => ep.closeWindow(list.id), t("selection.confirmClose"))}>{t("selection.closeWindow")}</Action>);
   if (ministry && s === "OBJECTION_WINDOW_CLOSED") buttons.push(<Action key="final" variant="primary" disabled={runner.busy} onClick={() => act(t("selection.publishedFinal"), () => ep.publishFinal(list.id), t("selection.confirmFinal"))}>{t("selection.publishFinal")}</Action>);
 
-  if (buttons.length === 0) return <div className="formula-note"><Icon name="lock" size={16} /><span>{s === "FINAL_PUBLISHED" ? t("selection.frozen") : t("selection.noActions")}</span></div>;
+  if (buttons.length === 0) return <>{done && <Note tone="success" title={done} />}<div className="formula-note"><Icon name="lock" size={16} /><span>{s === "FINAL_PUBLISHED" ? t("selection.frozen") : t("selection.noActions")}</span></div></>;
   const reasonField = committee && (s === "DRAFT" || s === "PROVISIONAL_PUBLISHED");
   return <div className="list-actions">
     {reasonField && <ReasonField label={s === "DRAFT" ? t("selection.approveReason") : t("selection.closeReason")} value={reason} onChange={setReason} optional={s === "DRAFT"} />}

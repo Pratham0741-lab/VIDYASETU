@@ -44,8 +44,8 @@ export default function AuditInspector() {
       <div className="table-toolbar">
         <div><div className="section-title">{tab === "denials" ? t("audit.denials") : t("audit.access")}</div><div className="section-description">{tab === "denials" ? t("audit.denialsNote") : t("audit.accessNote")}</div></div>
         <div className="table-tools">
-          <button type="button" className={`filter-pill${tab === "denials" ? " lang-active" : ""}`} onClick={() => setTab("denials")}>{t("audit.denials")}</button>
-          <button type="button" className={`filter-pill${tab === "access" ? " lang-active" : ""}`} onClick={() => setTab("access")}>{t("audit.access")}</button>
+          <button type="button" aria-pressed={tab === "denials"} className={`filter-pill${tab === "denials" ? " lang-active" : ""}`} onClick={() => setTab("denials")}>{t("audit.denials")}</button>
+          <button type="button" aria-pressed={tab === "access"} className={`filter-pill${tab === "access" ? " lang-active" : ""}`} onClick={() => setTab("access")}>{t("audit.access")}</button>
         </div>
       </div>
       {tab === "denials" ? <DenialsTable /> : <AccessTable />}

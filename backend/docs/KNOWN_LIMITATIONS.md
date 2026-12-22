@@ -1220,11 +1220,14 @@ outcome, an HMAC of the number and its last four digits. Notes: M55.
 - The institute can send a waiting report back with a reason
   (`POST /renewals/:id/return`, status RETURNED); the student corrects the same
   row (`POST /renewals/:id/resubmit`). The row keeps only the last return; the
-  earlier ones are in the audit log. A returned report has no deadline, and the
-  Ministry cannot send one back.
+  earlier ones are in the audit log. The return sets a date
+  (`RENEWAL_RETURN_DAYS`, default 15; `return_due_at`, decided 2026-12-22): after
+  it both portals show the report as overdue, but nothing closes and no reminder
+  is sent. Reports returned before this have no date. The Ministry cannot send
+  one back.
 - Every step notifies the student; the institute hears when a report arrives
-  and the Ministry when one is confirmed. Officers get these by email: the
-  officer portal has no notification list.
+  and the Ministry when one is confirmed. Officers get these by email and
+  in the officer portal (Notifications).
 
 **ACCEPTED.**
 

@@ -282,6 +282,8 @@ services:
       # Phase 13C deficiency loop: default days to fix an item; certificate
       # validity in months per canonical document type.
       DEFICIENCY_DEADLINE_DAYS: ${DEFICIENCY_DEADLINE_DAYS:-15}
+      # Days to correct a returned yearly renewal report (then shown as overdue, still open).
+      RENEWAL_RETURN_DAYS: ${RENEWAL_RETURN_DAYS:-15}
       DOCUMENT_VALIDITY_MONTHS: ${DOCUMENT_VALIDITY_MONTHS:-{"INCOME_CERTIFICATE":12}}
       # Phase 13D: languages applicants may choose (en and hi have notification texts).
       SUPPORTED_LANGUAGES: ${SUPPORTED_LANGUAGES:-en,hi,sat}

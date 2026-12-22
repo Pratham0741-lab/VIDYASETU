@@ -118,3 +118,9 @@
 .s2-choice label { display: flex; align-items: center; gap: var(--vs-sp-2); min-height: var(--vs-tap); }
 .s2-choice input { width: 20px; height: 20px; accent-color: var(--vs-primary); }
 .s2-choice p { flex-basis: 100%; margin: 0; }
+
+/* Windows high contrast: bars are backgrounds, which the system removes. */
+@media (forced-colors: active) {
+  .bar { border: 1px solid CanvasText; }
+  .bar i { forced-color-adjust: none; background: CanvasText; }
+}

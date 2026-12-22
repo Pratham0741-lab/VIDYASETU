@@ -15,6 +15,7 @@ import SelectionDashboard from "./screens/Selection";
 import OfficerDashboard from "./screens/officer/Dashboard";
 import ApplicationsScreen from "./screens/officer/Applications";
 import ApplicationView from "./screens/officer/ApplicationView";
+import NotificationsScreen from "./screens/officer/Notifications";
 import UnassignedScreen from "./screens/officer/Unassigned";
 import AwardsScreen from "./screens/s4/Awards";
 import GrievancesScreen from "./screens/s4/Grievances";
@@ -83,6 +84,7 @@ export default function App() {
               <Route path="applications" element={<RequireModule permission="module.scrutiny"><ApplicationsScreen /></RequireModule>} />
               <Route path="applications/:id" element={<RequireModule permission="module.scrutiny"><ApplicationView /></RequireModule>} />
               <Route path="unassigned/:kind" element={<RequireModule permission="worklist.unassigned"><UnassignedScreen /></RequireModule>} />
+              <Route path="notifications" element={<RequireModule permission="module.notifications"><NotificationsScreen /></RequireModule>} />
               <Route path="scrutiny" element={<RequireModule permission="module.scrutiny"><ScrutinyWorkspace /></RequireModule>} />
               <Route path="fraud" element={<RequireModule permission="module.fraud"><FraudPanel /></RequireModule>} />
               <Route path="selection" element={<RequireModule permission="module.selection"><SelectionDashboard /></RequireModule>} />

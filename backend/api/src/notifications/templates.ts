@@ -191,7 +191,7 @@ const TEMPLATES: Record<string, Record<string, Template>> = {
     },
     'renewal.returned': {
       subject: 'Application {application_no}: correct your renewal for {academic_year}',
-      body: 'Your institute sent back your progress report for {academic_year} (application {application_no}).\nReason: {officer_reason}\nOpen Yearly renewal, correct the report and send it again.',
+      body: 'Your institute sent back your progress report for {academic_year} (application {application_no}).\nReason: {officer_reason}\nOpen Yearly renewal, correct the report and send it again by {due_on}.',
     },
     'renewal.endorsed': {
       subject: 'Application {application_no}: institute confirmed your renewal',
