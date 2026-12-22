@@ -229,7 +229,7 @@ Steps marked **(live)** change the demo data. Do them last, or restore the backu
 
 | # | Who | Where | What to show |
 |---|---|---|---|
-| 1 | nobody signed in | Home, then Schemes, then a scheme | the three schemes; each scheme's rules in plain words and the documents it needs |
+| 1 | nobody signed in | Home, then Schemes, then a scheme | all five schemes (the demo applicants use three: NFST, TOP_CLASS and POST_MATRIC); each scheme's rules in plain words and the documents it needs |
 | 2 | nobody | Eligibility | answer a few questions: which rules you meet and which you do not, per scheme; nothing is saved |
 | 3 | nobody | Track | enter A01's application number: eight progress steps and their dates, nothing personal |
 | 4 | A01 a01.kusum.beck (her saved language is Hindi; switch with EN at the top) | My Applications, then the application | sanctioned NFST fellowship: the steps from submission to payment, what the current status means, and the offices handling it with their (synthetic) helpdesk contacts |
