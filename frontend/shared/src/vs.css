@@ -697,3 +697,19 @@ button.vs-stepper-btn:hover { border-color: var(--vs-primary); }
 .vs-table th .vs-tip-btn { color: inherit; width: 24px; height: 24px; }
 .vs-table th .vs-tip-btn:hover, .vs-table th .vs-tip-btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.2); }
 .vs-table th .vs-tip-body { font-weight: 400; }
+
+/* ----------------------------------------------- Windows high contrast */
+/* The system replaces every colour and drops backgrounds and shadows, so whatever they alone show needs another sign. */
+@media (forced-colors: active) {
+  .vs-tabs a, .vs-tabs button { border-bottom-color: Canvas; }
+  a[aria-current], button[aria-current], [aria-pressed="true"], [aria-selected="true"],
+  .vs-tabs a.is-active, .vs-submenu a.is-active {
+    forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; border-color: Highlight !important;
+  }
+  a[aria-current] *, button[aria-current] *, [aria-pressed="true"] *, [aria-selected="true"] *,
+  .vs-tabs a.is-active *, .vs-submenu a.is-active * { color: HighlightText !important; background: transparent !important; }
+  li[aria-current] { outline: 3px solid Highlight; outline-offset: 2px; }
+  /* Focus rings drawn as a shadow or in white would be invisible. */
+  .vs-root :focus-visible, .vs-dialog :focus-visible, :focus-visible { outline: 3px solid CanvasText !important; outline-offset: 2px !important; }
+  .vs-dialog { border: 2px solid CanvasText; }
+}

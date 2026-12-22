@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { en, type MessageKey } from './en';
 import { hi } from './hi';
+import { CHECKLIST_HI } from '../shared/checklistHi';
 
 export type Lang = 'en' | 'hi';
 export const LANGS: readonly Lang[] = ['en', 'hi'];
@@ -69,7 +70,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       lang,
       setLang,
       t: (key, vars) => translate(lang, key, vars),
-      tk: (key, fallback, vars) => (isMessageKey(key) ? translate(lang, key, vars) : fallback),
+      tk: (key, fallback, vars) => (isMessageKey(key) ? translate(lang, key, vars) : (lang === 'hi' && key.startsWith('slot.') && CHECKLIST_HI[key.slice(5)]) || fallback),
       formatDate: (iso, withTime = false) => {
         if (!iso) return '';
         const d = new Date(iso);

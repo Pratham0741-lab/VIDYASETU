@@ -138,3 +138,10 @@
 .o3-terms dl { margin: 0; display: grid; gap: var(--vs-sp-2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 .o3-terms dt { font-weight: 700; }
 .o3-terms dd { margin: 0; color: var(--vs-muted); }
+
+/* Windows high contrast: bars are backgrounds, which the system removes. */
+@media (forced-colors: active) {
+  .o3-bar-track { border: 1px solid CanvasText; }
+  .o3-bar-fill { forced-color-adjust: none; background: CanvasText; }
+  .row-active { outline: 3px solid Highlight; outline-offset: -3px; }
+}

@@ -544,6 +544,8 @@ export const en = {
   "result.howTitle": "How your score was taken",
   "result.howText": "Exactly as the backend recorded it for your application.",
   "result.scoreType": "Score type",
+  "result.scoreType.nfst_selection_criteria": "NFST merit score",
+  "apply2.fullName": "Full name",
   "result.scoreValue": "Score",
   "result.rule": "Merit rule",
   "result.direction": "Ranking",

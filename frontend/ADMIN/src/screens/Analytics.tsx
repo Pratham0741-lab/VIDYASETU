@@ -88,7 +88,7 @@ export default function AnalyticsScreen() {
     <PageGuide purpose={t("g.analytics.purpose")} canDo={[t("g.analytics.do1"), t("g.analytics.do2")]} next={t("g.analytics.next")} />
     <section className="card table-card">
       <form className="table-toolbar analytics-controls" onSubmit={load}>
-        <div className="table-tools">{views.map((v) => <button key={v} type="button" className={`filter-pill${view === v ? " lang-active" : ""}`} onClick={() => { setView(v); setData(null); }}>{t(`analytics.view.${v}` as MessageKey)}</button>)}</div>
+        <div className="table-tools">{views.map((v) => <button key={v} type="button" aria-pressed={view === v} className={`filter-pill${view === v ? " lang-active" : ""}`} onClick={() => { setView(v); setData(null); }}>{t(`analytics.view.${v}` as MessageKey)}</button>)}</div>
         <div className="table-tools">
           {!fairness && <label className="form-control"><span className="field-label">{t("analytics.from")}</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>}
           {!fairness && <label className="form-control"><span className="field-label">{t("analytics.to")}</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>}

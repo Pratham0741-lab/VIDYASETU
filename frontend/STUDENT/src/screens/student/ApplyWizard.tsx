@@ -556,7 +556,7 @@ function ProfileFacts({ profile }: { profile: ApplicantProfile | null }) {
   const { t, tk, formatDate, formatAmount } = i18n;
   if (!profile) return <LoadingState />;
   const rows: Array<[string, string]> = [
-    [t("field.firstName"), `${profile.first_name} ${profile.last_name}`.trim()],
+    [t("apply2.fullName"), `${profile.first_name} ${profile.last_name}`.trim()],
     [t("field.category"), profile.category ? categoryLabel(i18n, profile.category) : t("common.notStated")],
     [t("field.gender"), profile.gender ? tk(`gender.${profile.gender}`, profile.gender) : t("common.notStated")],
     [t("field.dob"), profile.dob ? formatDate(profile.dob) : t("common.notStated")],

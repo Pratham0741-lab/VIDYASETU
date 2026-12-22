@@ -535,6 +535,8 @@ export const hi: Record<MessageKey, string> = {
   "result.howTitle": "आपका अंक कैसे लिया गया",
   "result.howText": "ठीक वैसा ही जैसा बैकएंड ने आपके आवेदन के लिए दर्ज किया है।",
   "result.scoreType": "अंक का प्रकार",
+  "result.scoreType.nfst_selection_criteria": "NFST मेरिट अंक",
+  "apply2.fullName": "पूरा नाम",
   "result.scoreValue": "अंक",
   "result.rule": "मेरिट नियम",
   "result.direction": "रैंकिंग",

@@ -15,6 +15,8 @@ type Scalar = string | number | boolean;
 type Part = { label: string; value: number | null; max: number | null; raw: Record<string, unknown> };
 
 const isScalar = (v: unknown): v is Scalar => typeof v === "string" || typeof v === "number" || typeof v === "boolean";
+/** Record keeping, not an explanation: where the server read the score from. */
+const INTERNAL = new Set(["rule_id", "read_from", "evaluation_run_id"]);
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /**
@@ -27,6 +29,7 @@ function readBreakdown(breakdown: unknown): { fields: Array<[string, Scalar]>; p
   const parts: Part[] = [];
   if (!breakdown || typeof breakdown !== "object") return { fields, parts };
   for (const [key, value] of Object.entries(breakdown as Record<string, unknown>)) {
+    if (INTERNAL.has(key)) continue;
     if (isScalar(value)) fields.push([key, value]);
     else if (Array.isArray(value)) {
       for (const item of value) {

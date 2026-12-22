@@ -180,7 +180,12 @@ function OfficerAside() {
     navigate("/login");
   };
   const current = TABS.find((tab) => isIn(tab, location.pathname));
-  const items: SubMenuItem[] = (current?.pages ?? []).filter((p) => can(me?.role, p.permission)).map((p) => ({ to: p.to, label: t(p.label) }));
+  const items: SubMenuItem[] = (current?.pages ?? []).filter((p) => can(me?.role, p.permission)).map((p, _, all) => ({
+    to: p.to,
+    label: t(p.label),
+    // "/audit" is not the current page while its neighbour "/audit/access" is.
+    end: all.some((other) => other.to.startsWith(`${p.to}/`)),
+  }));
   return (
     <>
       <UserInfoCard
