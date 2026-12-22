@@ -4,8 +4,12 @@ import { grievanceIntents } from '../notifications/notification-intents';
 import { canonicalJson, contentHash } from './canonical';
 import { computeEntitlement, readReleaseSchedule, splitAnnualAmount } from './entitlement';
 import { qrPayload, renderSanctionOrderPdf, SanctionOrderContent } from './sanction-order.pdf';
+import { DisbursementService } from './disbursement.service';
+import { SanctionService } from './sanction.service';
 import {
+  effectiveWindowClosesAt,
   grievanceDueAt,
+  instalmentIsDue,
   NOT_RENEWABLE_REASON,
   objectionWindowClosesAt,
   RENEWAL_TENURE_RULES,
@@ -204,6 +208,141 @@ describe('windows and SLAs', () => {
     expect(objectionWindowClosesAt(t0, 15).toISOString()).toBe('2026-10-12T00:00:00.000Z');
     expect(grievanceDueAt('OPEN', t0)?.toISOString()).toBe('2026-10-04T00:00:00.000Z');
     expect(grievanceDueAt('RESOLVED', t0)).toBeNull();
+  });
+});
+
+describe('confirming a selection and the objection window', () => {
+  const DAY = 86_400_000;
+  const confirm = (list: Record<string, unknown> | null, reason?: string) => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const client = {
+      selection: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 's',
+          application_id: 'a',
+          selection_run_id: 'r',
+          selection_status: 'PROVISIONAL',
+          created_at: new Date(Date.now() - DAY),
+        }),
+        updateMany,
+      },
+      selectionList: { findUnique: jest.fn().mockResolvedValue(list) },
+      selectionListEntry: {
+        findFirst: jest.fn().mockResolvedValue({ final_outcome: 'SELECTED' }),
+      },
+      grievance: { count: jest.fn().mockResolvedValue(0) },
+    };
+    const service = new SanctionService(
+      { client } as never,
+      { postSelection: { objectionWindowDays: 15 } } as never,
+      {} as never,
+      {} as never,
+    );
+    const done = service.confirm({ officerId: 'o' } as never, 's', reason);
+    return { done, updateMany };
+  };
+  const closedEarly = {
+    id: 'l',
+    status: 'FINAL_PUBLISHED',
+    window_closes_at: new Date(Date.now() + 14 * DAY),
+    window_closed_at: new Date(Date.now() - 1000),
+  };
+
+  it('needs no reason once the committee closed the list window early, and records no override', async () => {
+    const { done, updateMany } = confirm(closedEarly);
+    await expect(done).resolves.toMatchObject({ objection_window: { was_open: false } });
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          objection_window_overridden: false,
+          override_reason: null,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it('a run without a list is still refused inside the window without a reason', async () => {
+    const { done, updateMany } = confirm(null);
+    await expect(done).rejects.toMatchObject({ details: { reason: 'objection_window_open' } });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('a list that is not final is still refused', async () => {
+    const { done } = confirm({ ...closedEarly, status: 'OBJECTION_WINDOW_CLOSED' });
+    await expect(done).rejects.toMatchObject({ details: { reason: 'final_list_not_published' } });
+  });
+
+  it('the list window applies before the run window', () => {
+    const run = new Date('2026-12-09T00:00:00Z');
+    const closes = new Date('2026-12-30T00:00:00Z');
+    const list = { window_closes_at: closes, window_closed_at: null };
+    expect(effectiveWindowClosesAt(list, run, 15)).toBe(closes);
+    expect(effectiveWindowClosesAt(null, run, 15).toISOString()).toBe('2026-12-24T00:00:00.000Z');
+  });
+});
+
+describe('starting an instalment', () => {
+  const start = (row: { status: string; scheduled_date: Date }) => {
+    const update = jest.fn().mockResolvedValue({});
+    const send = jest.fn().mockResolvedValue({ reference: 'REF-2' });
+    const client = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      disbursement: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'd', application_id: 'a', ...row }),
+        update,
+      },
+      application: { findFirst: jest.fn().mockResolvedValue({ application_no: 'VS-1' }) },
+    };
+    const service = new DisbursementService(
+      { client } as never,
+      { initiateDisbursement: send } as never,
+      {} as never,
+    );
+    return { done: service.initiate({ officerId: 'o' } as never, 'd'), update, send };
+  };
+  const past = new Date('2026-01-01T00:00:00Z');
+
+  it('sends a due PENDING instalment', async () => {
+    const { done, send } = start({ status: 'PENDING', scheduled_date: past });
+    await done;
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a FAILED instalment again and clears the old result', async () => {
+    const { done, update, send } = start({ status: 'FAILED', scheduled_date: past });
+    await done;
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: 'PROCESSING',
+          transaction_reference: 'REF-2',
+          failure_reason: null,
+          reconciled_at: null,
+        }) as unknown,
+      }),
+    );
+  });
+
+  it.each(['PROCESSING', 'SUCCESS', 'REFUNDED'])('never sends a %s instalment', async (status) => {
+    const { done, send } = start({ status, scheduled_date: past });
+    await expect(done).rejects.toMatchObject({ details: { reason: 'not_pending' } });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('never sends an instalment before its date', async () => {
+    const { done, send } = start({
+      status: 'PENDING',
+      scheduled_date: new Date(Date.now() + 3 * 86_400_000),
+    });
+    await expect(done).rejects.toMatchObject({ details: { reason: 'instalment_not_due' } });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('is due from midnight in India on the scheduled date', () => {
+    const due = new Date('2027-03-09T00:00:00Z');
+    expect(instalmentIsDue(due, new Date('2027-03-08T18:29:59Z'))).toBe(false);
+    expect(instalmentIsDue(due, new Date('2027-03-08T18:30:00Z'))).toBe(true);
   });
 });
 

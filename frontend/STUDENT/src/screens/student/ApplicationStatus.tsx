@@ -422,7 +422,7 @@ const PAY_STATUS: Record<string, { tone: StatusTone; key: MessageKey }> = {
 };
 
 function Payments({ payments, app }: { payments: Disbursement[] | null; app: Application }) {
-  const { t, formatDate, formatAmount } = useI18n();
+  const { t, tk, formatDate, formatAmount } = useI18n();
   if (payments === null) return <p className="muted">{t("status.paymentsUnavailable")}</p>;
   if (payments.length === 0) {
     const text: MessageKey = app.current_stage === "MINISTRY_APPROVED" ? "status.paymentsNoneYet" : "status.paymentsAfterSelection";
@@ -451,8 +451,10 @@ function Payments({ payments, app }: { payments: Disbursement[] | null; app: App
                 <td data-label={t("pay.date")}>{formatDate(p.disbursed_at ?? p.scheduled_date) || t("apps.notYet")}</td>
                 <td data-label={t("pay.amount")} className="num">{Number.isFinite(amount) ? formatAmount(amount) : t("status.notListed")}</td>
                 <td data-label={t("pay.status")}>
-                  <StatusBadge tone={s.tone} label={t(s.key)} />
-                  {p.status === "FAILED" && <span className="s2-pay-note">{t("pay.failedNote")}</span>}
+                  <div>
+                    <StatusBadge tone={s.tone} label={t(s.key)} />
+                    {p.status === "FAILED" && <p className="s2-pay-note">{tk(`pay.fail.${p.failure_reason}`, t("pay.fail.other"))} {t("pay.failedNote")}</p>}
+                  </div>
                 </td>
                 <td data-label={t("pay.reference")}>{p.utr_number ?? t("status.notListed")}</td>
               </tr>

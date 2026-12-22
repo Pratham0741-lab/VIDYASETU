@@ -8,6 +8,7 @@ import { PfmsAdapter } from '../integrations/pfms/pfms.adapter';
 import { T } from '../workflow/vidyasetu-workflow';
 import { WorkflowService } from '../workflow/workflow.service';
 import { readReleaseSchedule, splitAnnualAmount } from './entitlement';
+import { instalmentIsDue, PAYABLE_STATUSES } from './policies';
 import type { SanctionOrderContent } from './sanction-order.pdf';
 
 const DISBURSEMENT_SELECT = {
@@ -185,13 +186,29 @@ export class DisbursementService {
     return d;
   }
 
-  /** PENDING -> PROCESSING: submitted to the PFMS stand-in. */
+  /**
+   * PENDING -> PROCESSING: submitted to the PFMS stand-in. An instalment the
+   * bank refused (FAILED) may be sent again; the refusal stays in the audit
+   * log. Never before the scheduled date.
+   */
   async initiate(actor: Actor, id: string) {
     const officerId = requireOfficer(actor);
+    // Two requests for one instalment take turns, so the second sees the
+    // first one's PROCESSING status instead of sending it again.
+    await this.db.client.$queryRaw`SELECT id FROM disbursements WHERE id = ${id}::uuid FOR UPDATE`;
     const d = await this.load(id);
-    if (d.status !== 'PENDING') {
+    if (!PAYABLE_STATUSES.includes(d.status)) {
       throw new AppError(ErrorCode.CONFLICT, {
         details: { reason: 'not_pending', status: d.status },
+      });
+    }
+    if (!instalmentIsDue(d.scheduled_date, new Date())) {
+      throw new AppError(ErrorCode.CONFLICT, {
+        message: 'This instalment is not due yet.',
+        details: {
+          reason: 'instalment_not_due',
+          scheduled_date: d.scheduled_date.toISOString().slice(0, 10),
+        },
       });
     }
     const app = await this.db.client.application.findFirst({
@@ -212,6 +229,9 @@ export class DisbursementService {
         status: 'PROCESSING',
         transaction_reference: reference,
         initiated_by_officer_id: officerId,
+        failure_reason: null,
+        reconciled_by_officer_id: null,
+        reconciled_at: null,
       },
     });
     return this.load(d.id);
