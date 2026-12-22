@@ -225,7 +225,7 @@ function Notifications() {
             <li key={n.id} className={n.read_at ? "is-read" : "is-unread"}>
               <div>
                 <p className="s2-note-date">{formatDate(n.created_at, true)}</p>
-                <p className="s2-note-title">{n.subject ?? t("apps.noteUpdate")}</p>
+                <p className="s2-note-title">{n.subject ? plainDates(n.subject, (iso) => formatDate(iso)) : t("apps.noteUpdate")}</p>
                 {n.body && <p className="s2-note-body">{plainDates(n.body, (iso) => formatDate(iso))}</p>}
                 {n.template_key.startsWith("renewal.") && n.application_id && (
                   <Link to={`/renewal?app=${encodeURIComponent(n.application_id)}`}>{t("dash.openRenewal")}</Link>
