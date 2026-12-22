@@ -18,6 +18,7 @@ export const DOMAIN_EVENTS = {
   DOCUMENT_ELIGIBILITY_MISMATCH: 'documents.eligibility_mismatch',
   SELECTION_RUN_COMPLETED: 'selection.run_completed',
   GRIEVANCE_STATUS_CHANGED: 'grievances.status_changed',
+  RENEWAL_STATUS_CHANGED: 'renewals.status_changed',
   DEFICIENCY_ISSUED: 'deficiencies.issued',
   SELECTION_LIST_PUBLISHED: 'selection_lists.published',
   SLA_BREACHED: 'workflow.sla_breached',
@@ -194,6 +195,18 @@ export interface GrievanceStatusChangedEvent extends ApplicationRef {
   occurred_at: string;
 }
 
+/** A yearly renewal was sent, sent again, returned, endorsed or decided. */
+export interface RenewalStatusChangedEvent extends ApplicationRef {
+  renewal_id: string;
+  academic_year: string;
+  previous_status: string | null;
+  status: 'PENDING' | 'RETURNED' | 'ENDORSED' | 'APPROVED' | 'DISCONTINUED';
+  /** The reason of a return or a discontinuation (the officer's own words). */
+  reason: string | null;
+  actor: EventActor;
+  occurred_at: string;
+}
+
 /**
  * An itemised deficiency was raised (Phase 13C). Carries only codes, slot
  * names and deadlines - never an extracted value or the officer's reason.
@@ -269,6 +282,7 @@ export interface DomainEventPayloads {
   [DOMAIN_EVENTS.DOCUMENT_ELIGIBILITY_MISMATCH]: DocumentEligibilityMismatchEvent;
   [DOMAIN_EVENTS.SELECTION_RUN_COMPLETED]: SelectionRunCompletedEvent;
   [DOMAIN_EVENTS.GRIEVANCE_STATUS_CHANGED]: GrievanceStatusChangedEvent;
+  [DOMAIN_EVENTS.RENEWAL_STATUS_CHANGED]: RenewalStatusChangedEvent;
   [DOMAIN_EVENTS.DEFICIENCY_ISSUED]: DeficiencyIssuedEvent;
   [DOMAIN_EVENTS.SELECTION_LIST_PUBLISHED]: SelectionListPublishedEvent;
   [DOMAIN_EVENTS.SLA_BREACHED]: SlaBreachedEvent;

@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsIn,
@@ -51,6 +51,17 @@ export class SubmitRenewalDto {
   @ApiProperty() @IsBoolean() passed_previous_year!: boolean;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) @Max(100) percentage_obtained?: number;
   @ApiProperty() @IsString() @Length(1, 5000) progress_report!: string;
+}
+
+/** A returned report, corrected. The year stays the one the renewal was sent for. */
+export class ResubmitRenewalDto extends PickType(SubmitRenewalDto, [
+  'passed_previous_year',
+  'percentage_obtained',
+  'progress_report',
+] as const) {}
+
+export class ReturnRenewalDto {
+  @ApiProperty() @IsString() @Length(1, 2000) remarks!: string;
 }
 
 export class RenewalQueryDto {

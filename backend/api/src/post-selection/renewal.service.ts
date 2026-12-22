@@ -5,6 +5,8 @@ import type { Actor } from '../auth/actor';
 import { AppError } from '../common/errors/app-error';
 import { ErrorCode } from '../common/errors/error-code.enum';
 import { DbContext } from '../database/db-context';
+import { applicationRef, DOMAIN_EVENTS, eventActor } from '../events/domain-events';
+import { DomainEvents } from '../events/domain-events.service';
 import { evaluateScheme } from '../schemes/eligibility-engine';
 import { EligibilityService } from '../schemes/eligibility.service';
 import { toPersisted } from '../schemes/redaction';
@@ -19,7 +21,18 @@ export interface SubmitRenewalInput {
   progress_report: string;
 }
 
-export const RENEWAL_STATUSES = ['PENDING', 'ENDORSED', 'APPROVED', 'DISCONTINUED'] as const;
+export type ResubmitRenewalInput = Omit<
+  SubmitRenewalInput,
+  'academic_year' | 'academic_year_number'
+>;
+
+export const RENEWAL_STATUSES = [
+  'PENDING',
+  'RETURNED',
+  'ENDORSED',
+  'APPROVED',
+  'DISCONTINUED',
+] as const;
 export type RenewalStatus = (typeof RENEWAL_STATUSES)[number];
 const RENEWAL_LIST_LIMIT = 100;
 
@@ -33,6 +46,9 @@ const RENEWAL_SELECT = {
   percentage_obtained: true,
   progress_report: true,
   verification_status: true,
+  returned_at: true,
+  return_remarks: true,
+  resubmitted_at: true,
   endorsed_by_officer_id: true,
   endorsed_at: true,
   endorsement_remarks: true,
@@ -70,7 +86,53 @@ export class RenewalService {
   constructor(
     private readonly db: DbContext,
     private readonly eligibility: EligibilityService,
+    private readonly events: DomainEvents,
   ) {}
+
+  /**
+   * Moves a renewal on, only if nobody else did first: the status it was read
+   * with is part of the UPDATE, so two officers cannot both act on it.
+   */
+  private async move(
+    actor: Actor,
+    r: { id: string; academic_year: string; verification_status: string },
+    app: Awaited<ReturnType<RenewalService['renewableApplication']>>['app'],
+    to: RenewalStatus,
+    data: Prisma.RenewalUncheckedUpdateManyInput,
+    at: Date,
+    reason: string | null = null,
+  ) {
+    const updated = await this.db.client.renewal.updateMany({
+      where: { id: r.id, verification_status: r.verification_status },
+      data: { ...data, verification_status: to },
+    });
+    if (updated.count !== 1) {
+      throw new AppError(ErrorCode.CONFLICT, { details: { reason: 'renewal_changed' } });
+    }
+    this.announce(actor, r, app, r.verification_status, to, at, reason);
+  }
+
+  /** Recorded now, sent to listeners after the request's transaction commits. */
+  private announce(
+    actor: Actor,
+    r: { id: string; academic_year: string },
+    app: Awaited<ReturnType<RenewalService['renewableApplication']>>['app'],
+    previous: string | null,
+    status: RenewalStatus,
+    at: Date,
+    reason: string | null = null,
+  ) {
+    this.events.record(DOMAIN_EVENTS.RENEWAL_STATUS_CHANGED, {
+      ...applicationRef(app),
+      renewal_id: r.id,
+      academic_year: r.academic_year,
+      previous_status: previous,
+      status,
+      reason,
+      actor: eventActor(actor),
+      occurred_at: at.toISOString(),
+    });
+  }
 
   /** The application with its frozen version; refuses non-renewable schemes. */
   private async renewableApplication(applicationId: string) {
@@ -78,7 +140,11 @@ export class RenewalService {
       where: { id: applicationId },
       select: {
         id: true,
+        application_no: true,
         applicant_id: true,
+        jurisdiction_state: true,
+        jurisdiction_district: true,
+        institution_code: true,
         academic_year: true,
         course_year: true,
         scheme_version_id: true,
@@ -184,7 +250,7 @@ export class RenewalService {
       });
     }
     try {
-      return await this.db.client.renewal.create({
+      const created = await this.db.client.renewal.create({
         data: {
           parent_application_id: app.id,
           scheme_version_id: app.scheme_version_id, // frozen
@@ -197,6 +263,8 @@ export class RenewalService {
         },
         select: RENEWAL_SELECT,
       });
+      this.announce(actor, created, app, null, 'PENDING', created.created_at);
+      return created;
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         throw new AppError(ErrorCode.CONFLICT, { details: { reason: 'renewal_year_exists' } });
@@ -211,25 +279,73 @@ export class RenewalService {
     return r;
   }
 
+  /** The renewal and its application; 409 `reason` unless it is at `status`. */
+  private async loadIn(id: string, status: RenewalStatus, reason: string) {
+    const r = await this.load(id);
+    const { app } = await this.renewableApplication(r.parent_application_id);
+    if (r.verification_status !== status) {
+      throw new AppError(ErrorCode.CONFLICT, {
+        details: { reason, status: r.verification_status },
+      });
+    }
+    return { r, app };
+  }
+
   /** INSTITUTE_NODAL_OFFICER endorses the progress report (PENDING -> ENDORSED). */
   async endorse(actor: Actor, id: string, remarks: string | undefined) {
     const officerId = requireOfficer(actor);
-    const r = await this.load(id);
-    await this.renewableApplication(r.parent_application_id);
-    if (r.verification_status !== 'PENDING') {
-      throw new AppError(ErrorCode.CONFLICT, {
-        details: { reason: 'not_pending', status: r.verification_status },
-      });
-    }
-    await this.db.client.renewal.update({
-      where: { id: r.id },
-      data: {
-        verification_status: 'ENDORSED',
+    const { r, app } = await this.loadIn(id, 'PENDING', 'not_pending');
+    const now = new Date();
+    await this.move(
+      actor,
+      r,
+      app,
+      'ENDORSED',
+      {
         endorsed_by_officer_id: officerId,
-        endorsed_at: new Date(),
+        endorsed_at: now,
         endorsement_remarks: remarks ?? null,
       },
-    });
+      now,
+    );
+    return this.load(r.id);
+  }
+
+  /** INSTITUTE_NODAL_OFFICER sends the report back (PENDING -> RETURNED). */
+  async sendBack(actor: Actor, id: string, remarks: string) {
+    const officerId = requireOfficer(actor);
+    const { r, app } = await this.loadIn(id, 'PENDING', 'not_pending');
+    const now = new Date();
+    await this.move(
+      actor,
+      r,
+      app,
+      'RETURNED',
+      { returned_by_officer_id: officerId, returned_at: now, return_remarks: remarks },
+      now,
+      remarks,
+    );
+    return this.load(r.id);
+  }
+
+  /** The student sends a returned report again (RETURNED -> PENDING), same year. */
+  async resubmit(actor: Actor, id: string, input: ResubmitRenewalInput) {
+    const { r, app } = await this.loadIn(id, 'RETURNED', 'not_returned');
+    const now = new Date();
+    await this.move(
+      actor,
+      r,
+      app,
+      'PENDING',
+      {
+        passed_previous_year: input.passed_previous_year,
+        percentage_obtained: input.percentage_obtained ?? null,
+        progress_report: input.progress_report,
+        submitted_by_account_id: actor.accountId,
+        resubmitted_at: now,
+      },
+      now,
+    );
     return this.load(r.id);
   }
 
@@ -337,13 +453,7 @@ export class RenewalService {
     remarks: string | undefined,
   ) {
     const officerId = requireOfficer(actor);
-    const r = await this.load(id);
-    await this.renewableApplication(r.parent_application_id);
-    if (r.verification_status !== 'ENDORSED') {
-      throw new AppError(ErrorCode.CONFLICT, {
-        details: { reason: 'not_endorsed', status: r.verification_status },
-      });
-    }
+    const { r, app } = await this.loadIn(id, 'ENDORSED', 'not_endorsed');
     if (decision === 'APPROVE' && r.continuation_verdict !== 'PASS') {
       throw new AppError(ErrorCode.CONFLICT, {
         message: 'Approval needs a PASS continuation check against the frozen scheme version.',
@@ -364,10 +474,12 @@ export class RenewalService {
     // Phase 14 loose ends (D1, M21): an approval records the year advance
     // in the same UPDATE (DB CHECK: one year forward, APPROVED only).
     const advance = decision === 'APPROVE' ? await this.yearAdvance(r) : null;
-    await this.db.client.renewal.update({
-      where: { id: r.id },
-      data: {
-        verification_status: decision === 'APPROVE' ? 'APPROVED' : 'DISCONTINUED',
+    await this.move(
+      actor,
+      r,
+      app,
+      decision === 'APPROVE' ? 'APPROVED' : 'DISCONTINUED',
+      {
         decided_by_officer_id: officerId,
         verified_at: now,
         decision_remarks: remarks ?? null,
@@ -379,7 +491,9 @@ export class RenewalService {
             }
           : {}),
       },
-    });
+      now,
+      decision === 'APPROVE' ? null : (remarks ?? null),
+    );
     if (decision !== 'APPROVE') return this.load(r.id);
     const schedule = await this.scheduleRenewalYear(r.id, now);
     return { ...(await this.load(r.id)), year_advance: advance, schedule };

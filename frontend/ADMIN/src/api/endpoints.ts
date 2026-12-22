@@ -220,6 +220,7 @@ export const resolveGrievance = (id: string, outcome: 'RESOLVED' | 'REJECTED', n
 
 export const listRenewals = (status?: string) => api.get<{ total: number; renewals: OfficerRenewal[] }>('/renewals', { query: status ? { status } : undefined });
 export const endorseRenewal = (id: string, remarks?: string) => api.post<Renewal>(`/renewals/${enc(id)}/endorse`, remarks ? { remarks } : {});
+export const returnRenewal = (id: string, remarks: string) => api.post<Renewal>(`/renewals/${enc(id)}/return`, { remarks });
 export const checkRenewal = (id: string) => api.post<{ verdict: string }>(`/renewals/${enc(id)}/continuation-check`);
 export const decideRenewal = (id: string, decision: 'APPROVE' | 'DISCONTINUE', remarks?: string) =>
   api.post<Renewal & { schedule?: { instalments: unknown[] } }>(`/renewals/${enc(id)}/decide`, remarks ? { decision, remarks } : { decision });

@@ -9,10 +9,10 @@ import { errorRequestId, errorText } from "../../i18n/errors";
 import { ConfirmDialog, EmptyState, ErrorState, HelpTip, LoadingState, Notice, PageGuide, PageHeading, StatusBadge, WhyLine, type StatusTone } from "../../shared";
 import { conflictReason } from "./common";
 
-const FILTERS = ["PENDING", "ENDORSED", "APPROVED", "DISCONTINUED", "ALL"] as const;
+const FILTERS = ["PENDING", "RETURNED", "ENDORSED", "APPROVED", "DISCONTINUED", "ALL"] as const;
 type Filter = (typeof FILTERS)[number];
-type Action = "endorse" | "check" | "approve" | "stop";
-const TONE: Record<string, StatusTone> = { PENDING: "amber", ENDORSED: "blue", APPROVED: "green", DISCONTINUED: "red" };
+type Action = "endorse" | "return" | "check" | "approve" | "stop";
+const TONE: Record<string, StatusTone> = { PENDING: "amber", RETURNED: "red", ENDORSED: "blue", APPROVED: "green", DISCONTINUED: "red" };
 const VERDICT_TONE: Record<string, StatusTone> = { PASS: "green", FAIL: "red", ERROR: "amber" };
 
 /** An approval must be for the year right after the recorded one (the API's rule). */
@@ -20,7 +20,7 @@ const wrongYear = (r: OfficerRenewal) => r.recorded_year !== null && r.academic_
 
 /**
  * Yearly renewals of sanctioned awards. The institute confirms the student's
- * progress report, then the Ministry checks the scheme's year limit and
+ * progress report or sends it back with a reason, then the Ministry checks the scheme's year limit and
  * approves or stops the award. District and State officers read only.
  */
 export default function RenewalsScreen() {
@@ -64,6 +64,9 @@ export default function RenewalsScreen() {
     if (kind === "endorse") {
       await ep.endorseRenewal(r.id, remark.trim() || undefined);
       setDone({ tone: "green", title: t("rn.done.endorse"), text: t("rn.done.endorseText", { number: no }) });
+    } else if (kind === "return") {
+      await ep.returnRenewal(r.id, reason);
+      setDone({ tone: "green", title: t("rn.done.return"), text: t("rn.done.returnText", { number: no }) });
     } else if (kind === "check") {
       const { verdict } = await ep.checkRenewal(r.id);
       setDone({ tone: VERDICT_TONE[verdict] ?? "grey", title: tk(`rn.verdict.${verdict}`, verdict), text: `${no}: ${tk(`rn.verdictWhy.${verdict}`, "")}` });
@@ -78,8 +81,8 @@ export default function RenewalsScreen() {
     setAct(null);
     setTick((n) => n + 1);
   };
-  // "not_pending" and "not_endorsed" here mean another officer acted first.
-  const actionError = (e: unknown) => (["not_pending", "not_endorsed"].includes(conflictReason(e) ?? "") ? t("rn.changed") : errorText(e, i18n));
+  // These reasons mean another officer acted first.
+  const actionError = (e: unknown) => (["not_pending", "not_endorsed", "renewal_changed"].includes(conflictReason(e) ?? "") ? t("rn.changed") : errorText(e, i18n));
 
   return (
     <div className="screen-o3">
@@ -133,6 +136,12 @@ export default function RenewalsScreen() {
                 </dl>
                 <p className="o3-doc-title">{t("rn.report")}</p>
                 <blockquote className="o3-quote">{r.progress_report}</blockquote>
+                {r.returned_at && (
+                  <p>
+                    <strong>{t("rn.returnedOn", { date: formatDate(r.returned_at) })}</strong> {r.return_remarks} {r.resubmitted_at && t("rn.resentOn", { date: formatDate(r.resubmitted_at) })}
+                  </p>
+                )}
+                {r.verification_status === "RETURNED" && <WhyLine>{t("rn.waitStudent")}</WhyLine>}
                 {r.endorsed_at && (
                   <p>
                     <strong>{t("rn.endorsedOn", { date: formatDate(r.endorsed_at) })}</strong> {r.endorsement_remarks}
@@ -154,6 +163,9 @@ export default function RenewalsScreen() {
                       <div className="o3-actions">
                         <button type="button" className="vs-btn vs-btn-primary vs-btn-sm" onClick={() => open("endorse", r)}>
                           {t("rn.endorse")}
+                        </button>
+                        <button type="button" className="vs-btn vs-btn-secondary vs-btn-sm" onClick={() => open("return", r)}>
+                          {t("rn.return")}
                         </button>
                       </div>
                       <WhyLine>{t("rn.whyEndorse")}</WhyLine>
@@ -197,9 +209,9 @@ export default function RenewalsScreen() {
       <ConfirmDialog
         open={!!act}
         title={act ? t(`rn.dlg.${act.kind}`, { number: act.r.application_no }) : ""}
-        confirmLabel={act ? t(act.kind === "endorse" ? "rn.endorse" : act.kind === "check" ? "rn.check" : act.kind === "approve" ? "rn.approve" : "rn.stop") : ""}
+        confirmLabel={act ? t(act.kind === "endorse" ? "rn.endorse" : act.kind === "return" ? "rn.return" : act.kind === "check" ? "rn.check" : act.kind === "approve" ? "rn.approve" : "rn.stop") : ""}
         tone={act?.kind === "stop" ? "danger" : "primary"}
-        reason={act?.kind === "stop" ? { label: t("rn.stopReason"), minLength: 10 } : undefined}
+        reason={act?.kind === "stop" || act?.kind === "return" ? { label: t(act.kind === "stop" ? "rn.stopReason" : "rn.returnReason"), minLength: 10 } : undefined}
         errorText={actionError}
         onCancel={() => setAct(null)}
         onConfirm={confirm}

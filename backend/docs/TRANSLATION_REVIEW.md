@@ -20,6 +20,7 @@ here.
 | `api/src/privacy/privacy-messages.ts` - `PRIVACY_MESSAGES.hi` | Phase 17: consent notices (purpose titles and texts), the consent-required refusal, the data-export, correction and erasure messages | 9 keys |
 | `api/src/notifications/templates.hi.ts` - `privacy.correction_decided` | Phase 17: correction decision notice | 1 key |
 | `api/src/notifications/param-messages.ts` - `hi` `privacy.field.*`, `privacy.decision.*` | Phase 17: correctable field names and decision words | 6 |
+| `api/src/notifications/templates.hi.ts` - `renewal.*`, `officer.renewal_*` | yearly renewal notices | 7 keys |
 | `api/src/common/i18n/portal-messages.ts` - `PORTAL_MESSAGES.hi` | Phase 17.2: the unsupported-file-type refusal, history action labels, objection status labels | 13 keys |
 
 The Phase 17 consent notices are legal wording (what the applicant agrees

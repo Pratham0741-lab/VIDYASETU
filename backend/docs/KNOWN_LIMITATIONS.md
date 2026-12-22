@@ -1217,8 +1217,14 @@ outcome, an HMAC of the number and its last four digits. Notes: M55.
 - The student screen takes the year from the server and opens only once that
   academic year has started (April). The API itself still accepts any year at
   submission; a wrong one is caught at approval.
-- An institute cannot send a renewal back: it confirms it or leaves it
-  pending. No notification is sent for renewals.
+- The institute can send a waiting report back with a reason
+  (`POST /renewals/:id/return`, status RETURNED); the student corrects the same
+  row (`POST /renewals/:id/resubmit`). The row keeps only the last return; the
+  earlier ones are in the audit log. A returned report has no deadline, and the
+  Ministry cannot send one back.
+- Every step notifies the student; the institute hears when a report arrives
+  and the Ministry when one is confirmed. Officers get these by email: the
+  officer portal has no notification list.
 
 **ACCEPTED.**
 

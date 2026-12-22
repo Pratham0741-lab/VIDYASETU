@@ -23,6 +23,8 @@ import {
   GrievanceQueryDto,
   RaiseGrievanceDto,
   RenewalQueryDto,
+  ResubmitRenewalDto,
+  ReturnRenewalDto,
   ResolveGrievanceDto,
   SubmitRenewalDto,
   VerifySanctionOrderDto,
@@ -178,6 +180,30 @@ export class RenewalController {
     @Body() dto: EndorseRenewalDto,
   ) {
     return this.renewals.endorse(actor, id, dto.remarks);
+  }
+
+  @Post('renewals/:id/return')
+  @Roles(AppRole.INSTITUTE_NODAL_OFFICER)
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Send the progress report back to the student with a reason.' })
+  sendBack(
+    @CurrentActor() actor: Actor,
+    @Param('id', uuid) id: string,
+    @Body() dto: ReturnRenewalDto,
+  ) {
+    return this.renewals.sendBack(actor, id, requireReason(dto.remarks, 'remarks'));
+  }
+
+  @Post('renewals/:id/resubmit')
+  @Roles(AppRole.APPLICANT)
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Send a returned progress report again, corrected.' })
+  resubmit(
+    @CurrentActor() actor: Actor,
+    @Param('id', uuid) id: string,
+    @Body() dto: ResubmitRenewalDto,
+  ) {
+    return this.renewals.resubmit(actor, id, dto);
   }
 
   @Post('renewals/:id/continuation-check')

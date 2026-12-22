@@ -227,6 +227,9 @@ function Notifications() {
                 <p className="s2-note-date">{formatDate(n.created_at, true)}</p>
                 <p className="s2-note-title">{n.subject ?? t("apps.noteUpdate")}</p>
                 {n.body && <p className="s2-note-body">{n.body}</p>}
+                {n.template_key.startsWith("renewal.") && n.application_id && (
+                  <Link to={`/renewal?app=${encodeURIComponent(n.application_id)}`}>{t("dash.openRenewal")}</Link>
+                )}
               </div>
               {n.read_at ? (
                 <StatusBadge tone="grey" label={t("dash.read")} />

@@ -117,7 +117,7 @@ export function nextRenewal(
   const academic_year = yearLabel(start);
   const blocked_reason: RenewalBlock | null = has('DISCONTINUED')
     ? 'DISCONTINUED'
-    : has('PENDING', 'ENDORSED')
+    : has('PENDING', 'RETURNED', 'ENDORSED')
       ? 'IN_PROGRESS'
       : !confirmed
         ? 'NOT_SANCTIONED'
