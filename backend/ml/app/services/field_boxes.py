@@ -78,7 +78,8 @@ def _runs_matching(words: List[Dict[str, Any]], value: Any) -> List[List[Dict[st
     for w in words:
         by_line.setdefault(w["line"], []).append(w)
     for line_words in by_line.values():
-        line_words = sorted(line_words, key=lambda w: w["left"])
+        # "order": the reading position on a page that was turned upright.
+        line_words = sorted(line_words, key=lambda w: w.get("order", w["left"]))
         normed = [_norm(w["text"]) for w in line_words]
         for i in range(len(line_words) - len(tokens) + 1):
             if normed[i:i + len(tokens)] == tokens:

@@ -198,8 +198,34 @@ curl -X POST http://127.0.0.1:8000/classify \
 Extracts structured key-value fields and per-field confidence scores from a document image, given its known or pre-classified document type (or auto-classifying if omitted).
 
 ### Approach & Architecture
-- **OCR Engine (Tesseract) & Substitution Note:** Tesseract OCR (via `pytesseract`) is used instead of the handover-specified PaddleOCR due to its significantly lighter container footprint, mature offline Hindi and English language pack support (`tessdata`), and simpler architectural guarantee of zero runtime model downloads.
-- **Specialized Template Extractors:** Uses raw text extracted by Tesseract combined with dedicated regex/layout extractors for each of the 8 canonical document types. Fixed-layout government and academic certificates do not justify a heavyweight document-transformer model and benefit from deterministic, auditable rules.
+- **OCR engines:** PaddleOCR (PP-OCRv5 mobile, English recogniser) reads every page. Tesseract is the fallback, finds the page orientation, and reads Devanagari with its Hindi model. All models are baked into the image at build; nothing is downloaded at runtime.
+- **Photos as people take them** (`ocr_service.py`), before any field is read:
+  - a page sideways or upside down is turned upright (`upright_page`); the boxes in the response still point into the file as it was uploaded;
+  - a page photographed at an angle is cut out and squared up, a curled page is straightened, and shadows are removed (`flatten_photo`);
+  - if fields are still unsure, the page is read again sharpened, enhanced and binarized. At most `ML_OCR_MAX_PASSES` readings (6) are made, and none starts after `ML_OCR_TIME_BUDGET_S` (20 s). The api waits 45 s.
+- **Hindi and Marathi pages** (`devanagari_page`): a page the English engine reads poorly is read again with Tesseract `hin+eng`. If at least 30% of its letters are Devanagari, that reading is used for the type and the fields. Its confidence is capped at 0.80, below the api's review threshold (0.85), so an officer always checks these pages.
+- **Reading rules:** `layout_extract.py` (income, caste, marksheet, bonafide) and `layout_other.py` (passbook, disability certificate, admission letter) use the position of the text on the page: labels, rows, column headings. Fee receipts and the remaining fields use text patterns.
+- **What is not confirmed is not certain:** a total that the subject marks, the words or the percentage do not support, an income without a rupee sign or words, and a one-word name are reported at 0.80 at most.
+- **Measured accuracy** (2026-12-23, `tests/sample_eval.py`): labelled English income, caste, marksheet and bonafide papers. The first row is all 88 legible scans; every other row is the same 45 of them, altered by the computer to look like that situation. "Before" is the code before this work.
+
+  | Situation | Fields right, before | Fields right, now |
+  |---|---|---|
+  | Flat scan (88 documents, 355 fields) | 326 | 345 |
+  | Sideways (45 documents, 183 fields) | 124 | 180 |
+  | Upside down | not measured on all 45 | 180 |
+  | At an angle on a table, one side in shadow | 158 | 171 |
+  | Curled page | 120 | 169 |
+  | Dark and noisy | 152 | 162 |
+  | WhatsApp copy (shrunk, compressed) | 160 | 166 |
+  | Small picture (800 px) | 161 | 166 |
+  | Blurred | 153 | 161 |
+  | Tilted by 5 degrees | not measured | 173 |
+  | 3% cut off each edge | not measured | 175 |
+
+  On the flat scans the document type is right on 87 of 88, and so is the value the rules need (income, category, percentage or institution). One wrong value had a confidence of 0.80 or more.
+- **Other papers (no labels, so only the type is counted):** admission letters 30 of 31, bank passbooks 22 of 23, disability certificates 18 of 18, fee papers 25 of 32.
+- **Hindi and Marathi:** 5 income certificates tried. The name and the type are right on all 5, the income on 2.
+- **Not measured:** real phone photographs (the photos above are simulated from scans), handwriting, and other Indian scripts.
 - **Per-Field Confidence & Evidence Gradient:** Each extracted field receives an individual certainty score (0.0 to 1.0) calibrated against evidence quality:
   - Clean, fully structured statutory patterns yield high confidence (0.88 - 0.94).
   - Degraded, truncated, or unanchored fields drop meaningfully into the ~0.45 - 0.55 band (demonstrating true continuous gradient).
@@ -499,7 +525,7 @@ GET /health HTTP/1.1
 
 **Detailed Context & Rationale:**
 - **Code Audit:** A static audit of the first-party codebase (`ml/app/`) confirms zero network imports (`requests`, `urllib.request`, `httpx`, `socket`, `aiohttp`).
-- **Dependency Isolation Warning:** Static grepping only proves that this service's own application code makes no outbound calls. It does **not** prove whether third-party runtime dependencies (specifically Tesseract / `pytesseract` and native C libraries) attempt to fetch external resources or call home at runtime — which is the exact failure mode this test is designed to catch. (PaddleOCR is not used anywhere in this service; Tesseract is the sole OCR engine deployed).
+- **Dependency Isolation Warning:** Static grepping only proves that this service's own application code makes no outbound calls. It does **not** prove whether third-party runtime dependencies (PaddleOCR, Tesseract / `pytesseract` and native C libraries) attempt to fetch external resources or call home at runtime — which is the exact failure mode this test is designed to catch..
 - **Mandatory Pre-Merge Action:** The integration machine must run the actual handover verification check against the running container:
   ```bash
   docker compose up -d --build ml

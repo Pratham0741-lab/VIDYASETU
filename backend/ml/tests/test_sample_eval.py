@@ -22,10 +22,10 @@ pytestmark = pytest.mark.skipif(
 
 # Floors from the evaluation (re-run tests/sample_eval.py and raise them as accuracy improves).
 MIN_MANDATORY = 0.95  # good samples whose mandatory value is read correctly
-MIN_FIELDS = 0.85  # all labelled fields of good samples
-MIN_DEGRADED_FIELDS = (
-    0.90  # fields still read after rotation 5°, blur or a 3% crop, relative to clean
-)
+MIN_FIELDS = 0.93  # all labelled fields of good samples
+# Labelled fields still read after rotation 5°, blur or a 3% crop. (Was 0.90 of
+# the clean result, 0.77 of all fields at its floor: that punished better clean reading.)
+MIN_DEGRADED_FIELDS = 0.82
 
 
 def _rate(summary, num, den):
@@ -47,9 +47,6 @@ def test_clean_samples(clean):
 
 
 @pytest.mark.parametrize("how", ["rotate5", "blur", "crop3"])
-def test_degraded_samples(how, clean):
-    clean = clean["total"]["fields_ok"]
-    degraded = evaluate(SAMPLES, how=how, report_lines=False)["summary"]["total"][
-        "fields_ok"
-    ]
-    assert degraded >= MIN_DEGRADED_FIELDS * clean, (how, degraded, clean)
+def test_degraded_samples(how):
+    s = evaluate(SAMPLES, how=how, report_lines=False)["summary"]
+    assert _rate(s, "fields_ok", "fields") >= MIN_DEGRADED_FIELDS, (how, s)

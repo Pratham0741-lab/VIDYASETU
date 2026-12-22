@@ -525,12 +525,12 @@ README's list of checks. Note: the synthetic fixtures use Hershey fonts at
 one size; accuracy on real scans is not measured by this suite (see the ML
 calibration notes).
 
-### DEV-1 - OCR engine is Tesseract, not PaddleOCR (ACCEPTED deviation)
+### DEV-1 - OCR engine was Tesseract, not PaddleOCR (RESOLVED)
 
-The plan named PaddleOCR with bundled models. The ML service uses Tesseract
-(English + Hindi language data installed into the image at build time) with
-OpenCV preprocessing; there are no separate model files. It runs offline at
-runtime. Revisit only with a measured accuracy gap on real documents.
+PaddleOCR (PP-OCRv5 mobile, English) now reads every page, as the plan named.
+Tesseract stays as the fallback, for page orientation and for pages in Hindi or
+Marathi. Both run offline; their models are baked into the image at build time.
+Accuracy on photographed documents and what still fails: M85.
 
 ### DEV-2 - Scheme rules use the project's own expression language, not json-logic (ACCEPTED deviation)
 
@@ -1616,4 +1616,17 @@ The entries above are marked in place. Proof scripts are in `scripts/proofs/p11/
   - document access 76, notification 6, refresh token 5.
 - **Test fixture:** the 415 proof used one text/html document row tagged `p17_2-fixture`. It is removed with the snapshot restore.
 - **Hindi:** the 13 Hindi keys of `PORTAL_MESSAGES` are machine-drafted and unreviewed (docs/TRANSLATION_REVIEW.md).
+- **ACCEPTED.**
+
+### M85 - Reading photographed documents: what still fails (2026-12-23)
+
+Numbers and method: `ml/README.md`, section 3.
+
+- **A misread digit can look certain.** One caste certificate's issue month is read as 01 instead of 11 at 0.90. No rule can tell this from a real date. The officer sees the original next to the value.
+- **Dark and blurred photos** lose about one field in eight.
+- **Hindi and Marathi pages** are read by Tesseract's Hindi model. The income is often wrong or missing, so their confidence is capped below the default review threshold and an officer checks them. Other Indian scripts are not supported.
+- **Handwriting** is not supported.
+- **Time:** a flat scan takes a few seconds, a poor or turned photo up to about 30 s on a busy machine. The api waits 45 s for each reading call. No new reading starts after 20 s, so a slow machine tries a poor photo fewer times and reads a little less of it.
+- **The photo situations were simulated from scans.** Real phone photographs have not been measured.
+- **Package versions float.** The image build does not use `ml/constraints.txt`, so a rebuild without cache brings newer packages than the last one. The rebuild of 2026-12-23 (RapidFuzz 4) passed the ML tests and the accuracy run.
 - **ACCEPTED.**

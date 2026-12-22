@@ -10,7 +10,8 @@ from app.services.classify_service import CANONICAL_DOCUMENT_TYPES, classify_doc
 from app.services.field_boxes import field_boxes
 from app.services.ocr_repair import repair_ocr_text
 from app.services.layout_extract import EXTRACTORS as LAYOUT_EXTRACTORS, Layout
-from app.services.ocr_service import ocr_page, ocr_variants
+from app.services.layout_other import EXTRACTORS as OTHER_LAYOUT_EXTRACTORS
+from app.services.ocr_service import OcrPage, devanagari_page, ocr_page, ocr_variants, upright_page, words_as_stored
 
 STOP_NAME_WORDS = {
     "is", "are", "was", "belongs", "belonging", "currently", "affected", "bearing",
@@ -436,7 +437,7 @@ class FeeReceiptExtractor(FieldExtractor):
         )
         if amt_match:
             val = parse_numeric(amt_match.group(1))
-            if val is not None:
+            if val is not None and val >= 10:  # "Amount 1 2 3": a table's row numbers
                 values["amount_paid"] = val
                 confs["amount_paid"] = round(min(0.96, max(0.70, ocr_conf * 0.97)), 2)
 
@@ -741,6 +742,10 @@ ADMISSION_LETTER = re.compile(
 # preprocessed / rotated pass, is a little less certain than a clean first read.
 REPAIRED_TEXT_FACTOR = 0.92
 LATER_PASS_FACTOR = 0.95
+ENGLISH_ON_DEVANAGARI_FACTOR = 0.85
+# Tesseract's Hindi model misreads digits too often to be believed unchecked:
+# below the api's review threshold (0.85).
+DEVANAGARI_MAX_CONFIDENCE = 0.8
 
 
 def _found(values: Dict[str, Any]) -> int:
@@ -757,20 +762,29 @@ MANDATORY_FIELD = {
 
 
 def _pass_fields(
-    variant: np.ndarray, extractor: "FieldExtractor", doc_type: Optional[str]
+    page: OcrPage, extractor: "FieldExtractor", doc_type: Optional[str]
 ) -> Tuple[List[Tuple[Dict[str, Any], Dict[str, float], float]], str, List[Dict[str, Any]]]:
     """One OCR pass: [(values, confidences, penalty)], the pass text and its words."""
-    page = ocr_page(variant)
     text, ocr_conf, words = page.text, page.confidence, page.words
     if not text:
         return [], "", []
     if doc_type in LAYOUT_EXTRACTORS:
         v, c = LAYOUT_EXTRACTORS[doc_type](Layout(page))
         return [(v, c, 1.0)], text, words
+    # Fields the layout rules answer for; the text patterns read the others.
+    owned, owned_confs = {}, {}
+    if doc_type in OTHER_LAYOUT_EXTRACTORS:
+        owned, owned_confs = OTHER_LAYOUT_EXTRACTORS[doc_type](Layout(page))
     reads = []
     for candidate, penalty in ((text, 1.0), (repair_ocr_text(text), REPAIRED_TEXT_FACTOR)):
         v, c = extractor.extract(candidate, ocr_conf)
-        reads.append((v, c, penalty))
+        reads.append((
+            {k: x for k, x in v.items() if k not in owned},
+            {k: x for k, x in c.items() if k not in owned},
+            penalty,
+        ))
+    if owned:
+        reads.append((owned, owned_confs, 1.0))
     return reads, text, words
 
 
@@ -787,8 +801,8 @@ def read_fields_best_effort(
     image: np.ndarray, extractor: "FieldExtractor", doc_type: Optional[str] = None
 ) -> Tuple[Dict[str, Any], Dict[str, float], str, List[Dict[str, Any]]]:
     """
-    Runs OCR passes (ocr_variants: plain, upright, enhanced, binarized, then
-    quarter turns) until the fields are read confidently, the pass budget is
+    Runs OCR passes (ocr_variants: the page upright, squared up and evenly lit
+    if it is a photo, then sharpened, enhanced, binarized) until the fields are read confidently, the pass budget is
     spent, or the time budget runs out; per field the most confident value of
     any pass wins. Rule-verified types are read layout-aware (layout_extract).
     Returns merged values and confidences, the text of the most productive
@@ -800,22 +814,29 @@ def read_fields_best_effort(
     if doc_type in LAYOUT_EXTRACTORS:
         values = {k: None for k in values}
         confs = {k: 0.0 for k in values}
-    mandatory = MANDATORY_FIELD.get(doc_type or "")
     best_text, best_score, first_words = "", -1.0, []
     applicable: set = set()
-    for index, (label, variant) in enumerate(ocr_variants(image)):
+    hindi: Optional[OcrPage] = None
+    for index, (_, variant) in enumerate(ocr_variants(image)):
         if index >= settings.ocr_max_passes:
             break
-        # Quarter turns only help a page that is still mostly unread.
-        if label.startswith("rotated"):
-            if mandatory and values.get(mandatory) not in (None, "", []):
-                break
-            if not mandatory and _found(values) * 2 >= max(len(values), 1):
-                break
-        reads, text, words = _pass_fields(variant, extractor, doc_type)
+        reads, text, words = _pass_fields(ocr_page(variant), extractor, doc_type)
         if index == 0:
-            first_words = words
+            first_words = words_as_stored(words, upright_page(image)[1], image.shape)
+            hindi = devanagari_page(image)
+            if hindi is not None:
+                # A page in Hindi or Marathi: what the English engine made of it
+                # counts for less, and the Hindi reading is one an officer checks.
+                reads = [(v, c, penalty * ENGLISH_ON_DEVANAGARI_FACTOR) for v, c, penalty in reads]
+                more, hindi_text, _ = _pass_fields(hindi, extractor, doc_type)
+                reads += [
+                    (v, {k: min(x, DEVANAGARI_MAX_CONFIDENCE) for k, x in c.items()}, penalty)
+                    for v, c, penalty in more
+                ]
+                text = f"{hindi_text}\n{text}"
         factor = 1.0 if index == 0 else LATER_PASS_FACTOR
+        if index and hindi is not None:
+            factor *= ENGLISH_ON_DEVANAGARI_FACTOR
         pass_score = 0.0
         for v, c, penalty in reads:
             for k, val in v.items():
@@ -829,7 +850,9 @@ def read_fields_best_effort(
             best_text, best_score = text, pass_score
             # The fields that apply are those of the most productive reading.
             applicable = {k for v, _, _ in reads for k in v}
-        if _done(values, confs, doc_type):
+        # A curled page always gets its straightened reading: long lines are
+        # missing from the first one without a trace.
+        if _done(values, confs, doc_type) and not (index == 0 and upright_page(image)[0].bent):
             break
         if time.monotonic() - started > settings.ocr_time_budget_s:
             break
