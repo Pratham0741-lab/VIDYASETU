@@ -54,6 +54,7 @@ const CONFLICT_REASONS: Readonly<Record<string, string>> = {
   selection_not_confirmed: 'WRONG_STAGE',
   no_sanction_order: 'WRONG_STAGE',
   not_pending: 'WRONG_STAGE',
+  not_returned: 'WRONG_STAGE',
   instalment_not_due: 'WRONG_STAGE',
   not_processing: 'WRONG_STAGE',
   no_confirmed_selection: 'WRONG_STAGE',

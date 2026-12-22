@@ -83,6 +83,20 @@ if [ -n "$EXTRA" ]; then
 else
   echo "  none"
 fi
+# The same for a foreign key a newer migration added to an older table: --clean
+# does not know it, and it blocks dropping the primary key it points to.
+echo "- foreign keys newer than the backup"
+BACKUP_FKS=$(docker compose exec -T postgres pg_restore -l < "$SRC/db.dump" | awk '$4 == "FK" && $5 == "CONSTRAINT" && $6 == "public" { print $7 "." $8 }' | sort -u)
+LIVE_FKS=$(docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT c.relname || chr(46) || k.conname FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid WHERE k.contype = chr(102)::\"char\" AND k.connamespace = to_regnamespace(current_schema())"' </dev/null | tr -d '\r' | sort -u)
+[ -n "$BACKUP_FKS" ] || { echo "Could not list the foreign keys in $SRC/db.dump." >&2; exit 1; }
+EXTRA_FKS=$(comm -13 <(printf '%s\n' "$BACKUP_FKS") <(printf '%s\n' "$LIVE_FKS") | grep -E '^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$' || true)
+if [ -n "$EXTRA_FKS" ]; then
+  echo "  dropping (re-created by migrations on start): $(echo $EXTRA_FKS)"
+  SQL=$(for fk in $EXTRA_FKS; do printf 'ALTER TABLE public."%s" DROP CONSTRAINT IF EXISTS "%s";\n' "${fk%%.*}" "${fk##*.}"; done)
+  docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q -1' <<<"$SQL"
+else
+  echo "  none"
+fi
 echo "- database (pg_restore --clean, one transaction)"
 docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --single-transaction --exit-on-error' < "$SRC/db.dump"
 

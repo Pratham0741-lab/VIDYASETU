@@ -185,6 +185,34 @@ const TEMPLATES: Record<string, Record<string, Template>> = {
       subject: 'Grievance {grievance_id}: closed without action',
       body: 'Your grievance ({subject}) on application {application_no} was closed without action.\nOfficer note: {resolution_note}',
     },
+    'renewal.sent': {
+      subject: 'Application {application_no}: renewal for {academic_year} sent',
+      body: 'Your progress report for {academic_year} (application {application_no}) was sent to your institute. You will be told when it is checked.',
+    },
+    'renewal.returned': {
+      subject: 'Application {application_no}: correct your renewal for {academic_year}',
+      body: 'Your institute sent back your progress report for {academic_year} (application {application_no}).\nReason: {officer_reason}\nOpen Yearly renewal, correct the report and send it again.',
+    },
+    'renewal.endorsed': {
+      subject: 'Application {application_no}: institute confirmed your renewal',
+      body: 'Your institute confirmed your progress report for {academic_year} (application {application_no}). The Ministry decides next.',
+    },
+    'renewal.approved': {
+      subject: 'Application {application_no}: renewed for {academic_year}',
+      body: 'Your award on application {application_no} continues for {academic_year}. Open the application to see its payments.',
+    },
+    'renewal.discontinued': {
+      subject: 'Application {application_no}: not continued for {academic_year}',
+      body: 'The Ministry decided not to continue your award on application {application_no} for {academic_year}.\nReason: {officer_reason}\nIf you think this is wrong, raise a grievance.',
+    },
+    'officer.renewal_sent': {
+      subject: 'Application {application_no}: renewal report to check',
+      body: 'A progress report for {academic_year} was sent on application {application_no} ({jurisdiction}). Open Yearly renewals to confirm it or send it back.',
+    },
+    'officer.renewal_endorsed': {
+      subject: 'Application {application_no}: renewal ready to decide',
+      body: 'The institute confirmed the progress report for {academic_year} on application {application_no} ({jurisdiction}). Open Yearly renewals to decide.',
+    },
     'officer.grievance_raised': {
       subject: 'New grievance on application {application_no}',
       body: 'A grievance ({subject}) was raised on application {application_no} ({jurisdiction}). Reference: {grievance_id}. Respond by {due_at}.',

@@ -70,6 +70,7 @@ const KEYS = [
   'progress_report',
   'student_response',
   'resolution_note',
+  'return_remarks',
   'body',
   'text',
   'subject',

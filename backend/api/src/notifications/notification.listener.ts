@@ -12,6 +12,7 @@ import {
   DocumentNeedsReviewEvent,
   DocumentQualityRejectedEvent,
   GrievanceStatusChangedEvent,
+  RenewalStatusChangedEvent,
   SelectionRunCompletedEvent,
   SlaBreachedEvent,
   CorrectionDecidedEvent,
@@ -26,6 +27,7 @@ import {
   needsReviewIntents,
   NotificationIntent,
   qualityRejectedIntents,
+  renewalIntents,
   selectionIntents,
   selectionListIntents,
   slaBreachIntents,
@@ -107,6 +109,11 @@ export class NotificationListener {
   @OnEvent(DOMAIN_EVENTS.GRIEVANCE_STATUS_CHANGED, ASYNC)
   onGrievance(e: GrievanceStatusChangedEvent) {
     return this.send(grievanceIntents(e));
+  }
+
+  @OnEvent(DOMAIN_EVENTS.RENEWAL_STATUS_CHANGED, ASYNC)
+  onRenewal(e: RenewalStatusChangedEvent) {
+    return this.send(renewalIntents(e));
   }
 
   /**

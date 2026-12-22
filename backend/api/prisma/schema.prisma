@@ -87,6 +87,7 @@ model Officer {
   disbursements_reconciled  Disbursement[]       @relation("DisbursementReconciledBy")
   renewals_endorsed         Renewal[]            @relation("RenewalEndorsedBy")
   renewals_decided          Renewal[]            @relation("RenewalDecidedBy")
+  renewals_returned         Renewal[]            @relation("RenewalReturnedBy")
   grievances_resolved       Grievance[]          @relation("GrievanceResolvedBy")
 
   @@index([jurisdiction_state, jurisdiction_district])
@@ -587,7 +588,8 @@ model Renewal {
   created_at            DateTime    @default(now()) @db.Timestamptz(6)
 
   // Phase 9: renewal cycle (NFST / NOS only). verification_status is the state:
-  // PENDING -> ENDORSED -> APPROVED | DISCONTINUED (DB CHECK).
+  // PENDING -> ENDORSED -> APPROVED | DISCONTINUED (DB CHECK);
+  // PENDING -> RETURNED (institute) -> PENDING (sent again by the student).
   scheme_version_id              String        @db.Uuid // the application's FROZEN version, evaluated on renewal
   scheme_version                 SchemeVersion @relation(fields: [scheme_version_id], references: [id], onDelete: Restrict)
   progress_report                String
@@ -610,6 +612,14 @@ model Renewal {
   year_advanced_from Int?
   year_advanced_to   Int?
   year_advanced_at   DateTime? @db.Timestamptz(6)
+
+  // The last time the institute sent the report back, and when the student
+  // sent it again. Kept after the report is sent again.
+  returned_by_officer_id String?   @db.Uuid
+  returned_by_officer    Officer?  @relation("RenewalReturnedBy", fields: [returned_by_officer_id], references: [id], onDelete: Restrict)
+  returned_at            DateTime? @db.Timestamptz(6)
+  return_remarks         String?
+  resubmitted_at         DateTime? @db.Timestamptz(6)
 
   @@index([parent_application_id])
   @@map("renewals")

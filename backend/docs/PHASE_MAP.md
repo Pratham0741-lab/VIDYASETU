@@ -65,6 +65,8 @@ controllers. Roles: `APPLICANT`, `INSTITUTE_NODAL_OFFICER` (INO),
 | disbursements | POST | /api/v1/disbursements/:id/initiate, /reconcile | MIN |
 | renewals | GET | /api/v1/renewals | REVIEWERS |
 | renewals | POST | /api/v1/renewals/:id/endorse | INO |
+| renewals | POST | /api/v1/renewals/:id/return | INO |
+| renewals | POST | /api/v1/renewals/:id/resubmit | APPLICANT |
 | renewals | POST | /api/v1/renewals/:id/continuation-check, /decide | MIN |
 | grievances | POST | /api/v1/grievances | APPLICANT |
 | grievances | GET | /api/v1/grievances, /:id | APPLICANT + REVIEWERS |

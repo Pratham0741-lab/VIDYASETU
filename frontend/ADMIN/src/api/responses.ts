@@ -790,7 +790,7 @@ export interface AmountRow {
   amount: MaskedCount;
 }
 
-/** One yearly renewal: PENDING (institute) -> ENDORSED (Ministry) -> APPROVED | DISCONTINUED. */
+/** One yearly renewal: PENDING (institute) -> ENDORSED (Ministry) -> APPROVED | DISCONTINUED; PENDING -> RETURNED -> PENDING. */
 export interface Renewal {
   id: string;
   parent_application_id: string;
@@ -800,6 +800,10 @@ export interface Renewal {
   percentage_obtained: number | null;
   progress_report: string;
   verification_status: string;
+  /** the last return by the institute; kept after the report is sent again */
+  returned_at: string | null;
+  return_remarks: string | null;
+  resubmitted_at: string | null;
   endorsed_at: string | null;
   endorsement_remarks: string | null;
   continuation_verdict: string | null;

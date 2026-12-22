@@ -99,6 +99,34 @@ export const TEMPLATES_HI: Record<string, { subject: string; body: string }> = {
     subject: 'एसएलए समय-सीमा पार: आवेदन {application_no}',
     body: 'आवेदन {application_no} ({jurisdiction}) {stage_entered_at} से {stage_label} पर है और इसकी {sla_days} दिन की एसएलए समय-सीमा {due_at} को पार हो गई। कृपया इस पर कार्रवाई करें।',
   },
+  'renewal.sent': {
+    subject: 'आवेदन {application_no}: {academic_year} का नवीनीकरण भेजा गया',
+    body: '{academic_year} की आपकी प्रगति रिपोर्ट (आवेदन {application_no}) आपके संस्थान को भेज दी गई है। जाँच होने पर आपको बताया जाएगा।',
+  },
+  'renewal.returned': {
+    subject: 'आवेदन {application_no}: {academic_year} का नवीनीकरण सुधारें',
+    body: 'आपके संस्थान ने {academic_year} की आपकी प्रगति रिपोर्ट (आवेदन {application_no}) लौटा दी है।\nकारण: {officer_reason}\nवार्षिक नवीनीकरण खोलें, रिपोर्ट सुधारें और फिर भेजें।',
+  },
+  'renewal.endorsed': {
+    subject: 'आवेदन {application_no}: संस्थान ने नवीनीकरण की पुष्टि की',
+    body: 'आपके संस्थान ने {academic_year} की आपकी प्रगति रिपोर्ट (आवेदन {application_no}) की पुष्टि कर दी है। अब मंत्रालय निर्णय लेगा।',
+  },
+  'renewal.approved': {
+    subject: 'आवेदन {application_no}: {academic_year} के लिए नवीनीकृत',
+    body: 'आवेदन {application_no} पर आपका पुरस्कार {academic_year} के लिए जारी है। भुगतान देखने के लिए आवेदन खोलें।',
+  },
+  'renewal.discontinued': {
+    subject: 'आवेदन {application_no}: {academic_year} के लिए जारी नहीं',
+    body: 'मंत्रालय ने आवेदन {application_no} पर आपका पुरस्कार {academic_year} के लिए जारी न रखने का निर्णय लिया है।\nकारण: {officer_reason}\nयदि आपको यह गलत लगता है, तो शिकायत दर्ज करें।',
+  },
+  'officer.renewal_sent': {
+    subject: 'आवेदन {application_no}: नवीनीकरण रिपोर्ट की जाँच करें',
+    body: 'आवेदन {application_no} ({jurisdiction}) पर {academic_year} की प्रगति रिपोर्ट आई है। पुष्टि करने या लौटाने के लिए वार्षिक नवीनीकरण खोलें।',
+  },
+  'officer.renewal_endorsed': {
+    subject: 'आवेदन {application_no}: नवीनीकरण पर निर्णय लें',
+    body: 'संस्थान ने आवेदन {application_no} ({jurisdiction}) पर {academic_year} की प्रगति रिपोर्ट की पुष्टि कर दी है। निर्णय के लिए वार्षिक नवीनीकरण खोलें।',
+  },
   'officer.grievance_raised': {
     subject: 'आवेदन {application_no} पर नई शिकायत',
     body: 'आवेदन {application_no} ({jurisdiction}) पर एक शिकायत ({subject}) दर्ज हुई है। संदर्भ: {grievance_id}। {due_at} तक उत्तर दें।',

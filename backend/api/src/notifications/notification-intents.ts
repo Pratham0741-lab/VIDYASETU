@@ -9,6 +9,7 @@ import {
   DocumentNeedsReviewEvent,
   DocumentQualityRejectedEvent,
   GrievanceStatusChangedEvent,
+  RenewalStatusChangedEvent,
   SelectionRunCompletedEvent,
   SlaBreachedEvent,
   CorrectionDecidedEvent,
@@ -535,6 +536,50 @@ export function grievanceIntents(e: GrievanceStatusChangedEvent): NotificationIn
       audience: officers(e, roles.length > 0 ? roles : [AppRole.MINISTRY_OFFICER]),
       channels: OFFICER_CHANNELS,
       params: p,
+    });
+  }
+  return intents;
+}
+
+const RENEWAL_TEMPLATE: Record<RenewalStatusChangedEvent['status'], string> = {
+  PENDING: 'renewal.sent',
+  RETURNED: 'renewal.returned',
+  ENDORSED: 'renewal.endorsed',
+  APPROVED: 'renewal.approved',
+  DISCONTINUED: 'renewal.discontinued',
+};
+
+/**
+ * Yearly renewals: the applicant hears about every step; the officer who acts
+ * next hears when a report reaches them (the application's own institute, then
+ * the Ministry).
+ */
+export function renewalIntents(e: RenewalStatusChangedEvent): NotificationIntent[] {
+  const b = base(e, DOMAIN_EVENTS.RENEWAL_STATUS_CHANGED, e.occurred_at);
+  const params: Params = { ...common(e), academic_year: e.academic_year, officer_reason: e.reason };
+  const intents: NotificationIntent[] = [
+    {
+      ...b,
+      template_key: RENEWAL_TEMPLATE[e.status],
+      audience: applicant(e),
+      channels:
+        e.status === 'PENDING' || e.status === 'ENDORSED' ? APPLICANT_CHANNELS : APPLICANT_URGENT,
+      params,
+    },
+  ];
+  const next =
+    e.status === 'PENDING'
+      ? AppRole.INSTITUTE_NODAL_OFFICER
+      : e.status === 'ENDORSED'
+        ? AppRole.MINISTRY_OFFICER
+        : null;
+  if (next) {
+    intents.push({
+      ...b,
+      template_key: e.status === 'PENDING' ? 'officer.renewal_sent' : 'officer.renewal_endorsed',
+      audience: officers(e, [next]),
+      channels: OFFICER_CHANNELS,
+      params,
     });
   }
   return intents;

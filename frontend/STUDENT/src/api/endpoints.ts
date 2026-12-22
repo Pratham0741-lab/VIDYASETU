@@ -156,6 +156,10 @@ export const submitRenewal = (
   applicationId: string,
   dto: { academic_year: string; academic_year_number: number; passed_previous_year: boolean; percentage_obtained?: number; progress_report: string },
 ) => api.post<Renewal>(`/applications/${enc(applicationId)}/renewals`, dto);
+export const resubmitRenewal = (
+  id: string,
+  dto: { passed_previous_year: boolean; percentage_obtained?: number; progress_report: string },
+) => api.post<Renewal>(`/renewals/${enc(id)}/resubmit`, dto);
 export const raiseGrievance = (dto: RaiseGrievanceDto) => api.post<Grievance>('/grievances', dto);
 export const listGrievances = () => api.get<Grievance[]>('/grievances');
 

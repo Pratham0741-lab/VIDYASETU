@@ -7,7 +7,7 @@ import { useI18n } from "../../i18n";
 import { errorRequestId, errorText } from "../../i18n/errors";
 import { ConfirmDialog, EmptyState, ErrorState, LoadingState, Notice, PageGuide, PageHeading, ProgressTimeline, StatusBadge, useToast, type StatusTone, type TimelineStep } from "../../shared";
 
-const TONE: Record<string, StatusTone> = { PENDING: "amber", ENDORSED: "blue", APPROVED: "green", DISCONTINUED: "red" };
+const TONE: Record<string, StatusTone> = { PENDING: "amber", RETURNED: "red", ENDORSED: "blue", APPROVED: "green", DISCONTINUED: "red" };
 const MIN = 10;
 const MAX = 5000;
 interface Item {
@@ -97,6 +97,11 @@ function Award({ item: { app, list }, onSent }: { item: Item; onSent: () => Prom
         </Notice>
       )}
       {next.can_submit && next.academic_year_number !== null && <RenewalForm app={app} year={next.academic_year} number={next.academic_year_number} onSent={onSent} />}
+      {list.renewals
+        .filter((r) => r.verification_status === "RETURNED")
+        .map((r) => (
+          <RenewalForm key={r.resubmitted_at ?? r.id} app={app} year={r.academic_year} number={r.academic_year_number} returned={r} onSent={onSent} />
+        ))}
       {list.renewals.length > 0 && (
         <ul className="s2-tickets">
           {[...list.renewals].reverse().map((r) => (
@@ -104,7 +109,10 @@ function Award({ item: { app, list }, onSent }: { item: Item; onSent: () => Prom
               <div className="s2-app-head">
                 <div>
                   <p className="s2-app-no">{t("ren.yearTitle", { year: r.academic_year, n: r.academic_year_number })}</p>
-                  <p className="s2-ticket-subject">{t("ren.sentOn", { date: formatDate(r.created_at) })}</p>
+                  <p className="s2-ticket-subject">
+                    {t("ren.sentOn", { date: formatDate(r.created_at) })}
+                    {r.resubmitted_at && <> · {t("ren.resentOn", { date: formatDate(r.resubmitted_at) })}</>}
+                  </p>
                 </div>
                 <StatusBadge tone={TONE[r.verification_status] ?? "grey"} label={tk(`ren.s.${r.verification_status}`, r.verification_status)} />
               </div>
@@ -117,6 +125,12 @@ function Award({ item: { app, list }, onSent }: { item: Item; onSent: () => Prom
                 <dd>{r.percentage_obtained === null ? t("ren.marksNone") : `${r.percentage_obtained}%`}</dd>
                 <dt>{t("ren.report")}</dt>
                 <dd className="s2-ticket-text">{r.progress_report}</dd>
+                {r.return_remarks && (
+                  <>
+                    <dt>{t("ren.returnReason")}</dt>
+                    <dd>{r.return_remarks}</dd>
+                  </>
+                )}
                 {r.endorsement_remarks && (
                   <>
                     <dt>{t("ren.instituteSaid")}</dt>
@@ -151,18 +165,19 @@ function steps(r: Renewal, t: I18n["t"], date: I18n["formatDate"]): TimelineStep
   const decided = s === "APPROVED" || s === "DISCONTINUED";
   return [
     { key: "sent", label: t("ren.step.sent"), state: "done", meta: date(r.created_at) },
-    { key: "institute", label: t("ren.step.institute"), state: s === "PENDING" ? "current" : "done", meta: r.endorsed_at ? date(r.endorsed_at) : undefined },
+    { key: "institute", label: t("ren.step.institute"), state: s === "PENDING" ? "current" : s === "RETURNED" ? "returned" : "done", meta: r.endorsed_at ? date(r.endorsed_at) : s === "RETURNED" && r.returned_at ? date(r.returned_at) : undefined },
     { key: "ministry", label: t("ren.step.ministry"), state: s === "APPROVED" ? "done" : s === "DISCONTINUED" ? "rejected" : s === "ENDORSED" ? "current" : "pending", meta: decided && r.verified_at ? date(r.verified_at) : undefined },
   ];
 }
 
-function RenewalForm({ app, year, number, onSent }: { app: Application; year: string; number: number; onSent: () => Promise<void> }) {
+/** The report for a new year, or - with `returned` - the one the institute sent back, to correct. */
+function RenewalForm({ app, year, number, returned, onSent }: { app: Application; year: string; number: number; returned?: Renewal; onSent: () => Promise<void> }) {
   const i18n = useI18n();
   const { t } = i18n;
   const toast = useToast();
-  const [passed, setPassed] = useState<boolean | null>(null);
-  const [marks, setMarks] = useState("");
-  const [report, setReport] = useState("");
+  const [passed, setPassed] = useState<boolean | null>(returned?.passed_previous_year ?? null);
+  const [marks, setMarks] = useState(returned?.percentage_obtained == null ? "" : String(returned.percentage_obtained));
+  const [report, setReport] = useState(returned?.progress_report ?? "");
   const [touched, setTouched] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const id = (s: string) => `ren-${s}-${app.id}`;
@@ -180,9 +195,15 @@ function RenewalForm({ app, year, number, onSent }: { app: Application; year: st
     <>
       <form className="vs-card" onSubmit={submit} noValidate aria-labelledby={id("new")}>
         <h3 id={id("new")} className="vs-card-title">
-          {t("ren.formTitle", { year })}
+          {t(returned ? "ren.fixTitle" : "ren.formTitle", { year })}
         </h3>
-        <p>{t("ren.formText", { n: number })}</p>
+        {returned ? (
+          <Notice tone="red" title={t("ren.returnReason")}>
+            <p>{returned.return_remarks}</p>
+          </Notice>
+        ) : (
+          <p>{t("ren.formText", { n: number })}</p>
+        )}
         <div className="s2-stack">
           <fieldset className="s2-choice" aria-describedby={touched && passed === null ? id("passed-err") : undefined}>
             <legend>{t("ren.passedQ")}</legend>
@@ -216,7 +237,7 @@ function RenewalForm({ app, year, number, onSent }: { app: Application; year: st
         </div>
         <div className="s2-form-actions">
           <button type="submit" className="vs-btn vs-btn-primary">
-            {t("ren.send")}
+            {t(returned ? "ren.sendAgain" : "ren.send")}
           </button>
         </div>
       </form>
@@ -224,17 +245,12 @@ function RenewalForm({ app, year, number, onSent }: { app: Application; year: st
       <ConfirmDialog
         open={confirming}
         title={t("ren.confirmTitle", { year })}
-        confirmLabel={t("ren.send")}
+        confirmLabel={t(returned ? "ren.sendAgain" : "ren.send")}
         errorText={(e) => errorText(e, i18n)}
         onCancel={() => setConfirming(false)}
         onConfirm={async () => {
-          await ep.submitRenewal(app.id, {
-            academic_year: year,
-            academic_year_number: number,
-            passed_previous_year: passed === true,
-            ...(pct === null ? {} : { percentage_obtained: pct }),
-            progress_report: report.trim(),
-          });
+          const answers = { passed_previous_year: passed === true, ...(pct === null ? {} : { percentage_obtained: pct }), progress_report: report.trim() };
+          await (returned ? ep.resubmitRenewal(returned.id, answers) : ep.submitRenewal(app.id, { academic_year: year, academic_year_number: number, ...answers }));
           setConfirming(false);
           toast.show(t("ren.sent"), "green");
           await onSent();
