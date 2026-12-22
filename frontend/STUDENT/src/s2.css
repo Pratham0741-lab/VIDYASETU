@@ -41,7 +41,7 @@
 .s2-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--vs-sp-2); }
 .s2-notes > li { background: #fff; border: 1px solid var(--vs-border); border-radius: var(--vs-radius-sm); padding: var(--vs-sp-3) var(--vs-sp-4); }
 .s2-note-title { font-weight: 700; margin: 0; }
-.s2-note-body { margin: 2px 0 0; overflow-wrap: anywhere; }
+.s2-note-body { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .s2-note-date { margin: 2px 0 0; color: var(--vs-muted); font-size: var(--vs-fs-sm); }
 
 /* Documents */

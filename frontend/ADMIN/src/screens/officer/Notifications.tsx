@@ -5,7 +5,7 @@ import type { OfficerNotification } from "../../api/responses";
 import { useI18n, type MessageKey } from "../../i18n";
 import { errorRequestId } from "../../i18n/errors";
 import { NOTIFICATIONS_CHANGED } from "../../layout";
-import { EmptyState, ErrorState, LoadingState, Notice, PageGuide, PageHeading, StatusBadge, useSubmitOnce } from "../../shared";
+import { EmptyState, ErrorState, LoadingState, Notice, PageGuide, PageHeading, plainDates, StatusBadge, useSubmitOnce } from "../../shared";
 
 const FILTERS = ["unread", "all"] as const;
 
@@ -18,10 +18,9 @@ function workFor(n: OfficerNotification): { to: string; label: MessageKey } | nu
 }
 
 const APPLICATION_NO = /VS-\d{4}-\d{2}-[0-9A-F]+/;
-/** Stored messages carry computer dates and codes; show dates the way the rest of the portal does. */
+/** Dates in plain form, and without the codes only the computer needs. */
 const plainBody = (body: string, date: (iso: string) => string) =>
-  body
-    .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, date)
+  plainDates(body, date)
     .replace(/ Reference: [0-9a-f-]{36}\./, "")
     .replace(/ \([A-Z]+(?:_[A-Z]+)*\)(?= for )/, "");
 

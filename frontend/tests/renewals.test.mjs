@@ -34,6 +34,9 @@ test("the institute sends a report back, with a reason", async () => {
 test("the student is told, corrects the report and sends it again", async () => {
   await a02.goto("/dashboard");
   await a02.main().getByText(ASK).first().waitFor();
+  const told = await a02.main().locator(".s2-note-body").allInnerTexts();
+  assert.ok(told.some((b) => /send it again by \d+ \w+ 20\d\d/.test(b)), "the message names the day in plain form");
+  assert.ok(!told.some((b) => /\d{4}-\d{2}-\d{2}(?![\w-])/.test(b)), "no computer dates");
   await a02.goto("/renewal");
   await a02.sees(/Send it again by \d+ \w+ 20\d\d/);
   const form = a02.main().locator("form.vs-card").first();
