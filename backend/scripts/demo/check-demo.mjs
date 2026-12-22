@@ -96,7 +96,9 @@ console.log(`sla        HTTP ${sla.status}
     ${cells(sla.body?.stages ?? [], ['stage', 'sla_days', 'completed_stays', 'median_hours', 'completed_past_sla', 'in_stage_now', 'in_stage_past_sla'])}`);
 const fraud = await get(t, `/analytics/fraud?${q}`);
 console.log(`fraud      HTTP ${fraud.status}  ${(fraud.body?.application_flags ?? []).map((x) => `${x.flag_type}/${x.severity}: ${x.flags} flags on ${x.applications} applications`).join('; ')} | held ${fraud.body?.held_applications?.total}`);
-const workload = await get(t, `/analytics/workload?${q}`);
+// Officers acted on the day of seeding, after the submission window: count their work up to today.
+const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+const workload = await get(t, `/analytics/workload?from=${FROM}&to=${tomorrow}`);
 console.log(`workload   HTTP ${workload.status}\n    ${cells(workload.body?.actions ?? [], ['role', 'level', 'actions_total', 'verify', 'reject', 'defective', 'bulk_actions', 'officers_active'])}`);
 for (const scheme of ['NFST', 'TOP_CLASS', 'POST_MATRIC']) {
   const f = await get(t, `/analytics/fairness?scheme=${scheme}&academic_year=${YEAR}`);

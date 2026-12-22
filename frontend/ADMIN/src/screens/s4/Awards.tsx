@@ -66,6 +66,7 @@ export default function AwardsScreen() {
   const step = Math.min(Math.max(Number(params.get("step")) || 0, 0), STEP_COUNT - 1);
 
   const [schemes, setSchemes] = useState<ActiveScheme[]>([]);
+  const [modes, setModes] = useState<Record<string, string>>({});
   const [lists, setLists] = useState<SelectionList[]>([]);
   const [data, setData] = useState<SelectionPage | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -73,6 +74,7 @@ export default function AwardsScreen() {
 
   useEffect(() => {
     ep.listActiveSchemes().then((r) => setSchemes(r.schemes), () => setSchemes([]));
+    ep.listSchemes().then((r) => setModes(Object.fromEntries(r.schemes.map((s) => [s.code, s.disbursement_mode]))), () => setModes({}));
     ep.listSelectionLists().then((r) => setLists(r.lists), () => setLists([]));
   }, [tick]);
 
@@ -155,7 +157,7 @@ export default function AwardsScreen() {
           {step === 0 && <RunStep scheme={scheme} year={year} data={data} ministry={ministry} onDone={reload} />}
           {step === 1 && <MeritStep data={data} list={list} />}
           {step === 2 && <SanctionStep data={data} list={list} ministry={ministry} onDone={reload} />}
-          {(step === 3 || step === 4) && <PaymentSteps key={`${scheme}-${year}-${data.total}-${step}`} data={data} ministry={ministry} which={step === 3 ? "pay" : "status"} onDone={reload} />}
+          {(step === 3 || step === 4) && <PaymentSteps key={`${scheme}-${year}-${data.total}-${step}`} data={data} ministry={ministry} statePaid={modes[scheme] === "FORWARDED_TO_STATE"} which={step === 3 ? "pay" : "status"} onDone={reload} />}
           <div className="o3-two">
             <Notice tone="amber" title={t("aw.hold.title")}>
               {t("aw.hold.text")} <Link to="/applications?held=true">{t("aw.hold.link")}</Link>
@@ -392,7 +394,7 @@ function SanctionStep({ data, list, ministry, onDone }: { data: SelectionPage; l
   );
 }
 
-function PaymentSteps({ data, ministry, which, onDone }: { data: SelectionPage; ministry: boolean; which: "pay" | "status"; onDone: () => void }) {
+function PaymentSteps({ data, ministry, statePaid, which, onDone }: { data: SelectionPage; ministry: boolean; statePaid: boolean; which: "pay" | "status"; onDone: () => void }) {
   const i18n = useI18n();
   const { t, tk, formatDate, formatNumber } = i18n;
   const confirmed = data.selections.filter((r) => r.selection_status === "CONFIRMED");
@@ -416,6 +418,14 @@ function PaymentSteps({ data, ministry, which, onDone }: { data: SelectionPage; 
       <section className="vs-card o3-step">
         <StepGuide step={which === "pay" ? 4 : 5} total={STEP_COUNT} title={which === "pay" ? t("aw.step.pay") : t("aw.step.status")} text={which === "pay" ? t("aw.pay.text") : t("aw.status.text")} />
         <EmptyState icon="rupee" title={t("aw.pay.noneTitle")} text={t("aw.pay.noneText")} />
+      </section>
+    );
+  // The State pays these students itself: there is no instalment here to start or to check.
+  if (statePaid)
+    return (
+      <section className="vs-card o3-step">
+        <StepGuide step={which === "pay" ? 4 : 5} total={STEP_COUNT} title={which === "pay" ? t("aw.step.pay") : t("aw.step.status")} text={t("aw.pay.stateText")} />
+        <EmptyState icon="rupee" title={t("aw.pay.stateTitle")} text={t("aw.pay.stateBody", { n: confirmed.length })} />
       </section>
     );
   if (!byApp) return <LoadingState />;

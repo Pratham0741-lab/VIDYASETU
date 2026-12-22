@@ -452,7 +452,8 @@ button.vs-stepper-btn:hover { border-color: var(--vs-primary); }
 /* Height animates through the grid track (0fr -> 1fr); a closed panel is inert. */
 .vs-accordion-collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--vs-dur-2) var(--vs-ease); }
 .is-open > .vs-accordion-collapse { grid-template-rows: 1fr; }
-.vs-accordion-panel { min-height: 0; overflow: hidden; }
+/* Positioned, so hidden labels inside a closed panel are clipped with it and add no height to the page. */
+.vs-accordion-panel { position: relative; min-height: 0; overflow: hidden; }
 .vs-accordion-inner { padding: var(--vs-sp-4); }
 
 /* ------------------------------------------------------------ data table */

@@ -921,6 +921,7 @@ button.action:disabled { opacity: .5; cursor: not-allowed; }
 .decisions-log { margin-top: 12px; font-size: var(--fs-xs); display: flex; flex-direction: column; gap: 3px; }
 .override-form { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 260px; }
 .ranking-table td small { display: block; }
+.override-reason { max-width: 32ch; margin: 4px 0 6px; color: var(--slate-600); font-size: var(--fs-xs); }
 .integrity-broken { background: var(--red-50); border-color: var(--red-100); }
 .chain-detail { display: flex; flex-direction: column; gap: 3px; padding: 8px 0; border-bottom: 1px dashed var(--slate-200); font-size: var(--fs-caption); color: var(--slate-700); }
 .audit-detail { margin-top: 12px; }
