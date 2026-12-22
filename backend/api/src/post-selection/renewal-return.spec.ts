@@ -173,11 +173,11 @@ describe('who is told about a renewal', () => {
 
   it('a return names the day to answer by, as the calendar in India shows it', () => {
     const [n] = renewalIntents({ ...event('RETURNED'), due_at: '2027-01-05T20:00:00.000Z' });
-    expect(n.params).toMatchObject({ due_on: '2027-01-06' });
-    for (const locale of ['en', 'hi'])
-      expect(render(n.template_key, n.params, { forStorage: true, locale }).body).toContain(
-        '2027-01-06',
-      );
+    for (const [locale, day] of [
+      ['en', '6 Jan 2027'],
+      ['hi', '6 जन॰ 2027'],
+    ])
+      expect(render(n.template_key, n.params, { forStorage: true, locale }).body).toContain(day);
   });
 
   it.each([

@@ -16,7 +16,6 @@ import {
 } from './deficiency-checks';
 import {
   MissingNoticeTemplateError,
-  noticeDate,
   renderDeficiencyNotice,
   TemplateRow,
 } from './deficiency-notice';
@@ -218,8 +217,10 @@ describe('deficiency notice (Phase 13C)', () => {
       items,
     );
     expect(n).toMatchObject({ locale: 'hi', requested_locale: 'hi', fell_back: false });
-    expect(n.subject).toBe('HI VS-1 1 2026-10-14');
-    expect(n.body).toBe('HI VS-1:\n1. HI-income-cert: HI-expired HI-upload-current (2026-10-14)');
+    expect(n.subject).toBe('HI VS-1 1 14 अक्टू॰ 2026');
+    expect(n.body).toBe(
+      'HI VS-1:\n1. HI-income-cert: HI-expired HI-upload-current (14 अक्टू॰ 2026)',
+    );
   });
 
   it('falls back to English as a whole (never a mix) when any piece is missing, and says so', () => {
@@ -229,6 +230,7 @@ describe('deficiency notice (Phase 13C)', () => {
     const n = renderDeficiencyNotice([...rows('en', 'EN'), ...partialHi], 'hi', 'VS-1', items);
     expect(n).toMatchObject({ locale: 'en', requested_locale: 'hi', fell_back: true });
     expect(n.body).not.toContain('HI');
+    expect(n.subject).toContain('14 Oct 2026');
     const sat = renderDeficiencyNotice(rows('en', 'EN'), 'sat', 'VS-1', items);
     expect(sat).toMatchObject({ locale: 'en', requested_locale: 'sat', fell_back: true });
   });
@@ -240,7 +242,9 @@ describe('deficiency notice (Phase 13C)', () => {
   });
 
   it('dates are shown in India Standard Time', () => {
-    expect(noticeDate('2026-10-13T20:00:00.000Z')).toBe('2026-10-14');
+    const late = [{ ...items[0], deadline_at: '2026-10-13T20:00:00.000Z' }];
+    const n = renderDeficiencyNotice(rows('en', 'EN'), 'en', 'VS-1', late);
+    expect(n.subject).toBe('EN VS-1 1 14 Oct 2026');
   });
 });
 
