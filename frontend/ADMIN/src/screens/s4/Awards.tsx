@@ -22,7 +22,7 @@ import {
   type StatusTone,
 } from "../../shared";
 import { downloadCsv } from "../officer/common";
-import { conflictReason, eachLimited, nearbyYears } from "./common";
+import { conflictReason, eachLimited, nearbyYears, plainCode } from "./common";
 
 const STEP_COUNT = 5;
 const SEL_TONE: Record<string, StatusTone> = { PROVISIONAL: "amber", CONFIRMED: "green", WAITLISTED: "blue", WITHDRAWN: "grey" };
@@ -35,6 +35,14 @@ const PAY_TONE: Record<string, StatusTone> = {
   REFUNDED: "grey",
   HELD_BY_FRAUD_REVIEW: "red",
 };
+
+/** Today's date in India, as the API compares it with an instalment's date. */
+const todayInIndia = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+const isDue = (d: Disbursement) => !!d.scheduled_date && d.scheduled_date.slice(0, 10) <= todayInIndia();
+/** Never sent, or refused by the bank: both can be sent (again) once due. */
+const isUnpaid = (d: Disbursement) => d.status === "PENDING" || d.status === "FAILED";
+/** The one instalment to send next for a student: the earliest that is due. */
+const nextDue = (all: Disbursement[]) => all.filter((d) => isUnpaid(d) && isDue(d)).sort((a, b) => a.installment_no - b.installment_no)[0];
 
 interface Outcome {
   done: number;
@@ -147,7 +155,7 @@ export default function AwardsScreen() {
           {step === 0 && <RunStep scheme={scheme} year={year} data={data} ministry={ministry} onDone={reload} />}
           {step === 1 && <MeritStep data={data} list={list} />}
           {step === 2 && <SanctionStep data={data} list={list} ministry={ministry} onDone={reload} />}
-          {(step === 3 || step === 4) && <PaymentSteps key={`${scheme}-${year}-${data.total}`} data={data} ministry={ministry} which={step === 3 ? "pay" : "status"} onDone={reload} />}
+          {(step === 3 || step === 4) && <PaymentSteps key={`${scheme}-${year}-${data.total}-${step}`} data={data} ministry={ministry} which={step === 3 ? "pay" : "status"} onDone={reload} />}
           <div className="o3-two">
             <Notice tone="amber" title={t("aw.hold.title")}>
               {t("aw.hold.text")} <Link to="/applications?held=true">{t("aw.hold.link")}</Link>
@@ -416,16 +424,18 @@ function PaymentSteps({ data, ministry, which, onDone }: { data: SelectionPage; 
     const d = byApp[r.application_id];
     return Array.isArray(d) ? d.map((x) => ({ row: r, d: x })) : [];
   });
-  const nextPending = confirmed
+  const nextPayable = confirmed
     .map((r) => {
       const d = byApp[r.application_id];
       if (!Array.isArray(d)) return null;
-      const p = d.filter((x) => x.status === "PENDING").sort((a, b) => a.installment_no - b.installment_no)[0];
+      const p = nextDue(d);
       return p ? { row: r, d: p } : null;
     })
     .filter((x): x is { row: SelectionRow; d: Disbursement } => !!x);
   const unscheduled = confirmed.filter((r) => Array.isArray(byApp[r.application_id]) && (byApp[r.application_id] as Disbursement[]).length === 0);
   const processing = instalments.filter((x) => x.d.status === "PROCESSING");
+  const retries = nextPayable.filter((x) => x.d.status === "FAILED").length;
+  const nextDate = instalments.filter((x) => isUnpaid(x.d) && !isDue(x.d) && x.d.scheduled_date).map((x) => x.d.scheduled_date as string).sort()[0];
 
   const pay = async () => {
     const made = await eachLimited(unscheduled, 3, async (r) => {
@@ -438,8 +448,8 @@ function PaymentSteps({ data, ministry, which, onDone }: { data: SelectionPage; 
     });
     const stateHandled = made.filter((x) => x.ok && x.value?.disbursement_status === "HANDLED_BY_STATE_DBT").length;
     const fresh = await eachLimited(unscheduled, 4, (r) => ep.listDisbursements(r.application_id));
-    const firsts = fresh.flatMap((x) => (x.ok ? (x.value as Disbursement[]).filter((d) => d.status === "PENDING").sort((a, b) => a.installment_no - b.installment_no).slice(0, 1).map((d) => ({ row: x.item, d })) : []));
-    const targets = [...nextPending, ...firsts];
+    const firsts = fresh.flatMap((x) => (x.ok ? [nextDue(x.value as Disbursement[])].filter((d) => !!d).map((d) => ({ row: x.item, d })) : []));
+    const targets = [...nextPayable, ...firsts];
     const res = await eachLimited(targets, 3, async (x) => {
       try {
         await ep.initiateDisbursement(x.d.id);
@@ -470,7 +480,7 @@ function PaymentSteps({ data, ministry, which, onDone }: { data: SelectionPage; 
   };
   const exportCsv = () =>
     downloadCsv(`payments-${data.scheme}-${data.academic_year}.csv`, [t("o.col.number"), t("aw.col.instalment"), t("aw.col.amount"), t("aw.col.scheduled"), t("aw.col.payStatus"), t("aw.col.reference"), t("aw.col.paidOn")], instalments.map(({ row, d }) => [row.application_no, String(d.installment_no), String(d.amount), d.scheduled_date ? formatDate(d.scheduled_date) : "", tk(`aw.pay.${d.status}`, d.status), d.transaction_reference ?? "", d.disbursed_at ? formatDate(d.disbursed_at) : ""]));
-  const payCount = nextPending.length + unscheduled.length;
+  const payCount = nextPayable.length + unscheduled.length;
 
   return (
     <section className="vs-card o3-step">
@@ -498,7 +508,9 @@ function PaymentSteps({ data, ministry, which, onDone }: { data: SelectionPage; 
       {!ministry ? (
         <WhyLine>{t("aw.onlyMinistry")}</WhyLine>
       ) : which === "pay" && payCount === 0 ? (
-        <WhyLine>{t("aw.pay.nothing")}</WhyLine>
+        <WhyLine>{nextDate ? t("aw.pay.notDue", { date: formatDate(nextDate) }) : t("aw.pay.nothing")}</WhyLine>
+      ) : which === "pay" && retries > 0 ? (
+        <WhyLine tone="amber">{t("aw.pay.retries", { n: retries })}</WhyLine>
       ) : which === "status" && processing.length === 0 ? (
         <WhyLine>{t("aw.status.nothing")}</WhyLine>
       ) : null}
@@ -535,7 +547,7 @@ function PaymentSteps({ data, ministry, which, onDone }: { data: SelectionPage; 
                   <td data-label={t("aw.col.payStatus")}>
                     <div>
                       <StatusBadge tone={PAY_TONE[d.status] ?? "grey"} label={tk(`aw.pay.${d.status}`, d.status)} />
-                      <span className="o3-sub">{tk(`aw.payWhy.${d.status}`, "")}</span>
+                      <span className="o3-sub">{payWhy(d, i18n)}</span>
                     </div>
                   </td>
                   <td data-label={t("aw.col.reference")}>{d.transaction_reference ?? t("o.none")}</td>
@@ -557,6 +569,17 @@ function PaymentSteps({ data, ministry, which, onDone }: { data: SelectionPage; 
       </ConfirmDialog>
     </section>
   );
+}
+
+/** One line under a payment status: what it means now, with the bank's reason for a refusal. */
+function payWhy(d: Disbursement, i18n: I18n): string {
+  const { t, tk } = i18n;
+  if (d.status === "FAILED") {
+    const why = d.failure_reason ? tk(`payFail.${d.failure_reason}`, plainCode(d.failure_reason)) : t("payFail.unknown");
+    return `${why} ${t("aw.payWhy.FAILED")}`;
+  }
+  if (d.status === "PENDING" && !isDue(d)) return t("aw.payWhy.notDue");
+  return tk(`aw.payWhy.${d.status}`, "");
 }
 
 function OutcomeNotice({ result, okKey }: { result: Outcome; okKey: "aw.sanction.result" | "aw.pay.result" | "aw.status.result" }) {

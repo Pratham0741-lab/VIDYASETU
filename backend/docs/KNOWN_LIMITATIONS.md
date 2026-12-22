@@ -52,6 +52,13 @@ idempotency key. Recorded in Phase 10, **deliberately not fixed in Phase 11**
 reference), or an outbox, plus a reconciliation job that looks up PFMS by
 idempotency key for any `SUBMITTING` row.
 
+**Update (2026-12-22).** `initiate` now locks the instalment row first, so two
+requests for one instalment take turns and only one is sent. An instalment the
+bank refused (`FAILED`) can be initiated again, and no instalment before its
+`scheduled_date` (`409 instalment_not_due`). A retry sends the same
+`disbursement_id`. The mock accepts that; a real PFMS may treat the same key as
+the refused payment, so the real adapter needs a key per attempt.
+
 ### M6 - Fuzzy identity matching is uncalibrated (Phase 11)
 
 `FUZZY_IDENTITY_MATCH` scores (name + date of birth + district) were set
@@ -688,6 +695,13 @@ for a list-managed run, confirm is refused until the final list is
 published and for any row the final list did not select (so by then the
 window has closed and the override is moot). Runs without a list (before
 13E) confirm as before.
+
+**Fixed (2026-12-22).** The override was not moot: confirm still counted
+`OBJECTION_WINDOW_DAYS` from the run, so after an early close it was refused
+with `409 objection_window_open` until those days had passed. Confirm now uses
+the list's own window (`effectiveWindowClosesAt`). A reason sent after the
+window closed is ignored and the row is not marked as an override. Who
+confirms is unchanged.
 
 ### M34 - The selection override reason has a 1-character minimum (Phase 13B; RESOLVED in Phase 13C)
 

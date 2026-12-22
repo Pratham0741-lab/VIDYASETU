@@ -13,7 +13,7 @@ import { EligibilityService } from '../schemes/eligibility.service';
 import { StorageService } from '../storage/storage.service';
 import { canonicalJson, contentHash } from './canonical';
 import { computeEntitlement } from './entitlement';
-import { objectionWindowClosesAt } from './policies';
+import { effectiveWindowClosesAt } from './policies';
 import { listForRun } from '../selection-lists/list-lookup';
 import {
   AuditChainRef,
@@ -71,8 +71,9 @@ export class SanctionService {
 
   /**
    * PROVISIONAL -> CONFIRMED (MINISTRY_OFFICER). Refused while the objection
-   * window (OBJECTION_WINDOW_DAYS after the run) is open, unless the officer
-   * overrides it with a reason - recorded on the row and so in the audit log.
+   * window is open (the selection list's window, or OBJECTION_WINDOW_DAYS
+   * after a run without a list), unless the officer overrides it with a
+   * reason - recorded on the row and so in the audit log.
    */
   async confirm(actor: Actor, selectionId: string, overrideReason: string | undefined) {
     const officerId = requireOfficer(actor);
@@ -107,7 +108,8 @@ export class SanctionService {
       });
     }
     const now = new Date();
-    const closesAt = objectionWindowClosesAt(
+    const closesAt = effectiveWindowClosesAt(
+      list,
       s.created_at,
       this.config.postSelection.objectionWindowDays,
     );
