@@ -167,6 +167,15 @@ export default function ApplyWizardScreen() {
 
   // Load the institution list, the eligibility of every scheme for this profile, and any open draft.
   useEffect(() => {
+    // Sending the form changes the address (?new=1 becomes ?app=...): keep the page that asks for the documents.
+    if (created && !startNew) return;
+    if (startNew) setCreated(null);
+    const sentBefore = params.get("app");
+    if (sentBefore) {
+      // The page was reloaded after sending: the documents page has the same checklist.
+      void navigate(`/documents?app=${encodeURIComponent(sentBefore)}`, { replace: true });
+      return;
+    }
     let live = true;
     (async () => {
       try {

@@ -182,7 +182,7 @@ function ListActions({ list, approvals, committee, ministry, onChanged }: { list
   if (ministry && s === "PROVISIONAL_PUBLISHED") buttons.push(<Action key="close" variant="primary" disabled={runner.busy || windowOpen} title={windowOpen ? t("selection.windowStillOpen") : undefined} onClick={() => act(t("selection.closed"), () => ep.closeWindow(list.id), t("selection.confirmClose"))}>{t("selection.closeWindow")}</Action>);
   if (ministry && s === "OBJECTION_WINDOW_CLOSED") buttons.push(<Action key="final" variant="primary" disabled={runner.busy} onClick={() => act(t("selection.publishedFinal"), () => ep.publishFinal(list.id), t("selection.confirmFinal"))}>{t("selection.publishFinal")}</Action>);
 
-  if (buttons.length === 0) return <div className="formula-note"><Icon name="lock" size={16} /><span>{s === "FINAL_PUBLISHED" ? t("selection.frozen") : t("selection.noActions")}</span></div>;
+  if (buttons.length === 0) return <>{done && <Note tone="success" title={done} />}<div className="formula-note"><Icon name="lock" size={16} /><span>{s === "FINAL_PUBLISHED" ? t("selection.frozen") : t("selection.noActions")}</span></div></>;
   const reasonField = committee && (s === "DRAFT" || s === "PROVISIONAL_PUBLISHED");
   return <div className="list-actions">
     {reasonField && <ReasonField label={s === "DRAFT" ? t("selection.approveReason") : t("selection.closeReason")} value={reason} onChange={setReason} optional={s === "DRAFT"} />}
