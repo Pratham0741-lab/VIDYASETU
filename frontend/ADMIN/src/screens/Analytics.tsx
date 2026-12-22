@@ -5,7 +5,7 @@ import type { AnalyticsView } from "../api/responses";
 import { useAuth } from "../auth/AuthProvider";
 import { can } from "../auth/permissions";
 import { useI18n, type I18n, type MessageKey } from "../i18n";
-import { Action, ErrorNote, Loading, Note, useRunner } from "../ui";
+import { Action, ErrorNote, Loading, Note, useRunner, StackTable } from "../ui";
 import { defaultWindow } from "./Fraud";
 
 type View = ep.AnalyticsName | "fairness";
@@ -35,8 +35,8 @@ function Section({ name, value, i18n }: { name: string; value: unknown; i18n: I1
   if (isRowArray(value)) {
     const cols = [...new Set(value.flatMap((r) => Object.keys(r)))].filter((c) => !value.every((r) => r[c] !== null && typeof r[c] === "object"));
     return <div className="analytics-section"><div className="form-section-title">{heading(name)}</div>
-      {value.length === 0 ? <div className="muted">{i18n.t("analytics.noRows")}</div> : <table><thead><tr>{cols.map((c) => <th key={c}>{heading(c)}</th>)}</tr></thead>
-        <tbody>{value.map((r, k) => <tr key={k}>{cols.map((c) => <td key={c}>{cell(i18n, r[c])}</td>)}</tr>)}</tbody></table>}
+      {value.length === 0 ? <div className="muted">{i18n.t("analytics.noRows")}</div> : <StackTable><thead><tr>{cols.map((c) => <th key={c}>{heading(c)}</th>)}</tr></thead>
+        <tbody>{value.map((r, k) => <tr key={k}>{cols.map((c) => <td key={c}>{cell(i18n, r[c])}</td>)}</tr>)}</tbody></StackTable>}
     </div>;
   }
   if (Array.isArray(value)) {

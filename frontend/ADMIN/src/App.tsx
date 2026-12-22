@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { can, modulesFor, type Permission } from "./auth/permissions";
 import { I18nProvider, useI18n } from "./i18n";
 import AppShell from "./layout";
+import { PageAccess } from "./shared";
 import LoginScreen from "./screens/Login";
 import AnalyticsScreen from "./screens/Analytics";
 import AuditInspector from "./screens/Audit";
@@ -62,11 +63,18 @@ function AnonymousOnly({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Tab titles, focus after a page change, and invalid-field marks (shared). */
+function PageAccessTexts() {
+  const { t } = useI18n();
+  return <PageAccess siteName={t("shell.siteName")} />;
+}
+
 export default function App() {
   return (
     <I18nProvider>
       <AuthProvider>
         <BrowserRouter>
+          <PageAccessTexts />
           <Routes>
             <Route path="login" element={<AnonymousOnly><LoginScreen /></AnonymousOnly>} />
             <Route element={<RequireAuth><AppShell /></RequireAuth>}>

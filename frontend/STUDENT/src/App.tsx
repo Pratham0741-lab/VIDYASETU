@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { I18nProvider, useI18n } from "./i18n";
 import { PublicLayout, StudentLayout } from "./portal";
+import { PageAccess } from "./shared";
 import ConsentScreen from "./screens/Consent";
 import DeficiencyScreen from "./screens/Deficiencies";
 import LoginScreen from "./screens/Login";
@@ -47,11 +48,18 @@ function AnonymousOnly({ children, next = "/dashboard" }: { children: ReactNode;
   return <>{children}</>;
 }
 
+/** Tab titles, focus after a page change, and invalid-field marks (shared). */
+function PageAccessTexts() {
+  const { t } = useI18n();
+  return <PageAccess siteName={t("shell.siteName")} />;
+}
+
 export default function App() {
   return (
     <I18nProvider>
       <AuthProvider>
         <BrowserRouter>
+          <PageAccessTexts />
           <Routes>
             {/* UI redesign, Stage 1: public pages (no tabs). */}
             <Route element={<PublicLayout />}>

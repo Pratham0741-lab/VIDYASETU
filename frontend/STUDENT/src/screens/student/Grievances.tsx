@@ -66,6 +66,7 @@ export default function GrievancesScreen() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
+    if (needsPayment || tooShort) document.getElementById(needsPayment ? "gr-pay" : "gr-text")?.focus();
     if (!appId || tooShort || needsPayment) return;
     setConfirming(true);
   };
@@ -153,7 +154,7 @@ export default function GrievancesScreen() {
                 {subject === "DISBURSEMENT" && (
                   <div className="vs-field">
                     <label htmlFor="gr-pay">{t("griev.payment")}</label>
-                    <select id="gr-pay" value={paymentId} aria-invalid={touched && needsPayment} onChange={(e) => setPaymentId(e.target.value)}>
+                    <select id="gr-pay" value={paymentId} aria-invalid={touched && needsPayment} aria-describedby={touched && needsPayment ? "gr-pay-error" : undefined} onChange={(e) => setPaymentId(e.target.value)}>
                       <option value="">{t("apply2.choose")}</option>
                       {payments.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -161,6 +162,11 @@ export default function GrievancesScreen() {
                         </option>
                       ))}
                     </select>
+                    {payments.length > 0 && touched && needsPayment && (
+                      <p id="gr-pay-error" className="vs-field-error" role="alert">
+                        {t("griev.paymentNeeded")}
+                      </p>
+                    )}
                     {payments.length === 0 && <p className="vs-field-hint">{t("griev.noPayments")}</p>}
                   </div>
                 )}

@@ -125,7 +125,7 @@ export default function RegisterScreen() {
                 </select>
               </label>
               <label>{t("field.gender")}<span>{t("common.optional")}</span>
-                <select value={form.gender} onChange={(e) => set("gender", e.target.value as Form["gender"])}>
+                <select autoComplete="sex" value={form.gender} onChange={(e) => set("gender", e.target.value as Form["gender"])}>
                   <option value="">{t("common.notStated")}</option>
                   <option value="FEMALE">{t("gender.FEMALE")}</option>
                   <option value="MALE">{t("gender.MALE")}</option>
@@ -134,38 +134,38 @@ export default function RegisterScreen() {
               </label>
             </div>
             <div className="field-row">
-              <label>{t("field.dob")}<span>{t("common.optional")}</span><input type="date" value={form.dob} onChange={(e) => set("dob", e.target.value)} /></label>
+              <label>{t("field.dob")}<span>{t("common.optional")}</span><input type="date" autoComplete="bday" value={form.dob} onChange={(e) => set("dob", e.target.value)} /></label>
               <label>{t("field.phone")}<span>{t("common.optional")}</span><input type="tel" inputMode="numeric" autoComplete="tel" value={form.phone} onChange={(e) => set("phone", e.target.value.replace(/[^\d+]/g, ""))} /></label>
             </div>
             <div className="field-row">
               <label>{t("field.domicileState")}
-                <select required value={form.domicile_state} onChange={(e) => setForm((f) => ({ ...f, domicile_state: e.target.value, domicile_district: "" }))}>
+                <select required autoComplete="address-level1" value={form.domicile_state} onChange={(e) => setForm((f) => ({ ...f, domicile_state: e.target.value, domicile_district: "" }))}>
                   {STATES.length > 1 && <option value="">{t("field.chooseState")}</option>}
                   {STATES.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </label>
               <label>{t("field.domicileDistrict")}<span>{t("field.districtHint")}</span>
-                <select required value={form.domicile_district} onChange={(e) => set("domicile_district", e.target.value)}>
+                <select required autoComplete="address-level2" value={form.domicile_district} onChange={(e) => set("domicile_district", e.target.value)}>
                   <option value="">{t("field.chooseDistrict")}</option>
                   {(DISTRICTS_BY_STATE[form.domicile_state] ?? []).map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
               </label>
             </div>
             <div className="field-row">
-              <label>{t("field.annualIncome")}<input required inputMode="numeric" value={form.annual_income} onChange={(e) => set("annual_income", e.target.value.replace(/\D/g, ""))} /></label>
-              <label>{t("field.casteCert")}<input required value={form.caste_cert_number} onChange={(e) => set("caste_cert_number", e.target.value)} /></label>
+              <label>{t("field.annualIncome")}<input required autoComplete="off" inputMode="numeric" value={form.annual_income} onChange={(e) => set("annual_income", e.target.value.replace(/\D/g, ""))} /></label>
+              <label>{t("field.casteCert")}<input required autoComplete="off" value={form.caste_cert_number} onChange={(e) => set("caste_cert_number", e.target.value)} /></label>
             </div>
             <div className="field-row">
               <label htmlFor="reg-ifsc">{t("field.ifsc")}
                 <input id="reg-ifsc" required autoComplete="off" spellCheck={false} maxLength={11} value={form.ifsc}
                   aria-invalid={touched.ifsc && ifscBad} aria-describedby={touched.ifsc && ifscBad ? "reg-ifsc-error" : "reg-ifsc-hint"}
-                  onChange={(e) => set("ifsc", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} onBlur={() => setTouched((x) => ({ ...x, ifsc: true }))} />
+                  onChange={(e) => set("ifsc", e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} onInvalid={() => setTouched((x) => ({ ...x, ifsc: true }))} onBlur={() => setTouched((x) => ({ ...x, ifsc: true }))} />
                 {touched.ifsc && ifscBad ? <span className="field-error" id="reg-ifsc-error">{t("field.ifscError")}</span> : <span className="hint" id="reg-ifsc-hint">{t("field.ifscHint")}</span>}
               </label>
               <label htmlFor="reg-account">{t("field.accountNumber")}
                 <input id="reg-account" required autoComplete="off" inputMode="numeric" maxLength={18} value={form.account_number}
                   aria-invalid={touched.account && accountBad} aria-describedby={touched.account && accountBad ? "reg-account-error" : "reg-account-hint"}
-                  onChange={(e) => set("account_number", e.target.value.replace(/\D/g, ""))} onBlur={() => setTouched((x) => ({ ...x, account: true }))} />
+                  onChange={(e) => set("account_number", e.target.value.replace(/\D/g, ""))} onInvalid={() => setTouched((x) => ({ ...x, account: true }))} onBlur={() => setTouched((x) => ({ ...x, account: true }))} />
                 {touched.account && accountBad ? <span className="field-error" id="reg-account-error">{t("field.accountNumberError")}</span> : <span className="hint" id="reg-account-hint">{t("field.accountNumberHint")}</span>}
               </label>
             </div>

@@ -702,7 +702,8 @@ tbody tr:hover { background: var(--slate-50); }
 .fraud-screen > .table-card {
   background-color: rgb(232, 240, 237);
 }
-.fraud-screen > .table-card > .table-toolbar {
+.fraud-screen > .table-card > .table-toolbar,
+.fraud-screen > .decision-card > .table-toolbar {
   background-color: rgb(16, 76, 74);
 }
 .fraud-screen table th {
@@ -995,9 +996,57 @@ button.action:disabled { opacity: .5; cursor: not-allowed; }
 .num, .case-strip strong, .metric-main strong, .allocation-summary strong, .audit-stat strong, .kv-grid strong, .integrity-meta strong, .big-total, .quota-count strong, .total-ring strong, .confidence-ring, .rank-number, .risk-score, .sandbox-stats b, .page-number, .badge { font-variant-numeric: tabular-nums; }
 
 /* UI redesign, Stage 1: the existing module screens sit inside the shared
-   shell's content column. They are still desktop-width designs (Stage 3
-   redesigns them), so they scroll inside this box instead of the page. */
-.officer-content { min-width: 0; overflow-x: auto; }
-.officer-content .screen { min-width: 960px; }
+   shell's content column. They were drawn for a wide desktop; the rules below
+   let every row wrap, stack or shrink so nothing is cut off, down to 320px. */
+.officer-content { min-width: 0; }
+.officer-content .screen { min-width: 0; }
+.table-box { position: relative; max-width: 100%; overflow-x: auto; }
+.table-box:focus-visible { outline: 3px solid var(--blue-600); outline-offset: -3px; }
+.screen .page-header, .screen .header-actions, .screen .table-toolbar, .screen .table-tools, .screen .section-heading, .screen .decision-row, .screen .item-row, .screen .add-doc-row, .screen .extraction-head, .screen .case-nav, .screen .form-section-title { flex-wrap: wrap; }
+.screen .table-toolbar, .screen .extraction-head, .screen .table-footer, .screen .audit-foot { gap: 10px; }
+.screen .page-header > div, .screen .table-toolbar > div, .screen .section-heading > div, .screen .extraction-head > div, .screen .form-control, .screen .field-wrap { min-width: 0; }
+.screen .page-title, .screen .scheme-page-title, .screen .section-title, .screen .field, .screen .form-control, .screen td, .screen .mono { overflow-wrap: anywhere; }
+.screen .form-control input, .screen .form-control select, .screen .form-control textarea, .screen .filter-pill select { min-width: 0; max-width: 100%; }
+.screen .fields-grid, .screen .compare-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+.screen .field { height: auto; min-height: 34px; }
+.screen .table-footer, .screen .audit-foot { height: auto; min-height: 48px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; }
+.scrutiny-screen .extraction-head { width: auto; height: auto; min-height: 70px; }
+
+/* Beside the left column there is not room for two panels side by side. */
+@media (max-width: 1250px) {
+  .screen th, .screen td { padding-left: 8px; padding-right: 8px; }
+  .screen .ranking-layout, .screen .review-grid, .screen .studio-grid { grid-template-columns: minmax(0, 1fr); }
+  .screen .review-grid { height: auto; min-height: 0; }
+  .screen .viewer-body { height: auto; }
+  .screen .metric-grid, .screen .audit-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+  .screen .allocation-summary { grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); row-gap: 12px; }
+  .screen .case-strip { grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); row-gap: 10px; }
+  .screen .case-strip > div, .screen .allocation-summary > div { padding: 0 10px; border-right: 0; }
+  .screen .case-nav { grid-column: 1 / -1; justify-content: flex-start; }
+  .screen .committee-module, .screen .integrity-banner { flex-wrap: wrap; }
+  .screen .committee-copy { flex: 1 1 200px; width: auto; }
+  .screen .override-form { flex: 1 1 100%; min-width: 0; }
+  .screen .integrity-meta { flex: 1 1 100%; flex-wrap: wrap; padding-left: 0; border-left: 0; }
+  .screen .quota-name, .selection-screen .quota-breakdown .quota-row:first-child .quota-name small { width: auto; }
+}
+@media (max-width: 640px) {
+  .screen .badge { white-space: normal; }
+  .screen .action { width: auto; max-width: 100%; }
+  .screen .filter-pill { height: auto; min-height: 32px; max-width: 100%; flex-wrap: wrap; }
+  .screen .slot-item, .screen .document-item, .screen .rule-head { flex-wrap: wrap; }
+  .screen .version-chips { max-width: 100%; justify-content: flex-start; }
+  .screen .logic-row, .screen .income-row, .screen .rule-params { grid-template-columns: minmax(0, 1fr); }
+  .screen .logic-row, .screen .income-row, .screen .rule-params, .screen .rule-expr, .screen .rule-docs { margin-left: 0; }
+  /* Tables become cards: two values to a line, each under its own heading. */
+  .table-box table, .table-box tbody { display: block; width: 100%; }
+  .table-box thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+  .table-box tbody tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 125px), 1fr)); gap: 10px 14px; padding: 12px 14px; border-bottom: 1px solid var(--slate-300); }
+  .table-box tbody td { display: block; height: auto; padding: 0; border: 0; }
+  .table-box tbody td[colspan] { grid-column: 1 / -1; }
+  .table-box tbody td::before { content: attr(data-label); display: block; margin-bottom: 3px; font-size: var(--fs-xs); font-weight: 600; color: var(--slate-600); }
+  .table-box tbody td[data-label=""]::before { display: none; }
+  .table-box tbody tr.row-active { background: var(--blue-100); }
+  .audit-screen .chain-link { display: none; }
+}
 /* Officer screens hold wide work queues: a wider page than the student portal. */
 .vs-root { --vs-container: 1480px; }

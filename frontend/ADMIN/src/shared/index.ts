@@ -5,6 +5,7 @@ export * from "./DataTable";
 export * from "./explain";
 export * from "./icons";
 export * from "./Logo";
+export * from "./PageAccess";
 export * from "./shell";
 export * from "./strings";
 export * from "./text";

@@ -21,7 +21,7 @@ import ScanViewer from "./ScanViewer";
 import HistoryTimeline from "./HistoryTimeline";
 import { can } from "../auth/permissions";
 import { useI18n, type I18n, type MessageKey } from "../i18n";
-import { Action, Badge, ErrorNote, Field, Icon, Loading, Note, ReasonField, reasonOk, shortId, useRunner, type Tone } from "../ui";
+import { Action, Badge, ErrorNote, Field, Icon, Loading, Note, ReasonField, reasonOk, shortId, useRunner, StackTable, type Tone } from "../ui";
 
 // ------------------------------------------------------------ helpers
 export function stageLabel(i18n: I18n, stage: string): string {
@@ -161,14 +161,14 @@ export default function ScrutinyWorkspace() {
           </label>
         </div>
       </div>
-      {loader.busy && !queue ? <Loading /> : <table>
+      {loader.busy && !queue ? <Loading /> : <StackTable>
         <thead><tr>{canAct && <th><span className="vs-sr-only">{t("o.col.select")}</span></th>}<th>{t("scrutiny.colApp")}</th><th>{t("scrutiny.colInstitution")}</th><th>{t("scrutiny.colStage")}</th><th>{t("scrutiny.colPriority")}</th><th>{t("scrutiny.colDue")}</th><th>{t("scrutiny.colFlags")}</th><th><span className="vs-sr-only">{t("o.col.actions")}</span></th></tr></thead>
         <tbody>
           {rows.map((r) => <QueueRow key={r.id} row={r} selectable={canAct} checked={checked.includes(r.id)} active={r.id === selectedId}
             onCheck={(on) => setChecked((c) => (on ? [...c, r.id].slice(0, 25) : c.filter((x) => x !== r.id)))} onOpen={() => setParam("app", r.id)} />)}
           {rows.length === 0 && <tr><td colSpan={8} className="muted">{t("scrutiny.empty")}</td></tr>}
         </tbody>
-      </table>}
+      </StackTable>}
       <div className="table-footer"><span>{t("scrutiny.showing", { n: rows.length })}</span><span>{canAct ? t("bulk.selectHint") : ""}</span></div>
     </section>
 
@@ -205,7 +205,7 @@ function UnassignedPanel({ items, onOpen }: { items: UnassignedItem[]; onOpen: (
   const { t, formatDate } = i18n;
   return <section className="card table-card">
     <div className="table-toolbar"><div><div className="section-title">{t("unassigned.title")} <Badge tone="warning">{items.length}</Badge></div><div className="section-description">{t("unassigned.note")}</div></div></div>
-    <table>
+    <StackTable>
       <thead><tr><th>{t("scrutiny.colApp")}</th><th>{t("unassigned.colDistrict")}</th><th>{t("scrutiny.colStage")}</th><th>{t("unassigned.colSince")}</th><th><span className="vs-sr-only">{t("o.col.actions")}</span></th></tr></thead>
       <tbody>{items.map((a) => <tr key={a.id}>
         <td><strong>{a.application_no}</strong></td>
@@ -214,7 +214,7 @@ function UnassignedPanel({ items, onOpen }: { items: UnassignedItem[]; onOpen: (
         <td>{a.submitted_at ? formatDate(a.submitted_at, true) : "–"}</td>
         <td><Action variant="ghost" onClick={() => onOpen(a.id)}>{t("scrutiny.open")} <Icon name="arrow" size={14} /></Action></td>
       </tr>)}</tbody>
-    </table>
+    </StackTable>
   </section>;
 }
 
@@ -343,11 +343,11 @@ function Extraction({ doc, canAct, onChanged }: { doc: DocumentView; canAct: boo
       </div></div>
     ))}
     {checks.length > 0 && <div className="form-section"><div className="form-section-title">{t("scrutiny.rules")} <Badge tone={doc.verification?.result === "VERIFIED" ? "success" : doc.verification?.result === "FLAGGED" ? "danger" : "warning"}>{i18n.tk(`verification.${doc.verification?.result}`, doc.verification?.result ?? "")}</Badge></div>
-      <div className="table-wrap"><table><thead><tr><th>{t("scrutiny.ruleCol")}</th><th>{t("scrutiny.ruleResult")}</th><th>{t("scrutiny.ruleDoc")}</th><th>{t("scrutiny.ruleApp")}</th></tr></thead>
+      <div className="table-wrap"><StackTable><thead><tr><th>{t("scrutiny.ruleCol")}</th><th>{t("scrutiny.ruleResult")}</th><th>{t("scrutiny.ruleDoc")}</th><th>{t("scrutiny.ruleApp")}</th></tr></thead>
         <tbody>{checks.map((c) => <tr key={c.rule}>
           <td>{i18n.tk(`docRule.${c.rule}`, c.rule)}{c.mandatory ? "" : <span className="muted"> · {t("scrutiny.ruleOptional")}</span>}</td>
           <td><Badge tone={c.status === "PASS" ? "success" : c.status === "FAIL" ? "danger" : c.status === "SKIPPED" ? "neutral" : "warning"}>{i18n.tk(`ruleStatus.${c.status}`, c.status)}</Badge></td>
-          <td className="num">{ruleValue(c.extracted)}</td><td className="num">{ruleValue(c.expected)}</td></tr>)}</tbody></table></div>
+          <td className="num">{ruleValue(c.extracted)}</td><td className="num">{ruleValue(c.expected)}</td></tr>)}</tbody></StackTable></div>
     </div>}
     <div className="form-section"><div className="form-section-title">{t("scrutiny.fields")}</div>
       <div className="fields-grid">
@@ -459,8 +459,8 @@ function DecisionPanel({ app, docs, onChanged }: { app: ApplicationDetail; docs:
       <ErrorNote error={runner.error} />
       {preview && <div className="preview">
         <div className="form-section-title">{t("decision.preview", { n: preview.items.length, days: preview.deadline_days })}</div>
-        <table><thead><tr><th>{t("decision.slot")}</th><th>{t("decision.check")}</th><th>{t("decision.problem")}</th><th>{t("decision.deadline")}</th></tr></thead>
-          <tbody>{preview.items.map((it, k) => <tr key={k}><td>{it.document_slot}</td><td>{i18n.tk(`check.${it.check_code}`, it.check_code)}{it.field ? ` · ${it.field}` : ""}</td><td>{i18n.tk(`problem.${it.problem_code.replace("deficiency.problem.", "")}`, it.problem_code)}</td><td>{i18n.formatDate(it.deadline_at)}</td></tr>)}</tbody></table>
+        <StackTable><thead><tr><th>{t("decision.slot")}</th><th>{t("decision.check")}</th><th>{t("decision.problem")}</th><th>{t("decision.deadline")}</th></tr></thead>
+          <tbody>{preview.items.map((it, k) => <tr key={k}><td>{it.document_slot}</td><td>{i18n.tk(`check.${it.check_code}`, it.check_code)}{it.field ? ` · ${it.field}` : ""}</td><td>{i18n.tk(`problem.${it.problem_code.replace("deficiency.problem.", "")}`, it.problem_code)}</td><td>{i18n.formatDate(it.deadline_at)}</td></tr>)}</tbody></StackTable>
       </div>}
       {result && <Note tone="success" title={result} />}
       <div className="decision-row">
@@ -524,11 +524,11 @@ function BulkPanel({ ids, rows, onDone }: { ids: string[]; rows: QueueItem[]; on
       <ErrorNote error={runner.error} />
       {result && <div className="preview">
         <div className="form-section-title">{result.dry_run ? t("bulk.dryResult") : t("bulk.realResult")}: {t("bulk.summary", { requested: result.requested, changed: result.changed, would: result.would_change, none: result.no_change, skipped: result.skipped })}</div>
-        <table><thead><tr><th>{t("scrutiny.colApp")}</th><th>{t("bulk.outcome")}</th><th>{t("bulk.skipReason")}</th><th>{t("bulk.stages")}</th></tr></thead>
+        <StackTable><thead><tr><th>{t("scrutiny.colApp")}</th><th>{t("bulk.outcome")}</th><th>{t("bulk.skipReason")}</th><th>{t("bulk.stages")}</th></tr></thead>
           <tbody>{result.items.map((it) => <tr key={it.application_id}><td><strong>{it.application_no ?? shortId(it.application_id)}</strong></td>
             <td><Badge tone={it.outcome === "SKIPPED" ? "warning" : it.outcome === "NO_CHANGE" ? "neutral" : "success"}>{t(`bulk.outcome.${it.outcome}` as MessageKey)}</Badge></td>
             <td>{it.skip_reason ? i18n.tk(`skip.${it.skip_reason}`, it.skip_reason) : "–"}{it.fraud_flag_ids?.length ? ` (${it.fraud_flag_ids.map(shortId).join(", ")})` : ""}</td>
-            <td>{it.from_stage ? stageLabel(i18n, it.from_stage) : "–"}{it.to_stage ? ` → ${stageLabel(i18n, it.to_stage)}` : ""}</td></tr>)}</tbody></table>
+            <td>{it.from_stage ? stageLabel(i18n, it.from_stage) : "–"}{it.to_stage ? ` → ${stageLabel(i18n, it.to_stage)}` : ""}</td></tr>)}</tbody></StackTable>
       </div>}
       <div className="decision-row">
         <Action icon="eye" disabled={!valid || runner.busy} onClick={() => go(true)}>{t("decision.dryRun")}</Action>

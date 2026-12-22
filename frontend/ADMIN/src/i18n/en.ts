@@ -41,6 +41,7 @@ export const en = {
   "common.loading": "Loading…",
   "common.optional": "optional",
   "common.sampleData": "Sample data",
+  "common.tableScroll": "Table. Scroll sideways to see every column.",
   "common.requestId": "Reference for support: {id}",
   "common.retry": "Try again",
   "common.refresh": "Refresh",
@@ -765,6 +766,7 @@ export const en = {
   "history.action.disburse": "Disbursed",
 
   // UI redesign (Stage 1)
+  "shell.siteName": "VIDYASETU Officer Portal",
   "portal.subtitle": "Officer Portal · Scholarships & Fellowships",
   "tab.dashboard": "Dashboard",
   "tab.applications": "Applications",
