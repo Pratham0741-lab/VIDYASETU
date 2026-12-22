@@ -223,6 +223,11 @@ export default function ApplicationStatusScreen() {
         <Link className="vs-btn vs-btn-secondary vs-btn-sm" to={`/grievances?app=${encodeURIComponent(app.id)}`}>
           {t("status.raiseGrievance")}
         </Link>
+        {(stage === "MINISTRY_APPROVED" || stage === "DISBURSED") && (
+          <Link className="vs-btn vs-btn-secondary vs-btn-sm" to={`/renewal?app=${encodeURIComponent(app.id)}`}>
+            {t("nav.renewalTab")}
+          </Link>
+        )}
       </p>
 
       <ConfirmDialog

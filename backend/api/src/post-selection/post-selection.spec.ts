@@ -7,9 +7,11 @@ import { qrPayload, renderSanctionOrderPdf, SanctionOrderContent } from './sanct
 import { DisbursementService } from './disbursement.service';
 import { SanctionService } from './sanction.service';
 import {
+  academicYearAt,
   effectiveWindowClosesAt,
   grievanceDueAt,
   instalmentIsDue,
+  nextRenewal,
   NOT_RENEWABLE_REASON,
   objectionWindowClosesAt,
   RENEWAL_TENURE_RULES,
@@ -343,6 +345,52 @@ describe('starting an instalment', () => {
     const due = new Date('2027-03-09T00:00:00Z');
     expect(instalmentIsDue(due, new Date('2027-03-08T18:29:59Z'))).toBe(false);
     expect(instalmentIsDue(due, new Date('2027-03-08T18:30:00Z'))).toBe(true);
+  });
+});
+
+describe('the next renewal an applicant can send', () => {
+  const app = { academic_year: '2025-26', course_year: 1 };
+  const now = new Date('2026-12-22T06:00:00Z');
+  const row = (verification_status: string, academic_year: string, to: number | null = null) => ({
+    verification_status,
+    academic_year,
+    year_advanced_to: to,
+  });
+
+  it('is the year after the application, once sanctioned', () => {
+    expect(nextRenewal(app, [], true, now)).toEqual({
+      academic_year: '2026-27',
+      academic_year_number: 2,
+      can_submit: true,
+      blocked_reason: null,
+    });
+    expect(nextRenewal(app, [], false, now).blocked_reason).toBe('NOT_SANCTIONED');
+  });
+
+  it('follows the last approved year, and waits for that year to start', () => {
+    const rows = [row('APPROVED', '2026-27', 2)];
+    expect(nextRenewal(app, rows, true, now)).toMatchObject({
+      academic_year: '2027-28',
+      academic_year_number: 3,
+      can_submit: false,
+      blocked_reason: 'YEAR_NOT_STARTED',
+    });
+    expect(nextRenewal(app, rows, true, new Date('2027-04-02T00:00:00Z')).can_submit).toBe(true);
+  });
+
+  it('is closed while one is open, after a discontinuation, or with no recorded year', () => {
+    const reason = (rows: ReturnType<typeof row>[], a = app as Parameters<typeof nextRenewal>[0]) =>
+      nextRenewal(a, rows, true, now).blocked_reason;
+    expect(reason([row('PENDING', '2026-27')])).toBe('IN_PROGRESS');
+    expect(reason([row('ENDORSED', '2026-27')])).toBe('IN_PROGRESS');
+    expect(reason([row('DISCONTINUED', '2026-27')])).toBe('DISCONTINUED');
+    expect(reason([], { ...app, course_year: null })).toBe('YEAR_NOT_RECORDED');
+  });
+
+  it('the academic year starts on 1 April in India', () => {
+    expect(academicYearAt(new Date('2027-03-31T18:29:59Z'))).toBe('2026-27');
+    expect(academicYearAt(new Date('2027-03-31T18:30:00Z'))).toBe('2027-28');
+    expect(academicYearAt(new Date('2099-06-01T00:00:00Z'))).toBe('2099-00');
   });
 });
 

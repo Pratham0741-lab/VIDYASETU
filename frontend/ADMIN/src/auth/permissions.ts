@@ -46,7 +46,10 @@ export type Permission =
   | 'analytics.core'
   | 'analytics.fairness'
   | 'worklist.unassigned'
-  | 'module.grievances';
+  | 'module.grievances'
+  | 'module.renewals'
+  | 'renewal.endorse'
+  | 'renewal.decide';
 
 const REVIEWERS: AppRole[] = ['MINISTRY_OFFICER', 'STATE_NODAL_OFFICER', 'DISTRICT_NODAL_OFFICER', 'INSTITUTE_NODAL_OFFICER'];
 const LOG_READERS: AppRole[] = ['MINISTRY_OFFICER', 'SUPER_ADMIN', 'STATE_NODAL_OFFICER', 'DISTRICT_NODAL_OFFICER', 'AUDITOR'];
@@ -81,6 +84,10 @@ export const PERMISSIONS: Record<Permission, readonly AppRole[]> = {
   'worklist.unassigned': ['STATE_NODAL_OFFICER', 'MINISTRY_OFFICER'],
   // backend post-selection GrievanceController: GET /grievances, start, resolve (REVIEWER_ROLES)
   'module.grievances': REVIEWERS,
+  // backend post-selection RenewalController: GET /renewals; endorse; continuation-check and decide
+  'module.renewals': REVIEWERS,
+  'renewal.endorse': ['INSTITUTE_NODAL_OFFICER'],
+  'renewal.decide': ['MINISTRY_OFFICER'],
 };
 
 export function can(role: AppRole | null | undefined, permission: Permission): boolean {

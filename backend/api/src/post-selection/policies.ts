@@ -70,3 +70,66 @@ export function instalmentIsDue(scheduledDate: Date, now: Date): boolean {
   const today = new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
   return scheduledDate.toISOString().slice(0, 10) <= today;
 }
+
+/** The academic year a date in India falls in; it starts in April ("2026-27"). */
+export function academicYearAt(now: Date): string {
+  const india = new Date(now.getTime() + IST_OFFSET_MS);
+  const start = india.getUTCMonth() >= 3 ? india.getUTCFullYear() : india.getUTCFullYear() - 1;
+  return yearLabel(start);
+}
+
+const yearLabel = (start: number) => `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
+
+export type RenewalBlock =
+  'DISCONTINUED' | 'IN_PROGRESS' | 'NOT_SANCTIONED' | 'YEAR_NOT_RECORDED' | 'YEAR_NOT_STARTED';
+
+export interface NextRenewal {
+  academic_year: string;
+  academic_year_number: number | null;
+  can_submit: boolean;
+  blocked_reason: RenewalBlock | null;
+}
+
+/**
+ * The renewal an applicant can send next: exactly one year after the last
+ * approved one (else after the application's own year), as approval requires.
+ * It opens when that academic year starts: approval schedules instalments from
+ * the approval date, so an earlier one would pay the year ahead of time.
+ * Advice for the screens; POST /applications/:id/renewals is unchanged.
+ */
+export function nextRenewal(
+  app: { academic_year: string; course_year: number | null },
+  renewals: ReadonlyArray<{
+    verification_status: string;
+    academic_year: string;
+    year_advanced_to: number | null;
+  }>,
+  confirmed: boolean,
+  now: Date,
+): NextRenewal {
+  const approved = renewals
+    .filter((r) => r.verification_status === 'APPROVED')
+    .sort((a, b) => (b.year_advanced_to ?? 0) - (a.year_advanced_to ?? 0))[0];
+  const recorded = approved?.year_advanced_to ?? app.course_year;
+  const start = Number((approved?.academic_year ?? app.academic_year).slice(0, 4)) + 1;
+  const has = (...statuses: string[]) =>
+    renewals.some((r) => statuses.includes(r.verification_status));
+  const academic_year = yearLabel(start);
+  const blocked_reason: RenewalBlock | null = has('DISCONTINUED')
+    ? 'DISCONTINUED'
+    : has('PENDING', 'ENDORSED')
+      ? 'IN_PROGRESS'
+      : !confirmed
+        ? 'NOT_SANCTIONED'
+        : recorded === null
+          ? 'YEAR_NOT_RECORDED'
+          : academic_year > academicYearAt(now)
+            ? 'YEAR_NOT_STARTED'
+            : null;
+  return {
+    academic_year,
+    academic_year_number: recorded === null ? null : recorded + 1,
+    can_submit: blocked_reason === null,
+    blocked_reason,
+  };
+}

@@ -63,6 +63,7 @@ controllers. Roles: `APPLICANT`, `INSTITUTE_NODAL_OFFICER` (INO),
 | sanction-orders | GET | /api/v1/sanction-orders/:id, /:id/pdf | APPLICANT + REVIEWERS |
 | sanction-orders | POST | /api/v1/sanction-orders/verify | all six roles |
 | disbursements | POST | /api/v1/disbursements/:id/initiate, /reconcile | MIN |
+| renewals | GET | /api/v1/renewals | REVIEWERS |
 | renewals | POST | /api/v1/renewals/:id/endorse | INO |
 | renewals | POST | /api/v1/renewals/:id/continuation-check, /decide | MIN |
 | grievances | POST | /api/v1/grievances | APPLICANT |

@@ -36,6 +36,8 @@ import type {
   Me,
   NotificationList,
   RegisterResult,
+  Renewal,
+  RenewalList,
   ResubmitResult,
   SelectionResult,
   TokenPair,
@@ -149,6 +151,11 @@ export const getSelectionResult = (applicationId: string) =>
   api.get<SelectionResult>(`/applications/${enc(applicationId)}/selection-result`);
 export const listDisbursements = (applicationId: string) =>
   api.get<Disbursement[]>(`/applications/${enc(applicationId)}/disbursements`);
+export const listRenewals = (applicationId: string) => api.get<RenewalList>(`/applications/${enc(applicationId)}/renewals`);
+export const submitRenewal = (
+  applicationId: string,
+  dto: { academic_year: string; academic_year_number: number; passed_previous_year: boolean; percentage_obtained?: number; progress_report: string },
+) => api.post<Renewal>(`/applications/${enc(applicationId)}/renewals`, dto);
 export const raiseGrievance = (dto: RaiseGrievanceDto) => api.post<Grievance>('/grievances', dto);
 export const listGrievances = () => api.get<Grievance[]>('/grievances');
 

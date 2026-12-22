@@ -17,6 +17,7 @@ import ApplicationView from "./screens/officer/ApplicationView";
 import UnassignedScreen from "./screens/officer/Unassigned";
 import AwardsScreen from "./screens/s4/Awards";
 import GrievancesScreen from "./screens/s4/Grievances";
+import RenewalsScreen from "./screens/s4/Renewals";
 import AuditActivityScreen from "./screens/s4/AuditActivity";
 import ReportsScreen from "./screens/s4/Reports";
 
@@ -82,6 +83,7 @@ export default function App() {
               <Route path="awards" element={<RequireModule permission="module.selection"><AwardsScreen /></RequireModule>} />
               <Route path="reports" element={<RequireModule permission="analytics.core"><ReportsScreen /></RequireModule>} />
               <Route path="grievances" element={<RequireModule permission="module.grievances"><GrievancesScreen /></RequireModule>} />
+              <Route path="renewals" element={<RequireModule permission="module.renewals"><RenewalsScreen /></RequireModule>} />
               <Route path="studio" element={<RequireModule permission="module.studio"><SchemeStudio /></RequireModule>} />
               <Route path="analytics" element={<RequireModule permission="module.analytics"><AnalyticsScreen /></RequireModule>} />
               <Route path="*" element={<Navigate to="/" replace />} />

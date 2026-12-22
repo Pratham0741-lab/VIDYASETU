@@ -161,7 +161,7 @@ export default function AwardsScreen() {
               {t("aw.hold.text")} <Link to="/applications?held=true">{t("aw.hold.link")}</Link>
             </Notice>
             <Notice tone="blue" title={t("aw.renewal.title")}>
-              {t("aw.renewal.text")}
+              {t("aw.renewal.text")} {can(me?.role, "module.renewals") && <Link to="/renewals">{t("aw.renewal.link")}</Link>}
             </Notice>
           </div>
         </>

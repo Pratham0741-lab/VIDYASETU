@@ -9,7 +9,7 @@ import { evaluateScheme } from '../schemes/eligibility-engine';
 import { EligibilityService } from '../schemes/eligibility.service';
 import { toPersisted } from '../schemes/redaction';
 import { computeEntitlement, readReleaseSchedule, splitAnnualAmount } from './entitlement';
-import { NOT_RENEWABLE_REASON, RENEWAL_TENURE_RULES } from './policies';
+import { nextRenewal, NOT_RENEWABLE_REASON, RENEWAL_TENURE_RULES } from './policies';
 
 export interface SubmitRenewalInput {
   academic_year: string;
@@ -18,6 +18,10 @@ export interface SubmitRenewalInput {
   percentage_obtained?: number;
   progress_report: string;
 }
+
+export const RENEWAL_STATUSES = ['PENDING', 'ENDORSED', 'APPROVED', 'DISCONTINUED'] as const;
+export type RenewalStatus = (typeof RENEWAL_STATUSES)[number];
+const RENEWAL_LIST_LIMIT = 100;
 
 const RENEWAL_SELECT = {
   id: true,
@@ -75,6 +79,8 @@ export class RenewalService {
       select: {
         id: true,
         applicant_id: true,
+        academic_year: true,
+        course_year: true,
         scheme_version_id: true,
         scheme_version: {
           select: { id: true, version_no: true, config: true, scheme: { select: { code: true } } },
@@ -102,7 +108,61 @@ export class RenewalService {
       select: RENEWAL_SELECT,
       orderBy: { academic_year_number: 'asc' },
     });
-    return { application_id: app.id, scheme_code: code, renewals: rows };
+    const confirmed = await this.db.client.selection.count({
+      where: { application_id: app.id, selection_status: 'CONFIRMED' },
+    });
+    return {
+      application_id: app.id,
+      scheme_code: code,
+      renewals: rows,
+      next: nextRenewal(app, rows, confirmed > 0, new Date()),
+    };
+  }
+
+  /** The renewals in the officer's area (RLS), oldest first. Read only. */
+  async listForOfficer(status?: RenewalStatus) {
+    const where = status ? { verification_status: status } : {};
+    const total = await this.db.client.renewal.count({ where });
+    const rows = await this.db.client.renewal.findMany({
+      where,
+      select: {
+        ...RENEWAL_SELECT,
+        parent_application: {
+          select: {
+            application_no: true,
+            academic_year: true,
+            course_year: true,
+            institution_name: true,
+            institution_code: true,
+            jurisdiction_district: true,
+            scheme_version: { select: { scheme: { select: { code: true } } } },
+            renewals: {
+              where: { verification_status: 'APPROVED' },
+              select: { id: true, year_advanced_to: true },
+            },
+          },
+        },
+      },
+      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+      take: RENEWAL_LIST_LIMIT,
+    });
+    return {
+      total,
+      renewals: rows.map(({ parent_application: a, ...r }) => ({
+        ...r,
+        application_no: a.application_no,
+        scheme_code: a.scheme_version.scheme.code,
+        institution_name: a.institution_name,
+        institution_code: a.institution_code,
+        jurisdiction_district: a.jurisdiction_district,
+        // The year an approval must follow (yearAdvance), without this renewal.
+        recorded_year:
+          a.renewals
+            .filter((x) => x.id !== r.id)
+            .reduce<number | null>((max, x) => Math.max(max ?? 0, x.year_advanced_to ?? 0), null) ??
+          a.course_year,
+      })),
+    };
   }
 
   async submit(actor: Actor, applicationId: string, input: SubmitRenewalInput) {

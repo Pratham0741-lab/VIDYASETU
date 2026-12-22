@@ -16,6 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { RENEWAL_STATUSES, type RenewalStatus } from './renewal.service';
 
 export class ConfirmSelectionDto {
   /** Required while the objection window is open: why confirm early. Audited. */
@@ -50,6 +51,13 @@ export class SubmitRenewalDto {
   @ApiProperty() @IsBoolean() passed_previous_year!: boolean;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) @Max(100) percentage_obtained?: number;
   @ApiProperty() @IsString() @Length(1, 5000) progress_report!: string;
+}
+
+export class RenewalQueryDto {
+  @ApiPropertyOptional({ enum: RENEWAL_STATUSES })
+  @IsOptional()
+  @IsIn(RENEWAL_STATUSES)
+  status?: RenewalStatus;
 }
 
 export class EndorseRenewalDto {

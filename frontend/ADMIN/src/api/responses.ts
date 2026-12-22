@@ -789,3 +789,31 @@ export interface AmountRow {
   applications: MaskedCount;
   amount: MaskedCount;
 }
+
+/** One yearly renewal: PENDING (institute) -> ENDORSED (Ministry) -> APPROVED | DISCONTINUED. */
+export interface Renewal {
+  id: string;
+  parent_application_id: string;
+  academic_year: string;
+  academic_year_number: number;
+  passed_previous_year: boolean;
+  percentage_obtained: number | null;
+  progress_report: string;
+  verification_status: string;
+  endorsed_at: string | null;
+  endorsement_remarks: string | null;
+  continuation_verdict: string | null;
+  decision_remarks: string | null;
+  verified_at: string | null;
+  created_at: string;
+}
+/** GET /renewals: a renewal with the application facts an officer needs. */
+export interface OfficerRenewal extends Renewal {
+  application_no: string;
+  scheme_code: string;
+  institution_name: string | null;
+  institution_code: string | null;
+  jurisdiction_district: string | null;
+  /** The year on record before this renewal; an approval must be for the next one. */
+  recorded_year: number | null;
+}
