@@ -47,6 +47,39 @@ describe('MOCK ML fixtures (documented scenarios, not real analysis)', () => {
     expect([c.value, c.confidence]).toEqual(['INCOME_CERTIFICATE', 0.95]);
   });
 
+  it('domicile and UGC-NET: realistic fields, set from the marker like any other', async () => {
+    const dom = await mock.extractFields(
+      file('clean;holder_name=Kavya%20Oraon;district=Gumla'),
+      'DOMICILE_CERTIFICATE',
+    );
+    expect(dom.value).toMatchObject({
+      holder_name: 'Kavya Oraon',
+      applicant_name: 'Kavya Oraon',
+      state: 'Jharkhand',
+      district: 'Gumla',
+    });
+    const net = await mock.extractFields(
+      file('clean;holder_name=Kavya%20Oraon;result=Not%20Qualified'),
+      'NET_SCORECARD',
+    );
+    expect(net.value).toMatchObject({ candidate_name: 'Kavya Oraon', result: 'Not Qualified' });
+    expect((await mock.extractFields(file('clean'), 'NET_SCORECARD')).value.result).toBe(
+      'Qualified for JRF',
+    );
+  });
+
+  it('a person-name param fills every name field; institution_name stays its own', async () => {
+    const r = await mock.extractFields(
+      file('clean;holder_name=Kavya%20Oraon;issue_date=2026-08-01'),
+      'BONAFIDE',
+    );
+    expect(r.value).toMatchObject({
+      student_name: 'Kavya Oraon',
+      institution_name: 'MOCK INSTITUTION',
+      issued_date: '2026-08-01',
+    });
+  });
+
   it('clean: every field confidence > 0.9', async () => {
     const r = await mock.extractFields(file('clean'), 'Family Income Certificate');
     expect(Math.min(...Object.values(r.confidence))).toBeGreaterThan(0.9);

@@ -126,10 +126,71 @@ describe('deriveFormSchema', () => {
       ['params.mphil_max_years', 2],
       ['params.phd_max_years', 5],
     ]);
-    expect(schema.documents.checklist).toEqual(
+    // One row per document: the rule keys caste_certificate, ugc_net_scorecard and
+    // bonafide_certificate are the guideline's own "ST/PVTG certificate",
+    // "UGC-NET ... scorecard" and "Ph.D Admission/Joining certificate" rows.
+    expect(schema.documents.checklist).toEqual([
+      'UGC-NET (JRF) or Joint CSIR-UGC NET qualifying scorecard',
+      "Master's degree or 4-year Bachelor's degree with Research marksheet",
+      'ST/PVTG certificate issued by competent authority',
+      '10th / Matriculation certificate in support of date of birth',
+      'Ph.D Admission/Joining certificate from recognized University/Institute',
+      'Divyangjan certificate (if applicable)',
+      'research_progress_report',
+    ]);
+    expect(schema.documents.rule_doc_refs.map((r) => r.doc_ref)).toEqual(
       expect.arrayContaining(['caste_certificate', 'ugc_net_scorecard', 'bonafide_certificate']),
     );
     expect(schema.unparseable_rules).toEqual([]);
+  });
+
+  it('lists each document once: a rule key never repeats a required row of its type', () => {
+    const schema = deriveFormSchema({
+      required_documents: [
+        'Family Income Certificate',
+        '10th / Matriculation certificate in support of date of birth',
+        'Graduation / Post-Graduation mark sheet with conversion formula',
+        'PVTG certificate issued by competent authority (if applicable)',
+      ],
+      rules: [
+        {
+          id: 'inc',
+          type: 'eligibility',
+          expr: 'true',
+          params: {},
+          doc_refs: ['income_certificate'],
+        },
+        {
+          id: 'mk',
+          type: 'eligibility',
+          expr: 'true',
+          params: {},
+          doc_refs: ['marksheet', 'dob_certificate'],
+        },
+        {
+          id: 'st',
+          type: 'eligibility',
+          expr: 'true',
+          params: {},
+          doc_refs: ['caste_certificate'],
+        },
+        {
+          id: 'own',
+          type: 'eligibility',
+          expr: 'true',
+          params: {},
+          doc_refs: ['i20_or_cas_statement'],
+        },
+      ],
+    });
+    expect(schema.documents.checklist).toEqual([
+      'Family Income Certificate', // serves income_certificate
+      '10th / Matriculation certificate in support of date of birth', // serves marksheet, dob_certificate
+      'Graduation / Post-Graduation mark sheet with conversion formula', // two marksheets stay two rows
+      'PVTG certificate issued by competent authority (if applicable)',
+      'caste_certificate', // an optional row never stands in for a rule's document
+      'i20_or_cas_statement', // its own document
+    ]);
   });
 
   it('works for a brand-new scheme nobody wrote code for', () => {

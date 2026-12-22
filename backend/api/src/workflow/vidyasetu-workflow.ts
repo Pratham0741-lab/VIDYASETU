@@ -16,11 +16,12 @@ export const STAGES = [
   'DEFECTIVE',
   'REJECTED',
   'DISBURSED',
+  'WITHDRAWN',
 ] as const;
 export type Stage = (typeof STAGES)[number];
 
 export type ApplicationStatus =
-  'PENDING' | 'UNDER_REVIEW' | 'DEFECTIVE' | 'APPROVED' | 'REJECTED' | 'DISBURSED';
+  'PENDING' | 'UNDER_REVIEW' | 'DEFECTIVE' | 'APPROVED' | 'REJECTED' | 'DISBURSED' | 'WITHDRAWN';
 
 /**
  * status is ALWAYS derived from current_stage through this mapping; nothing
@@ -37,6 +38,7 @@ export const STATUS_FOR_STAGE: Readonly<Record<Stage, ApplicationStatus>> = {
   DEFECTIVE: 'DEFECTIVE',
   REJECTED: 'REJECTED',
   DISBURSED: 'DISBURSED',
+  WITHDRAWN: 'WITHDRAWN',
 };
 
 export function statusForStage(stage: Stage): ApplicationStatus {
@@ -46,7 +48,7 @@ export function statusForStage(stage: Stage): ApplicationStatus {
 /**
  * SLA per stage, in days from stage entry. A stage without an entry has no
  * due date: SUBMITTED is left automatically in the same transaction, and
- * REJECTED / DISBURSED are final. DEFECTIVE's SLA is the applicant's
+ * REJECTED / DISBURSED / WITHDRAWN are final. DEFECTIVE's SLA is the applicant's
  * resubmission window.
  */
 export const STAGE_SLA_DAYS: Readonly<Partial<Record<Stage, number>>> = {
@@ -87,7 +89,23 @@ export const T = {
   MARK_DEFECTIVE: 'mark_defective',
   RESUBMIT: 'resubmit',
   DISBURSE: 'disburse',
+  WITHDRAW: 'withdraw',
 } as const;
+
+/**
+ * The applicant may withdraw their own application, with a reason, at any
+ * point before Ministry approval (UI Stage 2). WITHDRAWN is final. After
+ * approval the seat, sanction and payment are Ministry decisions, so the
+ * applicant raises a grievance instead.
+ */
+export const WITHDRAWABLE_STAGES: readonly Stage[] = [
+  'SUBMITTED',
+  'INO_VERIFIED',
+  'DNO_VERIFIED',
+  'SNO_VERIFIED',
+  'DEFECTIVE',
+];
+const withdraw = { [T.WITHDRAW]: { to: 'WITHDRAWN' as Stage, by: [AppRole.APPLICANT] } };
 
 /**
  * An application flagged for manual eligibility review (INDETERMINATE gate
@@ -114,6 +132,7 @@ function reviewStage(
       [T.VERIFY]: { to: next, by: [role], guard, meta: { decision: 'APPROVE' } },
       [T.MARK_DEFECTIVE]: { to: 'DEFECTIVE' as Stage, by: [role], meta: { decision: 'DEFECT' } },
       [T.REJECT]: { to: 'REJECTED' as Stage, by: [role], meta: { decision: 'REJECT' } },
+      ...withdraw,
     },
   };
 }
@@ -130,6 +149,7 @@ export const VIDYASETU_WORKFLOW: WorkflowDefinition<Stage, Principal, WorkflowCo
         // application (needs_eligibility_review) for the manual review.
         [T.NEEDS_REVIEW]: { to: 'INO_VERIFIED', by: [SYSTEM] },
         [T.INELIGIBLE]: { to: 'DEFECTIVE', by: [SYSTEM] },
+        ...withdraw,
       },
     },
     INO_VERIFIED: reviewStage(
@@ -162,10 +182,12 @@ export const VIDYASETU_WORKFLOW: WorkflowDefinition<Stage, Principal, WorkflowCo
           },
           by: [AppRole.APPLICANT],
         },
+        ...withdraw,
       },
     },
     REJECTED: { terminal: true, transitions: {} },
     DISBURSED: { terminal: true, transitions: {} },
+    WITHDRAWN: { terminal: true, transitions: {} },
   },
 };
 

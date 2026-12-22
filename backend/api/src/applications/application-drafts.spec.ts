@@ -73,7 +73,7 @@ describe('application drafts (Phase 14 loose ends, Part C)', () => {
         course_year: 2,
         declared: { education_level: 'UG' },
       },
-      false,
+      true,
     );
     expect(client.applicationDraft.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -82,9 +82,9 @@ describe('application drafts (Phase 14 loose ends, Part C)', () => {
     );
   });
 
-  it('submit awaiting documents: the gate is left for when the documents are in', async () => {
+  it('every submit leaves the gate for when the documents are in (fromDraft: the draft is frozen here)', async () => {
     const { service, create } = setup({});
-    await service.submit(actor, 'd1', true);
+    await service.submit(actor, 'd1');
     expect(create).toHaveBeenCalledWith(actor, expect.anything(), true);
   });
 

@@ -1,0 +1,100 @@
+[
+  {
+    "screen": "guide-schemes",
+    "width": 1440,
+    "file": "guide-schemes-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "guide-eligibility",
+    "width": 1440,
+    "file": "guide-eligibility-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "guide-track",
+    "width": 1440,
+    "file": "guide-track-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "guide-my-applications",
+    "width": 1440,
+    "file": "guide-my-applications-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "guide-status-returned",
+    "width": 1440,
+    "file": "guide-status-returned-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "guide-apply-step1",
+    "width": 1440,
+    "file": "guide-apply-step1-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "guide-documents",
+    "width": 1440,
+    "file": "guide-documents-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "guide-schemes",
+    "width": 390,
+    "file": "guide-schemes-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "guide-eligibility",
+    "width": 390,
+    "file": "guide-eligibility-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "guide-track",
+    "width": 390,
+    "file": "guide-track-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "guide-my-applications",
+    "width": 390,
+    "file": "guide-my-applications-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "guide-status-returned",
+    "width": 390,
+    "file": "guide-status-returned-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "guide-apply-step1",
+    "width": 390,
+    "file": "guide-apply-step1-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "guide-documents",
+    "width": 390,
+    "file": "guide-documents-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  }
+]

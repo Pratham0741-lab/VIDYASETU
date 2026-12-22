@@ -26,6 +26,7 @@ interface BreachRow {
   sla_days: unknown;
   detected_at: Date;
   newly_recorded: boolean;
+  institution_code: string | null;
 }
 
 export interface SweepResult {
@@ -103,6 +104,7 @@ export class SlaSweepService implements OnApplicationBootstrap, OnApplicationShu
         applicant_id: r.applicant_id,
         jurisdiction_state: r.jurisdiction_state,
         jurisdiction_district: r.jurisdiction_district,
+        institution_code: r.institution_code,
         sla_breach_id: r.breach_id,
         stage: r.stage,
         stage_entered_at: r.stage_entered_at.toISOString(),

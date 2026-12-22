@@ -1,0 +1,44 @@
+[
+  {
+    "screen": "scheme-list",
+    "width": 1440,
+    "file": "scheme-list-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "scheme-detail-nfst",
+    "width": 1440,
+    "file": "scheme-detail-nfst-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "deficiencies-returned",
+    "width": 1440,
+    "file": "deficiencies-returned-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "scheme-list",
+    "width": 390,
+    "file": "scheme-list-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "scheme-detail-nfst",
+    "width": 390,
+    "file": "scheme-detail-nfst-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "deficiencies-returned",
+    "width": 390,
+    "file": "deficiencies-returned-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  }
+]

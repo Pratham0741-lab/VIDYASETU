@@ -6,7 +6,7 @@ export default function VerificationScreen() {
     ["Date of birth", "14 August 2001", "Exact match", "Present on 3 documents"],
     ["Income certificate validity", "Issued 18 June 2026", "Valid", "Within required 12 months"],
   ];
-  return <main className="app-page">
+  return <div className="app-page">
     <ScreenTitle eyebrow="Application verification" title="Review your verified details" description="We’ve compared your DigiLocker records and uploaded documents. Confirm these details before continuing." action={<Button variant="secondary" icon="refresh">Sync again</Button>} />
     <div className="sync-banner"><div className="digilocker-mark"><Icon name="lock" /></div><div><strong>DigiLocker connected</strong><p>Last synced today at 11:42 AM · 3 documents pre-verified</p></div><Tag tone="green"><Icon name="check" /> Connected</Tag></div>
     <div className="verification-grid">
@@ -16,5 +16,5 @@ export default function VerificationScreen() {
       </Card>
       <Card className="documents-card"><h3>Verified documents</h3>{["Income certificate", "ST certificate", "MA degree certificate"].map((doc, i) => <div className="doc-row" key={doc}><Icon name="document" /><div><strong>{doc}</strong><small>{i === 1 ? "Uploaded document" : "From DigiLocker"}</small></div><Icon name="check" /></div>)}<Button variant="secondary">View document details</Button></Card>
     </div>
-  </main>;
+  </div>;
 }

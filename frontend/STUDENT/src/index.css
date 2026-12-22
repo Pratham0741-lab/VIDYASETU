@@ -12,6 +12,8 @@
 @import '@fontsource/noto-sans-devanagari/devanagari-700.css';
 @import '@fontsource/noto-sans-devanagari/devanagari-800.css';
 @import 'tailwindcss';
+@import './shared/vs.css';
 @import './tokens.css';
 @import './base.css';
 @import './screens.css';
+@import './s2.css';

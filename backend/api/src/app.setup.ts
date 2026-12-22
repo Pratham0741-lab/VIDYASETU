@@ -42,6 +42,11 @@ export function configureApp(app: NestExpressApplication): void {
   const config = app.get(AppConfigService);
   app.useLogger(app.get(Logger));
 
+  // req.ip is the real client only when the proxy in front is trusted
+  // (TRUST_PROXY; default false = the socket address). Rate limits and logs
+  // key on req.ip.
+  app.set('trust proxy', config.http.trustProxy);
+
   const requestId = new RequestIdMiddleware();
   app.use(requestId.use.bind(requestId));
 
@@ -73,6 +78,4 @@ export function configureApp(app: NestExpressApplication): void {
 
   const requestContext = new RequestContextMiddleware();
   app.use(requestContext.use.bind(requestContext));
-
-  // TODO(deployment phase): set 'trust proxy' once the reverse proxy is known.
 }

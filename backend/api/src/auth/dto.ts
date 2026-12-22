@@ -50,7 +50,12 @@ export class RegisterDto {
 
   @ApiProperty() @IsString() @Length(1, 100) domicile_state!: string;
 
-  @ApiPropertyOptional() @IsOptional() @IsString() @Length(1, 100) domicile_district?: string;
+  /**
+   * Required: it decides which institute and district officers see the
+   * application. Stored normalised (common/place-names.ts); for Jharkhand it
+   * must be one of the state's 24 districts.
+   */
+  @ApiProperty({ example: 'Gumla' }) @IsString() @Length(1, 100) domicile_district!: string;
 
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(6, 20) phone?: string;
 

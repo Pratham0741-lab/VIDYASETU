@@ -7,7 +7,8 @@ export interface AppConfig {
   logLevel: LogLevel;
   cors: { origins: string[] };
   swagger: { enabled: boolean };
-  http: { bodyLimit: string };
+  http: { bodyLimit: string; trustProxy: false | number | string[] };
+  authThrottle: { limit: number; ttlMs: number; ipLimit: number };
   database: { url: string };
   redis: { host: string; port: number; password: string | undefined };
   storage: {
@@ -109,6 +110,15 @@ export function validateEnv(source: EnvSource): AppConfig {
   return toAppConfig(result.value);
 }
 
+function parseTrustProxy(value: string): false | number | string[] {
+  if (value === 'false') return false;
+  if (/^\d+$/.test(value)) return Number(value);
+  return value
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0);
+}
+
 function toAppConfig(env: Env): AppConfig {
   return {
     nodeEnv: env.NODE_ENV,
@@ -119,8 +129,13 @@ function toAppConfig(env: Env): AppConfig {
         .map((o) => o.trim())
         .filter((o) => o.length > 0),
     },
-    swagger: { enabled: env.SWAGGER_ENABLED },
-    http: { bodyLimit: env.BODY_LIMIT },
+    swagger: { enabled: env.SWAGGER_ENABLED ?? env.NODE_ENV !== 'production' },
+    http: { bodyLimit: env.BODY_LIMIT, trustProxy: parseTrustProxy(env.TRUST_PROXY) },
+    authThrottle: {
+      limit: env.AUTH_THROTTLE_LIMIT,
+      ttlMs: env.AUTH_THROTTLE_TTL_SECONDS * 1000,
+      ipLimit: env.AUTH_THROTTLE_IP_LIMIT,
+    },
     database: { url: env.DATABASE_URL },
     redis: {
       host: env.REDIS_HOST,

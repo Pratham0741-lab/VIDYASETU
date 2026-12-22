@@ -1,0 +1,140 @@
+/* UI Stage 3: officer dashboard, applications list, application view, unassigned views. */
+
+.screen-o3 { display: flex; flex-direction: column; gap: var(--vs-sp-5); min-width: 0; padding-bottom: var(--vs-sp-6); }
+.screen-o3 > * { min-width: 0; }
+.o3-sub { display: block; color: var(--vs-muted); font-size: var(--vs-fs-sm); overflow-wrap: anywhere; }
+.o3-overdue { color: var(--vs-red); font-weight: 700; }
+.o3-app-link { font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.o3-back { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.o3-flip { transform: rotate(180deg); }
+
+/* Dashboard cards */
+.o3-cards { list-style: none; margin: 0 0 var(--vs-sp-3); padding: 0; display: grid; gap: var(--vs-sp-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.o3-cards > li { display: flex; }
+.o3-card {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: var(--vs-sp-3); row-gap: 2px; width: 100%;
+  background: #fff; border: 1px solid var(--vs-border); border-left: 5px solid var(--vs-primary); border-radius: var(--vs-radius);
+  padding: var(--vs-sp-4); text-decoration: none; color: var(--vs-ink); box-shadow: var(--vs-shadow);
+  transition: box-shadow var(--vs-dur-1) var(--vs-ease), transform var(--vs-dur-1) var(--vs-ease);
+}
+.o3-card:hover, .o3-card:focus-visible { box-shadow: var(--vs-shadow-2); transform: translateY(-1px); }
+.o3-card.is-amber { border-left-color: var(--vs-amber); }
+.o3-card.is-red { border-left-color: var(--vs-red); }
+.o3-card.is-green { border-left-color: var(--vs-green); }
+.o3-card.is-grey { border-left-color: var(--vs-grey); }
+.o3-card-icon { grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--vs-primary-tint); color: var(--vs-primary); }
+.o3-card-count { font-size: var(--vs-fs-2xl); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--vs-primary); }
+.o3-card-label { grid-column: 2; font-weight: 600; }
+.o3-card-go { grid-column: 1 / -1; margin-top: var(--vs-sp-2); display: inline-flex; align-items: center; gap: 4px; font-size: var(--vs-fs-sm); font-weight: 700; color: var(--vs-primary); }
+
+/* Deadlines */
+.o3-deadline-list { list-style: none; margin: 0 0 var(--vs-sp-3); padding: 0; display: flex; flex-direction: column; gap: var(--vs-sp-2); }
+.o3-deadline { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: var(--vs-sp-3); padding: var(--vs-sp-2) var(--vs-sp-3); border: 1px solid var(--vs-border); border-radius: var(--vs-radius-sm); text-decoration: none; color: inherit; }
+.o3-deadline:hover, .o3-deadline:focus-visible { background: var(--vs-primary-tint); }
+.o3-deadline-no { font-weight: 800; color: var(--vs-primary); overflow-wrap: anywhere; }
+.o3-deadline-meta { grid-column: 1; color: var(--vs-muted); font-size: var(--vs-fs-sm); overflow-wrap: anywhere; }
+.o3-deadline .vs-badge { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+
+/* Filters and list */
+.o3-filters { display: grid; gap: var(--vs-sp-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); align-items: end; }
+.o3-filters .vs-field { margin: 0; min-width: 0; }
+.o3-filters select, .o3-filters input { width: 100%; min-width: 0; }
+.o3-search { grid-column: span 2; }
+.o3-search-row { display: flex; gap: var(--vs-sp-2); }
+.o3-search-row input { flex: 1 1 auto; }
+.o3-clear { justify-self: start; }
+.o3-bulkbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--vs-sp-3); background: var(--vs-primary-tint); border: 1px solid var(--vs-primary-line); border-radius: var(--vs-radius); padding: var(--vs-sp-3) var(--vs-sp-4); }
+.o3-bulkbar p { margin: 0; font-weight: 600; }
+.o3-table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
+.o3-table td { vertical-align: top; }
+.o3-check { width: 22px; height: 22px; accent-color: var(--vs-primary); }
+.o3-pager { display: flex; align-items: center; gap: var(--vs-sp-2); flex-wrap: wrap; }
+.o3-skips { margin: var(--vs-sp-2) 0 0; padding-left: 1.25em; }
+.o3-segments { display: flex; flex-wrap: wrap; gap: var(--vs-sp-2); }
+
+/* Application view */
+.o3-docs, .o3-flags { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--vs-sp-3); }
+.o3-doc, .o3-flag { border: 1px solid var(--vs-border); border-radius: var(--vs-radius-sm); padding: var(--vs-sp-3) var(--vs-sp-4); background: #fff; display: flex; flex-direction: column; gap: var(--vs-sp-2); align-items: flex-start; min-width: 0; }
+.o3-doc > *, .o3-flag > * { max-width: 100%; }
+.o3-doc-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--vs-sp-2); width: 100%; }
+.o3-doc-title { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.o3-badges { display: inline-flex; flex-wrap: wrap; gap: var(--vs-sp-2); }
+.o3-checks { width: 100%; }
+.o3-checks th[scope="row"] { background: transparent; color: var(--vs-ink); font-weight: 600; white-space: normal; }
+.o3-checks td { overflow-wrap: anywhere; }
+.o3-viewer { width: 100%; border: 1px solid var(--vs-border); border-radius: var(--vs-radius-sm); padding: var(--vs-sp-2); overflow: auto; }
+.o3-elig-list { list-style: none; margin: var(--vs-sp-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--vs-sp-2); }
+
+/* Sticky action bar */
+.o3-actionbar {
+  position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--vs-sp-3);
+  background: #fff; border: 1px solid var(--vs-border-strong); border-top: 3px solid var(--vs-primary); border-radius: var(--vs-radius) var(--vs-radius) 0 0;
+  padding: var(--vs-sp-3) var(--vs-sp-4); box-shadow: var(--vs-shadow-3);
+}
+.o3-actionbar.is-info { border-top-color: var(--vs-grey); }
+.o3-actionbar p { margin: 0; }
+.o3-actionbar-note { color: var(--vs-muted); font-size: var(--vs-fs-sm); flex: 1 1 220px; }
+.o3-actionbar-buttons { display: flex; flex-wrap: wrap; gap: var(--vs-sp-2); }
+.o3-return { border: 1px solid var(--vs-border); border-radius: var(--vs-radius-sm); padding: var(--vs-sp-3); margin: var(--vs-sp-3) 0 0; display: flex; flex-direction: column; gap: var(--vs-sp-2); }
+.o3-return legend { font-weight: 700; padding: 0 4px; }
+.o3-check-line { display: flex; align-items: flex-start; gap: var(--vs-sp-2); min-height: var(--vs-tap); }
+.o3-check-line input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--vs-primary); }
+
+@media (max-width: 640px) {
+  .o3-search { grid-column: auto; }
+  /* index.css fixes td at 57px; stacked cells are grids, so let them grow. */
+  .screen-o3 .vs-table td { height: auto; }
+  .screen-o3 .o3-table th[scope="row"] { display: grid; grid-template-columns: 40% minmax(0, 1fr); gap: var(--vs-sp-2); padding: 10px 12px; border-top: 0; }
+  .screen-o3 .o3-table th[scope="row"]::before { content: attr(data-label); font-weight: 700; color: var(--vs-muted); }
+  .o3-actionbar-buttons, .o3-actionbar-buttons .vs-btn { width: 100%; }
+  .o3-actionbar-buttons .vs-btn { justify-content: center; }
+  .o3-checks th[scope="row"] { display: block; width: 100%; }
+}
+
+/* ------------------------------------------------ UI Stage 4 */
+.o3-h2 { margin: 0 0 var(--vs-sp-2); font-size: var(--vs-fs-lg); font-weight: 700; display: flex; align-items: center; gap: 4px; }
+.o3-step { display: flex; flex-direction: column; gap: var(--vs-sp-3); }
+.o3-actions { display: flex; flex-wrap: wrap; gap: var(--vs-sp-2); align-items: center; }
+.o3-stepnav { justify-content: space-between; }
+.o3-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--vs-sp-2); }
+.o3-toolbar p { margin: 0; font-weight: 600; }
+.o3-two { display: grid; gap: var(--vs-sp-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.o3-plain { margin: 0; padding-left: 1.15em; }
+.o3-kpis { display: flex; flex-wrap: wrap; gap: var(--vs-sp-5); margin: 0; }
+.o3-kpis strong { font-size: var(--vs-fs-xl); color: var(--vs-primary); margin-right: 4px; font-variant-numeric: tabular-nums; }
+.o3-quote { margin: 0; padding: var(--vs-sp-2) var(--vs-sp-3); border-left: 4px solid var(--vs-border-strong); background: var(--vs-card); border-radius: 0 var(--vs-radius-sm) var(--vs-radius-sm) 0; overflow-wrap: anywhere; white-space: pre-line; }
+.o3-mono { font-family: var(--font-mono, ui-monospace, monospace); }
+.o3-export { align-self: end; }
+
+/* Integrity verdict: big, unmistakable, colour plus words. */
+.o3-verify { display: flex; flex-direction: column; gap: var(--vs-sp-3); }
+.o3-verify p { margin: 0; }
+.o3-verdict { display: flex; gap: var(--vs-sp-3); align-items: flex-start; padding: var(--vs-sp-4); border-radius: var(--vs-radius); border: 2px solid; }
+.o3-verdict.is-pass { background: var(--vs-green-tint); border-color: var(--vs-green); }
+.o3-verdict.is-pass > .vs-icon { color: var(--vs-green); }
+.o3-verdict.is-fail { background: var(--vs-red-tint); border-color: var(--vs-red); }
+.o3-verdict.is-fail > .vs-icon { color: var(--vs-red); }
+.o3-verdict-title { font-size: var(--vs-fs-lg); font-weight: 800; }
+.o3-verdict.is-pass .o3-verdict-title { color: var(--vs-green); }
+.o3-verdict.is-fail .o3-verdict-title { color: var(--vs-red); }
+
+/* Simple bar chart (the table below carries the same numbers for screen readers). */
+.o3-bars { list-style: none; margin: var(--vs-sp-2) 0 var(--vs-sp-4); padding: 0; display: grid; gap: var(--vs-sp-2); }
+.o3-bars li { display: grid; grid-template-columns: minmax(90px, 28%) 1fr minmax(64px, auto); align-items: center; gap: var(--vs-sp-2); font-size: var(--vs-fs-sm); }
+.o3-bar-label { overflow-wrap: anywhere; font-weight: 600; }
+.o3-bar-track { height: 14px; background: var(--vs-grey-tint); border-radius: 999px; overflow: hidden; }
+.o3-bar-fill { display: block; height: 100%; background: var(--vs-primary); border-radius: 999px; }
+.o3-bar-fill.is-masked { background: repeating-linear-gradient(45deg, var(--vs-border-strong) 0 4px, transparent 4px 8px); }
+.o3-bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+.o3-table th[scope="row"] { background: transparent; color: var(--vs-ink); font-weight: 600; white-space: normal; text-align: left; vertical-align: top; }
+.o3-table th[scope="row"] .o3-sub { font-weight: 400; }
+@media (max-width: 640px) {
+  .o3-bars li { grid-template-columns: 1fr auto; }
+  .o3-bar-track { grid-column: 1 / -1; grid-row: 2; }
+  .o3-stepnav .vs-btn { flex: 1; justify-content: center; }
+}
+.o3-terms { margin-top: var(--vs-sp-2); font-size: var(--vs-fs-sm); }
+.o3-terms > summary { cursor: pointer; font-weight: 700; color: var(--vs-primary); min-height: var(--vs-tap); display: flex; align-items: center; }
+.o3-terms dl { margin: 0; display: grid; gap: var(--vs-sp-2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.o3-terms dt { font-weight: 700; }
+.o3-terms dd { margin: 0; color: var(--vs-muted); }

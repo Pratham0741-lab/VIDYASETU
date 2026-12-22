@@ -92,35 +92,103 @@ export function readMockFixture(image: Buffer): MockFixture {
   return { scenario, params, marked: true };
 }
 
-/** Field set the mock "reads" for a document type (keyword match on the slot name). */
+/**
+ * Field set the mock "reads" for a document type: the canonical type the
+ * pipeline sends (keyword match on slot text as a fallback). Per type, the
+ * field names the verification rules read (document-verification.ts), as
+ * the ml service names them, so in mock mode a document passes or fails its
+ * rules on what its marker says, like real OCR on the page. holder_name is
+ * kept on every type: the mock consistency check compares it.
+ */
 function fieldsFor(documentType: string): Array<[string, unknown]> {
+  const type = documentType.toUpperCase();
   const t = documentType.toLowerCase();
-  if (t.includes('income')) {
+  if (type === 'INCOME_CERTIFICATE' || t.includes('income')) {
     return [
       ['holder_name', 'MOCK HOLDER'],
       ['family_income_annual', 180000],
       ['certificate_number', 'MOCK-INC-0001'],
       ['issue_date', '2026-04-01'],
+      ['applicant_name', 'MOCK HOLDER'],
+      ['issued_date', '2026-04-01'],
     ];
   }
-  if (t.includes('caste') || /\b(st|pvtg)\b.*certificate/.test(t) || t.includes('st/pvtg')) {
+  if (
+    type === 'CASTE_CERTIFICATE' ||
+    t.includes('caste') ||
+    /\b(st|pvtg)\b.*certificate/.test(t) ||
+    t.includes('st/pvtg')
+  ) {
     return [
       ['holder_name', 'MOCK HOLDER'],
       ['category', 'ST'],
       ['caste_cert_number', 'MOCK-ST-0001'],
+      ['applicant_name', 'MOCK HOLDER'],
+      ['issued_date', '2025-06-01'],
     ];
   }
-  if (t.includes('passbook') || t.includes('bank')) {
+  if (type === 'BANK_PASSBOOK' || t.includes('passbook') || t.includes('bank')) {
     return [
       ['holder_name', 'MOCK HOLDER'],
       ['bank_account', 'MOCK0000001:000000000001'],
     ];
   }
-  return [
-    ['holder_name', 'MOCK HOLDER'],
-    ['document_number', 'MOCK-DOC-0001'],
-    ['issue_date', '2026-04-01'],
-  ];
+  switch (type) {
+    case 'MARKSHEET':
+      return [
+        ['holder_name', 'MOCK HOLDER'],
+        ['percentage', 72],
+        ['candidate_name', 'MOCK HOLDER'],
+        ['issued_date', '2025-06-01'],
+      ];
+    case 'BONAFIDE':
+      return [
+        ['holder_name', 'MOCK HOLDER'],
+        ['institution_name', 'MOCK INSTITUTION'],
+        ['student_name', 'MOCK HOLDER'],
+        ['academic_year', '2025-26'],
+        ['issued_date', '2026-06-15'],
+      ];
+    case 'DOMICILE_CERTIFICATE':
+      return [
+        ['holder_name', 'MOCK HOLDER'],
+        ['state', 'Jharkhand'],
+        ['district', 'Ranchi'],
+        ['applicant_name', 'MOCK HOLDER'],
+        ['certificate_number', 'MOCK-DOM-0001'],
+        ['issued_date', '2025-06-01'],
+      ];
+    case 'NET_SCORECARD':
+      return [
+        ['holder_name', 'MOCK HOLDER'],
+        ['result', 'Qualified for JRF'],
+        ['candidate_name', 'MOCK HOLDER'],
+        ['score', 70],
+        ['roll_number', 'MOCK-NET-0001'],
+      ];
+    case 'RESEARCH_PROGRESS_REPORT':
+      return [
+        ['holder_name', 'MOCK HOLDER'],
+        ['institution_name', 'MOCK INSTITUTION'],
+        ['scholar_name', 'MOCK HOLDER'],
+        ['academic_year', '2025-26'],
+      ];
+    default:
+      return [
+        ['holder_name', 'MOCK HOLDER'],
+        ['document_number', 'MOCK-DOC-0001'],
+        ['issue_date', '2026-04-01'],
+      ];
+  }
+}
+
+/** A marker param for the field: its own key, else holder_name for a person's name, issue_date for issued_date. */
+function paramFor(params: Record<string, string>, key: string): string | undefined {
+  if (params[key] !== undefined) return params[key];
+  if (/_name$/.test(key) && key !== 'institution_name') return params.holder_name;
+  if (key === 'issued_date') return params.issue_date;
+  if (key === 'issue_date') return params.issued_date;
+  return undefined;
 }
 
 const HIGH = [0.97, 0.96, 0.95, 0.94, 0.93];
@@ -206,7 +274,7 @@ export class MockMlService extends MlClientService {
     const confidence: Record<string, number> = {};
     const low = fx.scenario === 'low_confidence_field' ? (fx.params.low ?? fields[1][0]) : null;
     fields.forEach(([key, fallback], i) => {
-      const given = fx.params[key];
+      const given = paramFor(fx.params, key);
       value[key] =
         given === undefined ? fallback : typeof fallback === 'number' ? Number(given) : given;
       confidence[key] = key === low ? 0.55 : HIGH[i % HIGH.length];

@@ -26,8 +26,31 @@ export const CANONICAL_DOCUMENT_TYPES = [
   'BONAFIDE',
   'DISABILITY_CERT',
   'OFFER_LETTER',
+  // Read by the api's mock OCR (ML_MODE=mock) and verified by rules here; the
+  // ml service has no classifier or extractor for them yet (ML_SERVICE_TYPES).
+  'DOMICILE_CERTIFICATE',
+  'NET_SCORECARD',
+  'RESEARCH_PROGRESS_REPORT',
 ] as const;
 export type CanonicalDocumentType = (typeof CANONICAL_DOCUMENT_TYPES)[number];
+
+/**
+ * The canonical types the ml service itself classifies and extracts
+ * (ml/app/services/classify_service.py). For any other type the api sends no
+ * document_type, so the ml service classifies the file on its own and the
+ * document goes to an officer when it cannot confirm it (real OCR for
+ * domicile certificates, NET scorecards and progress reports is not built).
+ */
+export const ML_SERVICE_TYPES: ReadonlySet<string> = new Set([
+  'CASTE_CERTIFICATE',
+  'INCOME_CERTIFICATE',
+  'MARKSHEET',
+  'FEE_RECEIPT',
+  'BANK_PASSBOOK',
+  'BONAFIDE',
+  'DISABILITY_CERT',
+  'OFFER_LETTER',
+]);
 
 export const SLOT_DOCUMENT_TYPE: Readonly<Record<string, CanonicalDocumentType | null>> = {
   // Income
@@ -61,19 +84,73 @@ export const SLOT_DOCUMENT_TYPE: Readonly<Record<string, CanonicalDocumentType |
   'Scanned copy of the bank passbook': 'BANK_PASSBOOK',
   'Disability certificate (if applicable)': 'DISABILITY_CERT',
   'Divyangjan certificate (if applicable)': 'DISABILITY_CERT',
+  // Domicile, NET scorecard, progress report (mock OCR + rules; see ML_SERVICE_TYPES).
+  'Domicile certificate': 'DOMICILE_CERTIFICATE',
+  'UGC-NET (JRF) or Joint CSIR-UGC NET qualifying scorecard': 'NET_SCORECARD',
+  ugc_net_scorecard: 'NET_SCORECARD',
+  research_progress_report: 'RESEARCH_PROGRESS_REPORT',
+  // Proof of enrolment issued by the university: read and checked as a bona fide.
+  'Ph.D Admission/Joining certificate from recognized University/Institute': 'BONAFIDE',
+  // Certificates of the examinations passed: read and checked as a marksheet.
+  'Scanned copy of certificates, diploma, degree etc. in respect of all examinations passed':
+    'MARKSHEET',
   // No unambiguous canonical type.
-  'Domicile certificate': null,
-  'Scanned copy of certificates, diploma, degree etc. in respect of all examinations passed': null,
   'Scanned copy of the passport size photograph': null,
   'Self-certification for only one child in family and one-time assistance': null,
-  'Ph.D Admission/Joining certificate from recognized University/Institute': null,
-  'UGC-NET (JRF) or Joint CSIR-UGC NET qualifying scorecard': null,
-  ugc_net_scorecard: null,
   dob_certificate: null,
   i20_or_cas_statement: null,
   institution_verification: null,
-  research_progress_report: null,
 };
+
+/**
+ * Rule doc_refs with no canonical type, and the checklist rows (guideline
+ * labels or other doc_refs) that are the same document. form-schema.ts drops
+ * such a doc_ref when one of them is a required row already (one row per
+ * document).
+ * doc_refs with a canonical type are matched by type instead. Not listed
+ * here (their own document): i20_or_cas_statement.
+ */
+export const DOC_REF_SERVED_BY: Readonly<Record<string, readonly string[]>> = {
+  dob_certificate: [
+    '10th / Matriculation certificate in support of date of birth',
+    '10th Certificate/Marksheet in support of Date of Birth',
+  ],
+  institution_verification: [
+    'Ph.D Admission/Joining certificate from recognized University/Institute',
+    'Bona fide Certificate issued from the Institute',
+    'bonafide_certificate',
+  ],
+};
+
+/**
+ * The checklist row a document belongs to, by the row it was uploaded to.
+ * Normally that row itself. A row the checklist no longer lists (a rule key
+ * such as `income_certificate`, retired when the checklist began listing each
+ * document once) maps to the row of the same document: the same canonical
+ * type (a required row first), else a DOC_REF_SERVED_BY row. null: no row.
+ * Keeps files uploaded before that change visible, and lets an older client
+ * (or an open deficiency item) still name the retired row.
+ */
+export function checklistRowFor(slot: string, checklist: readonly string[]): string | null {
+  if (checklist.includes(slot)) return slot;
+  const type = canonicalTypeForSlot(slot);
+  if (type !== null) {
+    const same = checklist.filter((s) => canonicalTypeForSlot(s) === type);
+    const row = same.find((s) => !isOptionalSlot(s)) ?? same[0];
+    if (row) return row;
+  }
+  return (DOC_REF_SERVED_BY[slot] ?? []).find((s) => checklist.includes(s)) ?? null;
+}
+
+/**
+ * Rows an officer checks by eye: a photograph or a signature. There is
+ * nothing to read, so OCR never decides them: never "could not read", never a
+ * reason for the eligibility-review flag. The checklist row says "Visual
+ * check" (document-readiness.ts, outcome VISUAL_CHECK).
+ */
+export function isVisualCheckSlot(slot: string): boolean {
+  return /\b(photo|photograph|signature)\b/i.test(slot);
+}
 
 /**
  * A slot the applicant may leave empty: the guidelines' "(if applicable)"

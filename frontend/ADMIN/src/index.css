@@ -5,15 +5,21 @@
 @import '@fontsource/noto-sans/latin-400.css';
 @import '@fontsource/noto-sans/latin-500.css';
 @import '@fontsource/noto-sans/latin-600.css';
+@import '@fontsource/noto-sans/latin-700.css';
+@import '@fontsource/noto-sans/latin-800.css';
 @import '@fontsource/noto-sans-devanagari/devanagari-400.css';
 @import '@fontsource/noto-sans-devanagari/devanagari-500.css';
 @import '@fontsource/noto-sans-devanagari/devanagari-600.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-700.css';
 @import '@fontsource/nunito/latin-400.css';
 @import '@fontsource/nunito/latin-600.css';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
 @import '@fontsource/ibm-plex-mono/latin-500.css';
 @import "tailwindcss";
+@import "./shared/vs.css";
 @import "./tokens.css";
+@import "./theme.css";
+@import "./o3.css";
 
 :root {
   --navy-950: #07111f;
@@ -61,7 +67,7 @@ html {
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-body); min-width: 1180px; min-height: 100vh; background: rgba(242, 245, 248, 0); }
+body { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-body); min-height: 100vh; background: rgba(242, 245, 248, 0); }
 .app-shell { display: flex; min-height: 100vh; background: var(--slate-100); }
 .sidebar { width: 250px; position: fixed; top: 124px; bottom: 0; left: -250px; display: flex; flex-direction: column; padding: 14px 14px 16px; color: var(--navy-900); background: rgb(232, 240, 237); z-index: 5; transition: left .24s ease, box-shadow .24s ease; box-shadow: 8px 0 24px rgba(11, 25, 44, 0); }
 .sidebar-open .sidebar { left: 0; box-shadow: 8px 0 24px rgba(11, 25, 44, .16); }
@@ -344,10 +350,10 @@ kbd { font: inherit; color: var(--slate-500); background: var(--white); border: 
 .mini-search, .filter-pill { height: 32px; border: 1px solid var(--slate-300); border-radius: var(--radius-sm); display: flex; align-items: center; gap: 7px; padding: 0 9px; color: var(--slate-500); font-size: var(--fs-caption); background: var(--white); }
 .mini-search { width: 160px; }
 table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
-th { height: 34px; text-align: left; padding: 6px 14px; font-size: var(--fs-xs); font-weight: 600; line-height: var(--lh-heading); white-space: normal; letter-spacing: .04em; color: var(--slate-500); background: var(--slate-50); border-bottom: 1px solid var(--slate-200); }
+th { height: 34px; text-align: left; padding: 6px 14px; font-size: var(--fs-xs); font-weight: 600; line-height: var(--lh-heading); white-space: normal; letter-spacing: .04em; color: var(--slate-700); background: var(--slate-50); border-bottom: 1px solid var(--slate-200); }
 td { height: 57px; padding: 0 14px; border-bottom: 1px solid var(--slate-200); color: var(--slate-700); }
 tbody tr:hover { background: var(--slate-50); }
-.muted { color: var(--slate-500); }
+.muted { color: var(--slate-600); }
 .signal-cell { display: flex; align-items: center; gap: 7px; }
 .risk-score { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; border: 3px solid; }
 .risk-critical { color: var(--red-700); border-color: var(--red-700); background: var(--red-50); }
@@ -987,3 +993,11 @@ button.action:disabled { opacity: .5; cursor: not-allowed; }
 .history-list li small { color: var(--slate-500); font-size: var(--fs-xs); }
 /* Figures: tabular numerals so digits line up across rows and cards. */
 .num, .case-strip strong, .metric-main strong, .allocation-summary strong, .audit-stat strong, .kv-grid strong, .integrity-meta strong, .big-total, .quota-count strong, .total-ring strong, .confidence-ring, .rank-number, .risk-score, .sandbox-stats b, .page-number, .badge { font-variant-numeric: tabular-nums; }
+
+/* UI redesign, Stage 1: the existing module screens sit inside the shared
+   shell's content column. They are still desktop-width designs (Stage 3
+   redesigns them), so they scroll inside this box instead of the page. */
+.officer-content { min-width: 0; overflow-x: auto; }
+.officer-content .screen { min-width: 960px; }
+/* Officer screens hold wide work queues: a wider page than the student portal. */
+.vs-root { --vs-container: 1480px; }

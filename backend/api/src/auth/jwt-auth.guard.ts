@@ -22,7 +22,8 @@ function isClaims(value: unknown): value is AccessTokenClaims {
     isAppRole(c.role) &&
     nullableString(c.officer_id) &&
     nullableString(c.jurisdiction_state) &&
-    nullableString(c.jurisdiction_district)
+    nullableString(c.jurisdiction_district) &&
+    (c.institution_code === undefined || nullableString(c.institution_code))
   );
 }
 

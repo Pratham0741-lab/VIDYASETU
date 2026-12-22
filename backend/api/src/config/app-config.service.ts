@@ -55,6 +55,10 @@ export class AppConfigService {
     return this.config.http;
   }
 
+  get authThrottle(): Readonly<AppConfig['authThrottle']> {
+    return this.config.authThrottle;
+  }
+
   get database(): Readonly<AppConfig['database']> {
     return this.config.database;
   }

@@ -6,6 +6,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { can } from "../auth/permissions";
 import { useI18n, type I18n } from "../i18n";
 import { Action, Badge, ErrorNote, Icon, Loading, Note, SectionTitle, useRunner, type Tone } from "../ui";
+import { PageGuide, StepGuide, Stepper } from "../shared";
 import { NewDraftForm, NewSchemeForm } from "./studio/CreatePanel";
 import Editor from "./studio/Editor";
 import Preview from "./studio/Preview";
@@ -69,10 +70,25 @@ export default function SchemeStudio() {
   const current: SchemeSummary | undefined = schemes.find((s) => s.code === code);
   const versions = current?.versions ?? [];
   const selectedSummary = versions.find((v) => v.version_no === versionNo);
+  // UI Stage 4: the editor as four steps (kept in the address).
+  const step = Math.min(Math.max(Number(params.get("step")) || 0, 0), 3);
+  const setStep = (n: number) => {
+    const next = new URLSearchParams(params);
+    next.set("step", String(n));
+    setParams(next, { replace: true });
+  };
+  const stepNames = [t("studio.step.basics"), t("studio.step.rules"), t("studio.step.docs"), t("studio.step.dates")];
+  const stepText = [t("studio.stepText.basics"), t("studio.stepText.rules"), t("studio.stepText.docs"), t("studio.stepText.dates")];
+  const stepChecks = [
+    [t("studio.check.basics1"), t("studio.check.basics2")],
+    [t("studio.check.rules1"), t("studio.check.rules2")],
+    [t("studio.check.docs1"), t("studio.check.docs2")],
+    [t("studio.check.dates1"), t("studio.check.dates2"), t("studio.check.dates3")],
+  ];
 
   return <div className="screen studio-screen">
     <div className="page-header scheme-page-header">
-      <div className="studio-title"><div className="scheme-page-title">{current ? current.name : t("studio.title")}</div>
+      <div className="studio-title"><h1 className="scheme-page-title">{current ? current.name : t("studio.title")}</h1>
         <div className="scheme-page-subtitle">{current ? `${current.code} · ${current.department}` : t("studio.subtitle")}</div></div>
       <div className="header-actions">
         {detail && <div className="save-state"><Icon name="clock" size={15} /> {t("studio.updatedAt", { at: i18n.formatDate(detail.version.updated_at, true) })}</div>}
@@ -87,6 +103,7 @@ export default function SchemeStudio() {
       </div>
     </div>
 
+    <PageGuide purpose={t("studio.guide.purpose")} canDo={[t("studio.guide.do1"), t("studio.guide.do2"), t("studio.guide.do3")]} next={canAuthor ? t("studio.guide.nextAuthor") : t("studio.guide.nextRead")} open={!code} />
     {flash && <Note tone="success" title={flash} />}
     <section className="card studio-card studio-list">
       <SectionTitle title={t("studio.schemes")} description={t("studio.schemesNote")} action={<div className="header-actions">
@@ -114,7 +131,18 @@ export default function SchemeStudio() {
       {detailRunner.busy && !detail && <Loading />}
       {detail && selectedSummary && <VersionSummary detail={detail} />}
       {detail && selectedSummary && detail.scheme.code === code && detail.version.version_no === versionNo &&
-        <Editor key={detail.version.id} detail={detail} knownWorkflows={list?.known_workflows ?? []} canAuthor={canAuthor} onSaved={() => { loadDetail(); loadList(); }} />}
+        <>
+          <Stepper steps={stepNames} current={step} onSelect={setStep} />
+          <div className="o3-segments" role="group" aria-label={t("studio.stepJump")}>
+            {stepNames.map((n, i) => <button key={n} type="button" className={`vs-btn vs-btn-sm ${i === step ? "vs-btn-primary" : "vs-btn-secondary"}`} aria-current={i === step ? "step" : undefined} onClick={() => setStep(i)}>{i + 1}. {n}</button>)}
+          </div>
+          <StepGuide step={step + 1} total={4} title={stepNames[step]} text={stepText[step]} checks={stepChecks[step]} />
+          <Editor key={detail.version.id} step={step} detail={detail} knownWorkflows={list?.known_workflows ?? []} canAuthor={canAuthor} onSaved={() => { loadDetail(); loadList(); }} />
+          <div className="o3-actions o3-stepnav">
+            <button type="button" className="vs-btn vs-btn-secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>{t("common.previous")}</button>
+            <button type="button" className="vs-btn vs-btn-primary" disabled={step === 3} onClick={() => setStep(step + 1)}>{t("studio.nextStep")}</button>
+          </div>
+        </>}
       {detail && selectedSummary && detail.scheme.code === code && detail.version.version_no === versionNo &&
         <Preview key={`preview-${detail.version.id}`} detail={detail} canAuthor={canAuthor} />}
       {current && <Diff scheme={current} currentVersion={versionNo} />}

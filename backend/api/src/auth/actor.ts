@@ -14,6 +14,12 @@ export interface Actor {
   /** null for officers with national scope (and for applicants). */
   jurisdictionState: string | null;
   jurisdictionDistrict: string | null;
+  /**
+   * Step 3b: an institute officer's institution_code (its scope is that
+   * institution, not the whole district); null otherwise. Optional: tokens
+   * issued before Step 3b lack it (an INO without it sees no application).
+   */
+  institutionCode?: string | null;
 }
 
 /** Access-token claims (snake_case on the wire). */
@@ -23,6 +29,8 @@ export interface AccessTokenClaims {
   officer_id: string | null;
   jurisdiction_state: string | null;
   jurisdiction_district: string | null;
+  /** Step 3b: institute officers only (absent in older tokens). */
+  institution_code?: string | null;
 }
 
 export function actorFromClaims(claims: AccessTokenClaims): Actor {
@@ -32,5 +40,6 @@ export function actorFromClaims(claims: AccessTokenClaims): Actor {
     officerId: claims.officer_id,
     jurisdictionState: claims.jurisdiction_state,
     jurisdictionDistrict: claims.jurisdiction_district,
+    institutionCode: claims.institution_code ?? null,
   };
 }

@@ -1,0 +1,226 @@
+[
+  {
+    "screen": "hub",
+    "width": 1440,
+    "file": "hub-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "login",
+    "width": 1440,
+    "file": "login-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "my-applications",
+    "width": 1440,
+    "file": "my-applications-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "status-approved",
+    "width": 1440,
+    "file": "status-approved-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "hub-hindi",
+    "width": 1440,
+    "file": "hub-hindi-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "my-applications-returned",
+    "width": 1440,
+    "file": "my-applications-returned-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "status-returned",
+    "width": 1440,
+    "file": "status-returned-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "status-rejected",
+    "width": 1440,
+    "file": "status-rejected-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "status-withdraw-confirm",
+    "width": 1440,
+    "file": "status-withdraw-confirm-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "status-withdrawn",
+    "width": 1440,
+    "file": "status-withdrawn-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "apply-choose",
+    "width": 1440,
+    "file": "apply-choose-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "apply-step1",
+    "width": 1440,
+    "file": "apply-step1-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "apply-step2",
+    "width": 1440,
+    "file": "apply-step2-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "documents",
+    "width": 1440,
+    "file": "documents-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "profile",
+    "width": 1440,
+    "file": "profile-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "grievances",
+    "width": 1440,
+    "file": "grievances-1440.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "hub",
+    "width": 390,
+    "file": "hub-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "login",
+    "width": 390,
+    "file": "login-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "my-applications",
+    "width": 390,
+    "file": "my-applications-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "status-approved",
+    "width": 390,
+    "file": "status-approved-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "hub-hindi",
+    "width": 390,
+    "file": "hub-hindi-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "my-applications-returned",
+    "width": 390,
+    "file": "my-applications-returned-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "status-returned",
+    "width": 390,
+    "file": "status-returned-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "status-rejected",
+    "width": 390,
+    "file": "status-rejected-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "status-withdraw-confirm",
+    "width": 390,
+    "file": "status-withdraw-confirm-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "status-withdrawn",
+    "width": 390,
+    "file": "status-withdrawn-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "apply-choose",
+    "width": 390,
+    "file": "apply-choose-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "apply-step1",
+    "width": 390,
+    "file": "apply-step1-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "apply-step2",
+    "width": 390,
+    "file": "apply-step2-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "documents",
+    "width": 390,
+    "file": "documents-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "profile",
+    "width": 390,
+    "file": "profile-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  },
+  {
+    "screen": "grievances",
+    "width": 390,
+    "file": "grievances-390.png",
+    "horizontalScroll": false,
+    "violations": []
+  }
+]

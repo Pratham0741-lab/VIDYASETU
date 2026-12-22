@@ -40,6 +40,12 @@ export interface ApplicationRef {
   applicant_id: string;
   jurisdiction_state: string;
   jurisdiction_district: string | null;
+  /**
+   * Step 0 (UI redesign): the application's institution, so an institute
+   * officer is notified only about its own institution's applications (the
+   * same scope as officer_sees_application). null when none is recorded.
+   */
+  institution_code: string | null;
 }
 
 export interface WorkflowTransitionEvent extends ApplicationRef {
@@ -288,6 +294,7 @@ export function applicationRef(app: {
   applicant_id: string;
   jurisdiction_state: string;
   jurisdiction_district: string | null;
+  institution_code: string | null;
 }): ApplicationRef {
   return {
     application_id: app.id,
@@ -295,5 +302,6 @@ export function applicationRef(app: {
     applicant_id: app.applicant_id,
     jurisdiction_state: app.jurisdiction_state,
     jurisdiction_district: app.jurisdiction_district,
+    institution_code: app.institution_code,
   };
 }

@@ -74,7 +74,7 @@ export default function LandingScreen() {
   };
 
   return (
-    <main className="app-page landing-page">
+    <div className="app-page landing-page">
       <section className="landing-hero" aria-labelledby="landing-title">
         <span className="tag tag-amber">{t("landing.badge")}</span>
         <h1 id="landing-title">{t("brand.name")}</h1>
@@ -165,6 +165,6 @@ export default function LandingScreen() {
           <Card className={`info-card ${accent}`} key={title}><span className="info-icon"><Icon name={icon} size={24} /></span><div><h3>{t(title)}</h3><p className="muted">{t(text)}</p></div></Card>
         ))}
       </section>
-    </main>
+    </div>
   );
 }

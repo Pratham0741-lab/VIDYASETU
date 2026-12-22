@@ -18,6 +18,7 @@ import { RenewalService } from '../src/post-selection/renewal.service';
 import { SanctionService } from '../src/post-selection/sanction.service';
 import { AppModule } from '../src/app.module';
 import { AnalyticsService } from '../src/analytics/analytics.service';
+import { AuditEventsService } from '../src/audit/audit-events';
 import { AuditService } from '../src/audit/audit.service';
 import { BulkActionsService } from '../src/bulk-actions/bulk-actions.service';
 import { DeficienciesService } from '../src/deficiencies/deficiencies.service';
@@ -29,6 +30,8 @@ import { SlaSweepService } from '../src/workflow/sla-sweep.service';
 import { OfficerPreferencesService } from '../src/officers/officer-preferences';
 import { PrivacyService } from '../src/privacy/privacy.service';
 import { RetentionService } from '../src/retention/retention.service';
+import { ApplicationContactsService } from '../src/applications/application-contacts';
+import { OfficerWorklistService } from '../src/applications/officer-worklist';
 import { ApplicationHistoryService } from '../src/applications/application-history';
 import { MeService } from '../src/auth/me';
 import { DocumentAccessService } from '../src/documents/document-access';
@@ -284,6 +287,22 @@ const ROUTES: Record<string, RouteSpec> = {
   'POST /api/v1/applications/:id/resubmit': {
     method: 'post',
     path: `/api/v1/applications/${APP_ID}/resubmit`,
+    okStatus: 200,
+    matrix: {
+      APPLICANT: A,
+      SUPER_ADMIN: D,
+      MINISTRY_OFFICER: D,
+      STATE_NODAL_OFFICER: D,
+      DISTRICT_NODAL_OFFICER: D,
+      INSTITUTE_NODAL_OFFICER: D,
+      COMMITTEE: D,
+      AUDITOR: D,
+    },
+  },
+  'POST /api/v1/applications/:id/withdraw': {
+    method: 'post',
+    path: `/api/v1/applications/${APP_ID}/withdraw`,
+    body: { reason: 'I have received another scholarship.' },
     okStatus: 200,
     matrix: {
       APPLICANT: A,
@@ -671,6 +690,21 @@ const ROUTES: Record<string, RouteSpec> = {
   'GET /api/v1/audit/verify': {
     method: 'get',
     path: '/api/v1/audit/verify',
+    okStatus: 200,
+    matrix: {
+      APPLICANT: D,
+      SUPER_ADMIN: A,
+      MINISTRY_OFFICER: D,
+      STATE_NODAL_OFFICER: D,
+      DISTRICT_NODAL_OFFICER: D,
+      INSTITUTE_NODAL_OFFICER: D,
+      COMMITTEE: D,
+      AUDITOR: A,
+    },
+  },
+  'GET /api/v1/audit/events': {
+    method: 'get',
+    path: '/api/v1/audit/events?page=1&page_size=25',
     okStatus: 200,
     matrix: {
       APPLICANT: D,
@@ -2215,6 +2249,51 @@ const ROUTES: Record<string, RouteSpec> = {
       AUDITOR: D,
     },
   },
+  'GET /api/v1/applications/:id/contacts': {
+    method: 'get',
+    path: `/api/v1/applications/${APP_ID}/contacts`,
+    okStatus: 200,
+    matrix: {
+      APPLICANT: A,
+      SUPER_ADMIN: D,
+      MINISTRY_OFFICER: D,
+      STATE_NODAL_OFFICER: D,
+      DISTRICT_NODAL_OFFICER: D,
+      INSTITUTE_NODAL_OFFICER: D,
+      COMMITTEE: D,
+      AUDITOR: D,
+    },
+  },
+  'GET /api/v1/officer/summary': {
+    method: 'get',
+    path: '/api/v1/officer/summary',
+    okStatus: 200,
+    matrix: {
+      APPLICANT: D,
+      SUPER_ADMIN: D,
+      MINISTRY_OFFICER: A,
+      STATE_NODAL_OFFICER: A,
+      DISTRICT_NODAL_OFFICER: A,
+      INSTITUTE_NODAL_OFFICER: A,
+      COMMITTEE: D,
+      AUDITOR: D,
+    },
+  },
+  'GET /api/v1/officer/applications': {
+    method: 'get',
+    path: '/api/v1/officer/applications?page=1&page_size=25',
+    okStatus: 200,
+    matrix: {
+      APPLICANT: D,
+      SUPER_ADMIN: D,
+      MINISTRY_OFFICER: A,
+      STATE_NODAL_OFFICER: A,
+      DISTRICT_NODAL_OFFICER: A,
+      INSTITUTE_NODAL_OFFICER: A,
+      COMMITTEE: D,
+      AUDITOR: D,
+    },
+  },
   'GET /api/v1/selection-lists/:id/objections': {
     method: 'get',
     path: `/api/v1/selection-lists/${APP_ID}/objections`,
@@ -2307,6 +2386,9 @@ const PUBLIC_ROUTES = [
   'POST /api/v1/schemes/check-eligibility',
   'POST /api/v1/schemes/:code/versions/:version/check-eligibility',
   'GET /api/v1/schemes/:code/versions/:version/form-schema',
+  // UI Stage 0: the institutions offered on the application form (read only).
+  'GET /api/v1/institutions',
+  'GET /api/v1/track/:application_no',
 ];
 
 const CASES = Object.entries(ROUTES).flatMap(([route, spec]) =>
@@ -2502,6 +2584,13 @@ describe('RBAC role-permission matrix (e2e)', () => {
         createForRun: () => Promise.resolve('list'),
         objections: () => Promise.resolve({ selection_list_id: 'x', objections: [] }),
       })
+      .overrideProvider(OfficerWorklistService)
+      .useValue({
+        summary: () => Promise.resolve({ role: 'x', by_stage: {} }),
+        list: () => Promise.resolve({ total: 0, page: 1, page_size: 25, items: [] }),
+      })
+      .overrideProvider(ApplicationContactsService)
+      .useValue({ contacts: () => Promise.resolve({ application_id: 'x', offices: [] }) })
       .overrideProvider(ApplicationHistoryService)
       .useValue({ history: () => Promise.resolve({ application_id: 'x', history: [] }) })
       .overrideProvider(MeService)
@@ -2525,6 +2614,10 @@ describe('RBAC role-permission matrix (e2e)', () => {
       .useValue({ list: () => Promise.resolve({ selections: [], objections: [] }) })
       .overrideProvider(AuditService)
       .useValue({ verify: () => Promise.resolve({ ok: true }) })
+      .overrideProvider(AuditEventsService)
+      .useValue({
+        list: () => Promise.resolve({ total: 0, page: 1, page_size: 25, areas: [], items: [] }),
+      })
       .overrideProvider(AnalyticsService)
       .useValue({
         funnel: () =>

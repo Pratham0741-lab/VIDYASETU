@@ -293,6 +293,18 @@ function buildPlan() {
   renewPending.renewal = 'PENDING';
   // Bulk verification at the institute level for two institutions (workload: bulk_actions).
   const bulkInstitutions = ['JH-GUM-01', 'JH-KHU-02'];
+  // Deliberate review cases: the documents are otherwise clean, so these (and the scenarios that
+  // fail a rule by design: expired income certificates, the duplicate file) are the applications
+  // the automatic gate sends to an individual eligibility review. Two sit in the bulk batches, so
+  // bulk VERIFY skips them; the institute officer then confirms each with a written reason.
+  const pick = (code, flag, pred) => {
+    const a = ['DNO', 'SNO', 'F'].map((sc) => applicants.find((x) => pred(x) && x.scenario === sc)).find(Boolean);
+    if (!a) throw new Error(`no applicant for the ${code} review case`);
+    a.flag = flag;
+  };
+  pick('name mismatch', 'NAME_MISMATCH', (x) => x.inst.code === 'JH-GUM-01');
+  pick('unreadable certificate', 'UNREADABLE', (x) => x.inst.code === 'JH-KHU-02');
+  pick('wrong district', 'WRONG_DISTRICT', (x) => x.scheme === 'POST_MATRIC' && !bulkInstitutions.includes(x.inst.code) && !x.benignTwin);
   return { officers, applicants, bulkInstitutions };
 }
 
@@ -328,36 +340,60 @@ function docsFor(a, checklist) {
 /** Deterministic per-applicant number in [lo, hi]: document texts never depend on run order. */
 const h = (a, salt, lo, hi) => lo + (((a.n * 2654435761 + salt * 40503) >>> 0) % (hi - lo + 1));
 const INCOME_ISSUED = (a) => (['DEF_EXPIRED', 'RESUB', 'RESUB_VERIFIED'].includes(a.scenario) ? '2024-03-12' : `2026-0${h(a, 1, 4, 7)}-1${h(a, 2, 0, 9)}`);
+/** NAME_MISMATCH: the income certificate is issued in the father's name. */
+const certificateHolder = (a) => (a.flag === 'NAME_MISMATCH' ? `Budhram ${a.last}` : `${a.first} ${a.last}`);
+/** WRONG_DISTRICT: the domicile certificate names another district than the registered one. */
+const domicileDistrict = (a) => (a.flag === 'WRONG_DISTRICT' ? (a.inst.district === 'Ranchi' ? 'Lohardaga' : 'Ranchi') : a.inst.district);
+const ISSUED_DOC = '2026-06-15';
 function docText(a, kind, issued, slotLabel) {
   const name = `${a.first} ${a.last}`;
   const head = 'SYNTHETIC DEMO DOCUMENT - NOT A REAL CERTIFICATE - VIDYASETU PROTOTYPE';
   const L = {
     caste: ['GOVERNMENT OF JHARKHAND', 'SCHEDULED TRIBE CERTIFICATE', `Certificate No: ${a.caste_cert}`, `This is to certify that ${name}, resident of ${a.inst.district} district, Jharkhand, belongs to a Scheduled Tribe.`, 'Issuing authority: Circle Officer (synthetic)'],
-    income: ['GOVERNMENT OF JHARKHAND', 'INCOME CERTIFICATE', `Certificate No: ${incomeCertNo(a, issued)}`, `Name: ${name}`, `Annual family income: Rs ${a.income}`, `Issue date: ${issued}`],
+    income: ['GOVERNMENT OF JHARKHAND', 'INCOME CERTIFICATE', `Certificate No: ${incomeCertNo(a, issued)}`, `Name: ${certificateHolder(a)}`, `Annual family income: Rs ${a.income}`, `Issue date: ${issued}`],
     marksheet: ['STATEMENT OF MARKS (synthetic)', `Name of candidate: ${name}`, `Examination: ${a.scheme === 'NFST' ? 'M.A. / M.Sc. final' : 'Higher Secondary (Class XII)'}`, `Percentage: ${h(a, 3, 58, 91)}%`, 'Result: PASS'],
-    bonafide: [a.inst.name, 'BONA FIDE CERTIFICATE', `Certified that ${name} is a bona fide student of this institution in year ${a.yearOfStudy} of ${a.inst.course}, session ${YEAR}.`],
+    bonafide: [a.flag === 'UNREADABLE' ? '[institution stamp smudged, name illegible]' : a.inst.name, 'BONA FIDE CERTIFICATE', `Certified that ${name} is a bona fide student of this institution in year ${a.yearOfStudy} of ${a.inst.course}, session ${YEAR}.`, `Date: ${ISSUED_DOC}`],
     fee: [a.inst.name, 'FEE RECEIPT', `Received from ${name}`, `Tuition fee for session ${YEAR}: Rs ${h(a, 4, 12, 95)}000`],
     passbook: ['BANK PASSBOOK - FIRST PAGE (synthetic)', `Account holder: ${name}`, `Account: XXXXXXX${a.bank.replace(/\D/g, '').slice(-4)}`],
-    domicile: ['GOVERNMENT OF JHARKHAND', 'DOMICILE CERTIFICATE', `${name} is a permanent resident of ${a.inst.district} district, Jharkhand.`],
+    domicile: ['GOVERNMENT OF JHARKHAND', 'DOMICILE CERTIFICATE', `Certificate No: JH-DOM-${a.key}`, `${name} is a permanent resident of ${domicileDistrict(a)} district, Jharkhand.`],
     net: ['JOINT CSIR-UGC NET SCORECARD (synthetic)', `Candidate: ${name}`, 'Result: Qualified for JRF', `Score: ${h(a, 5, 60, 90)}`],
     admission: [a.inst.name, 'Ph.D ADMISSION / JOINING CERTIFICATE', `${name} joined the Ph.D programme in ${a.inst.course} in year ${2026 - a.yearOfStudy}.`],
-    matric: ['JHARKHAND ACADEMIC COUNCIL (synthetic)', 'MATRICULATION CERTIFICATE', `Name: ${name}`, `Date of birth: ${a.dob}`],
+    matric: ['JHARKHAND ACADEMIC COUNCIL (synthetic)', 'MATRICULATION CERTIFICATE', `Name: ${name}`, `Date of birth: ${a.dob}`, `Percentage: ${h(a, 6, 55, 88)}%`],
     photo: ['PASSPORT SIZE PHOTOGRAPH (placeholder)', `Applicant: ${name}`, 'No real photograph: synthetic demo applicant.'],
-    progress: [a.inst.name, 'RESEARCH PROGRESS REPORT', `Scholar: ${name}`, `Year ${a.yearOfStudy}: coursework completed, field survey in progress; supervisor satisfied.`],
+    progress: [a.inst.name, 'RESEARCH PROGRESS REPORT', `Scholar: ${name}`, `Session ${YEAR}, year ${a.yearOfStudy}: coursework completed, field survey in progress; supervisor satisfied.`],
     institution: [a.inst.name, 'INSTITUTION VERIFICATION', `Institution code: ${a.inst.code}`, `Enrolment of ${name} in ${a.inst.course} verified for session ${YEAR}.`],
   };
   return [head, ...L[kind], ...(slotLabel ? [`Checklist item: ${slotLabel}`] : [])].join('\n');
 }
 // ML_MODE=mock "reads" what the marker says, else fixed defaults (MOCK-INC-0001 on every income
-// certificate, one MOCK bank account on every passbook) - which the fraud detectors would match
-// across all applicants. So every identifier the mock would read is given the applicant's own
-// value, exactly as the rendered page shows it.
-function markerFor(a, kind, issued) {
-  const p = [`clean;holder_name=${encodeURIComponent(`${a.first} ${a.last}`)}`];
-  if (kind === 'income') p.push(`issue_date=${issued}`, `family_income_annual=${a.income}`, `certificate_number=${encodeURIComponent(incomeCertNo(a, issued))}`);
-  else if (kind === 'caste') p.push(`caste_cert_number=${encodeURIComponent(a.caste_cert)}`);
-  else if (kind === 'passbook') p.push(`bank_account=${encodeURIComponent(a.bank)}`);
-  else p.push(`document_number=${encodeURIComponent(`DEMO-${a.key}-${kind.toUpperCase()}`)}`, 'issue_date=2026-06-15');
+// certificate, one MOCK bank account on every passbook, MOCK INSTITUTION on every bona fide) -
+// which the fraud detectors would match across all applicants and the document rules would fail.
+// So every value the mock would read is the one the rendered page shows: the rules then pass or
+// fail on the document's content, as with real OCR. holder_name fills every person-name field
+// (applicant_name, candidate_name, ...) unless the marker names that field itself. Without a
+// type the mock classifier answers "unknown_document" (confidence 0.5), and a document with no
+// rule check (fee receipt, passbook, offer letter) would then go to an officer as "type uncertain".
+const enc = encodeURIComponent;
+function markerFor(a, kind, issued, slot) {
+  const scenario = a.flag === 'UNREADABLE' && kind === 'bonafide' ? 'low_confidence_field;low=institution_name' : 'clean';
+  // type: what the classifier recognises (the mock maps a checklist label to its canonical type).
+  const p = [`${scenario};type=${enc(slot)};holder_name=${enc(`${a.first} ${a.last}`)}`];
+  const institution = [`institution_name=${enc(a.inst.name)}`, `academic_year=${YEAR}`];
+  if (kind === 'income') {
+    p.push(`issue_date=${issued}`, `family_income_annual=${a.income}`, `certificate_number=${enc(incomeCertNo(a, issued))}`);
+    if (a.flag === 'NAME_MISMATCH') p.push(`applicant_name=${enc(certificateHolder(a))}`);
+  } else if (kind === 'caste') p.push(`caste_cert_number=${enc(a.caste_cert)}`, 'category=ST', 'issue_date=2025-06-01');
+  else if (kind === 'passbook') p.push(`bank_account=${enc(a.bank)}`);
+  else if (kind === 'marksheet') p.push(`percentage=${h(a, 3, 58, 91)}`, 'issue_date=2025-06-01');
+  else if (kind === 'matric') p.push(`percentage=${h(a, 6, 55, 88)}`, 'issue_date=2016-05-30');
+  // UNREADABLE: the institution's stamp is illegible, so the name is not read at all (a mandatory
+  // value of the bona fide rules): the document goes to an officer as "could not be read".
+  else if (kind === 'bonafide' && a.flag === 'UNREADABLE') p.push('institution_name=', `academic_year=${YEAR}`, `issue_date=${ISSUED_DOC}`);
+  else if (kind === 'bonafide' || kind === 'admission') p.push(...institution, `issue_date=${ISSUED_DOC}`);
+  else if (kind === 'progress') p.push(...institution);
+  else if (kind === 'domicile') p.push(`state=${STATE}`, `district=${enc(domicileDistrict(a))}`, `certificate_number=JH-DOM-${a.key}`, 'issue_date=2025-06-01');
+  else if (kind === 'net') p.push(`result=${enc('Qualified for JRF')}`, `score=${h(a, 5, 60, 90)}`, `roll_number=NET-${a.key}`);
+  else p.push(`document_number=${enc(`DEMO-${a.key}-${kind.toUpperCase()}`)}`, `issue_date=${ISSUED_DOC}`);
   return p.join(';');
 }
 /** One number per certificate: the renewed certificate of a resubmission is a new one. */
@@ -421,6 +457,31 @@ async function waitProcessed(tok, docId) {
 }
 
 // ------------------------------------------------------------ phase 1: officers
+// The institution registry (UI Stage 0, table institutions): every synthetic institution,
+// so the application form's dropdown lists them and POST /applications accepts their codes.
+// Reference data; written as the database owner (the api can only read it). Idempotent.
+function ensureInstitutions() {
+  const sqlLit = (v) => `'${String(v).replace(/'/g, "''")}'`;
+  const rows = INSTITUTIONS.map((i) => `(${sqlLit(i.code)}, ${sqlLit(i.name)}, ${sqlLit(STATE)}, ${sqlLit(i.district)})`).join(', ');
+  psql(`INSERT INTO institutions (code, name, state, district) VALUES ${rows}
+ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, state = EXCLUDED.state, district = EXCLUDED.district,
+  is_active = true, updated_at = now()
+  WHERE (institutions.name, institutions.state, institutions.district, institutions.is_active)
+        IS DISTINCT FROM (EXCLUDED.name, EXCLUDED.state, EXCLUDED.district, true);`);
+}
+// Office helpdesk contacts (UI Stage 2): the synthetic backfill from migration
+// 20261208110000_office_contacts (its section 3), run again now that the seed's
+// institutions exist. Idempotent: only institutions / offices without contacts.
+function ensureOfficeContacts() {
+  const migration = readFileSync(
+    join(REPO, 'api', 'prisma', 'migrations', '20261208110000_office_contacts', 'migration.sql'),
+    'utf8',
+  );
+  const marker = '-- 3. Synthetic backfill';
+  const at = migration.indexOf(marker);
+  if (at < 0) throw new Error('office contacts backfill not found in its migration');
+  psql(migration.slice(at));
+}
 async function ensureOfficers(plan) {
   const admin = await token(ENV.ADMIN_EMAIL, ENV.ADMIN_PASSWORD);
   if (!admin) throw new Error('the SUPER_ADMIN in demo.env cannot log in');
@@ -495,7 +556,7 @@ async function ensureDocuments(a, tok, shared) {
     const key = `${a.key}-s${dupSlot.i}`;
     const legacy = join(DOCS_DIR, `${a.key}-marksheet.png`); // name used by the first run
     const img = existsSync(legacy) ? readFileSync(legacy) : renderMany([{ key, text: docText(a, 'marksheet', issued, dupSlot.slot) }])[key];
-    shared.dupMarksheet = withMarker(img, markerFor(a, 'marksheet', issued));
+    shared.dupMarksheet = withMarker(img, markerFor(a, 'marksheet', issued, dupSlot.slot));
   }
   // Terminal (REJECTED) or DEFECTIVE with open items: uploads are refused or restricted to the
   // named documents (those are handled by the resubmission step).
@@ -504,7 +565,7 @@ async function ensureDocuments(a, tok, shared) {
   const images = renderMany(missing.map((w) => ({ key: `${a.key}-s${w.i}`, text: docText(a, w.kind, issued, w.slot) })));
   const pending = [];
   for (const w of missing) {
-    let bytes = withMarker(images[`${a.key}-s${w.i}`], markerFor(a, w.kind, issued));
+    let bytes = withMarker(images[`${a.key}-s${w.i}`], markerFor(a, w.kind, issued, w.slot));
     if (a.scenario === 'DUP_COPY' && w === dupSlot) bytes = shared.dupMarksheet;
     const r = await upload(tok, a.appId, w.slot, bytes, `${w.kind}.png`);
     if (r.status === 409 && ['application_closed', 'slot_not_in_open_deficiency'].includes(r.body?.details?.reason)) return;
@@ -515,6 +576,19 @@ async function ensureDocuments(a, tok, shared) {
   for (const id of pending) await waitProcessed(tok, id);
   state.docsComplete[a.key] = true;
   saveState();
+}
+/**
+ * The one submission gate (api: ApplicationsService.create): an application waits in SUBMITTED
+ * until its required documents are uploaded and scanned; documents/complete then runs the
+ * automatic eligibility gate. Idempotent: an application past SUBMITTED is left as it is.
+ */
+async function ensureGate(a, tok) {
+  for (let i = 0; i < 90; i++) {
+    const r = must(`complete ${a.key}`, await http('POST', `/applications/${a.appId}/documents/complete`, { token: tok }), [200]);
+    if (r.current_stage !== 'SUBMITTED') return r.current_stage;
+    await new Promise((res) => setTimeout(res, 2000)); // scans or the consistency check still running
+  }
+  throw new Error(`${a.key}: still SUBMITTED after its documents (readiness never ready)`);
 }
 /** The application's open deficiency items (any status other than RESOLVED). */
 async function openItems(a, tok) {
@@ -542,7 +616,7 @@ async function answerDeficiency(a) {
     const issued = kind === 'income' && renew ? '2026-08-20' : INCOME_ISSUED(a);
     const key = `${a.key}-s${idx}${kind === 'income' && renew ? '-renewed' : ''}`;
     const img = renderMany([{ key, text: docText(a, kind, issued, slot) }])[key];
-    const up = await upload(t, a.appId, slot, withMarker(img, markerFor(a, kind, issued)), `${kind}.png`);
+    const up = await upload(t, a.appId, slot, withMarker(img, markerFor(a, kind, issued, slot)), `${kind}.png`);
     if (up.status === 409 && up.body?.details?.reason === 'slot_not_in_open_deficiency') continue;
     const b = must(`answer ${a.key} ${slot}`, up, [200, 202]);
     note('documents_uploaded');
@@ -575,11 +649,11 @@ BEGIN
     IF v_old IS NULL OR v_old <= r.target + interval '1 hour' THEN CONTINUE; END IF;
     v_shift := v_old - r.target;
     UPDATE applications SET submitted_at = submitted_at - v_shift, created_at = created_at - v_shift,
-           stage_entered_at = CASE WHEN stage_entered_at <= v_old + interval '10 minutes' THEN stage_entered_at - v_shift ELSE stage_entered_at END,
-           stage_due_at = CASE WHEN stage_entered_at <= v_old + interval '10 minutes' THEN stage_due_at - v_shift ELSE stage_due_at END
+           stage_entered_at = CASE WHEN stage_entered_at <= v_old + interval '45 minutes' THEN stage_entered_at - v_shift ELSE stage_entered_at END,
+           stage_due_at = CASE WHEN stage_entered_at <= v_old + interval '45 minutes' THEN stage_due_at - v_shift ELSE stage_due_at END
      WHERE id = r.app_id;
     UPDATE workflow_transitions SET created_at = created_at - v_shift
-     WHERE application_id = r.app_id AND created_at <= v_old + interval '10 minutes';
+     WHERE application_id = r.app_id AND created_at <= v_old + interval '45 minutes';
     UPDATE documents SET created_at = created_at - v_shift, updated_at = updated_at - v_shift
      WHERE application_id = r.app_id AND created_at <= v_old + interval '60 minutes';
     n := n + 1;
@@ -607,6 +681,20 @@ const REMARKS = {
   DEF_EXPIRED: 'The income certificate is older than twelve months. Please upload a current certificate.',
   DEF_OFFICER: 'The ST certificate carries no seal or signature of the issuing authority. Please upload an attested copy.',
 };
+/**
+ * The institute officer's written reason when confirming an application the automatic gate sent
+ * to an individual eligibility review (verify needs eligibility_review_confirmed and remarks).
+ */
+const REVIEW_REMARKS = {
+  NAME_MISMATCH: "Income certificate is issued in the father's name; relationship confirmed from the ration card on file.",
+  UNREADABLE: 'Institution stamp on the bona fide certificate is illegible in the scan; checked against the original at the counter.',
+  WRONG_DISTRICT: 'Domicile certificate names another district; the family moved, the tehsil record confirms Jharkhand domicile.',
+  RESUB_VERIFIED: 'The renewed income certificate is current and matches the declared income; earlier expired copy replaced.',
+};
+const verifyBody = (a, v) =>
+  v.needs_eligibility_review
+    ? { eligibility_review_confirmed: true, remarks: REVIEW_REMARKS[a.flag] ?? REVIEW_REMARKS[a.scenario] ?? 'Documents checked individually against the application; eligibility confirmed.' }
+    : {};
 async function drive(plan, a) {
   const ino = officerFor(plan, `INO:${a.inst.code}`);
   const dno = officerFor(plan, `DNO:${a.inst.district}`);
@@ -628,7 +716,7 @@ async function drive(plan, a) {
       if (stage === 'DEFECTIVE') throw new Error(`${a.key}: DEFECTIVE with nothing left to answer`);
       if (a.scenario === 'RESUB' && stage === 'INO_VERIFIED') return stage;
       if (a.scenario === 'RESUB_VERIFIED' && stage === 'INO_VERIFIED') {
-        await act(plan, a, ino, 'verify', v.needs_eligibility_review ? { eligibility_review_confirmed: true } : {});
+        await act(plan, a, ino, 'verify', verifyBody(a, v));
         continue;
       }
       if (stage === target) return stage;
@@ -654,7 +742,7 @@ async function drive(plan, a) {
     const forward = { INO_VERIFIED: ino, DNO_VERIFIED: dno, SNO_VERIFIED: sno }[stage];
     const order = ['INO_VERIFIED', 'DNO_VERIFIED', 'SNO_VERIFIED', 'MINISTRY_APPROVED'];
     if (forward && order.indexOf(stage) < order.indexOf(target === 'REJECTED' ? 'DNO_VERIFIED' : target)) {
-      await act(plan, a, forward, 'verify', v.needs_eligibility_review && stage === 'INO_VERIFIED' ? { eligibility_review_confirmed: true } : {});
+      await act(plan, a, forward, 'verify', stage === 'INO_VERIFIED' ? verifyBody(a, v) : {});
       continue;
     }
     return stage;
@@ -672,6 +760,10 @@ async function bulkVerify(plan) {
     const r = must(`bulk ${code}`, await http('POST', '/applications/bulk-actions', { token: await token(ino), body: { action: 'VERIFY', application_ids: ids } }));
     note('bulk_verified', r.changed ?? 0);
     log(`  bulk VERIFY by ${ino}: requested ${r.requested}, changed ${r.changed}, skipped ${r.skipped} (batch ${r.batch_id})`);
+    for (const it of (r.items ?? []).filter((x) => x.outcome === 'SKIPPED')) {
+      log(`    skipped ${it.application_no ?? it.application_id}: ${it.skip_reason === 'NEEDS_INDIVIDUAL_ELIGIBILITY_REVIEW' ? 'needs review' : it.skip_reason}`);
+      note('bulk_skipped_needs_review', it.skip_reason === 'NEEDS_INDIVIDUAL_ELIGIBILITY_REVIEW' ? 1 : 0);
+    }
   }
 }
 
@@ -790,6 +882,8 @@ async function main() {
   log(`demo seed ${SEED}: ${plan.applicants.length} applicants, ${plan.officers.length} officers, academic year ${YEAR}; state in ${OUT}`);
 
   log('phase 1: officers');
+  ensureInstitutions();
+  ensureOfficeContacts();
   await ensureOfficers(plan);
 
   const min = await token(officerFor(plan, 'MIN'));
@@ -806,6 +900,7 @@ async function main() {
     for (const a of wave) {
       const tok = await ensureApplicant(a, versionIds);
       await ensureDocuments(a, tok, shared);
+      await ensureGate(a, tok);
     }
     const moved = backdateWave(wave);
     log(`  wave ${w} (${WAVE_START[w]}): ${wave.length} applications; submitted more than a day ago now: ${moved}`);

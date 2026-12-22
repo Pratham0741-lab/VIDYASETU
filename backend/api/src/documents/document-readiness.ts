@@ -1,4 +1,9 @@
-import { CANONICAL_DOCUMENT_TYPES, canonicalTypeForSlot, isOptionalSlot } from './document-types';
+import {
+  CANONICAL_DOCUMENT_TYPES,
+  canonicalTypeForSlot,
+  isOptionalSlot,
+  isVisualCheckSlot,
+} from './document-types';
 import type { RuleCheck, Verification } from './document-verification';
 
 /**
@@ -21,6 +26,9 @@ import type { RuleCheck, Verification } from './document-verification';
  * - RECEIVED_MANUAL: received; nothing could be read, an officer checks it by hand.
  * - NEEDS_ATTENTION: only a file unusable as a file (blank, corrupt, unreadable
  *   PDF): the one case the applicant is asked to upload again.
+ * - VISUAL_CHECK: a photograph or signature row (isVisualCheckSlot). Nothing to
+ *   read: the officer looks at it. Never "not read", never an officer-review
+ *   slot, so never a reason for the eligibility-review flag on its own.
  */
 export type SlotOutcome =
   | 'MISSING'
@@ -29,7 +37,8 @@ export type SlotOutcome =
   | 'RECEIVED_FLAGGED'
   | 'RECEIVED_REVIEW'
   | 'RECEIVED_MANUAL'
-  | 'NEEDS_ATTENTION';
+  | 'NEEDS_ATTENTION'
+  | 'VISUAL_CHECK';
 
 /** Outcomes an officer settles; the application moves on with them. */
 export const OFFICER_CHECK_OUTCOMES: ReadonlySet<SlotOutcome> = new Set([
@@ -43,6 +52,7 @@ export type AttentionReason =
   | { code: 'quality'; issues: string[] }
   | { code: 'unreadable' }
   | { code: 'not_read' }
+  | { code: 'visual_check' }
   | { code: 'missing_fields'; fields: string[] }
   | { code: 'wrong_type'; detected: string | null }
   | { code: 'type_uncertain' }
@@ -174,6 +184,14 @@ export function slotResult(
       outcome: 'NEEDS_ATTENTION',
       reasons: [{ code: 'unreadable' }, { code: 'quality', issues: doc.quality?.issues ?? [] }],
     };
+  }
+  // A photograph or signature: the officer looks at it; OCR has nothing to decide.
+  if (isVisualCheckSlot(slot)) {
+    const settled = doc.state === 'FAILED' || doc.extraction?.status === 'COMPLETED';
+    if (!settled) return { outcome: 'SCANNING', reasons: [] };
+    return accepted
+      ? { outcome: 'VERIFIED', reasons: [] }
+      : { outcome: 'VISUAL_CHECK', reasons: [{ code: 'visual_check' }] };
   }
   // The pipeline gave up (ml unavailable after retries): the file is stored,
   // an officer reads it.

@@ -214,6 +214,7 @@ describe('grievance notification intents', () => {
     applicant_id: 'p',
     jurisdiction_state: 'Jharkhand',
     jurisdiction_district: 'Ranchi',
+    institution_code: 'JH-RAN-01',
     grievance_id: 'g',
     subject_type: 'DISBURSEMENT',
     previous_status: null,

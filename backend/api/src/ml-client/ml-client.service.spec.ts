@@ -58,6 +58,21 @@ describe('MlClientService', () => {
     expect((init.headers as Record<string, string>)['X-Request-ID']).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it('extract: a type the ml service does not know is not sent (it classifies itself)', async () => {
+    const ok = { value: {}, confidence: {}, raw_text: '' };
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(ok)));
+    const client = createClient();
+    for (const t of ['DOMICILE_CERTIFICATE', 'NET_SCORECARD', 'RESEARCH_PROGRESS_REPORT', null]) {
+      await client.extractFields(Buffer.from('png'), t);
+    }
+    await client.extractFields(Buffer.from('png'), 'INCOME_CERTIFICATE');
+    const bodies = (fetchMock.mock.calls as [string, RequestInit][]).map(
+      ([, init]) => JSON.parse(init.body as string) as Record<string, unknown>,
+    );
+    expect(bodies.slice(0, 4).every((b) => !('document_type' in b))).toBe(true);
+    expect(bodies[4].document_type).toBe('INCOME_CERTIFICATE');
+  });
+
   it('raises DEPENDENCY_UNAVAILABLE when ml is unreachable', async () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
 

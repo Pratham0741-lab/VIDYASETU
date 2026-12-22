@@ -2,17 +2,26 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { I18nProvider, useI18n } from "./i18n";
-import Shell from "./layout";
-import ApplicationScreen from "./screens/Apply";
+import { PublicLayout, StudentLayout } from "./portal";
 import ConsentScreen from "./screens/Consent";
-import DashboardScreen from "./screens/Dashboard";
 import DeficiencyScreen from "./screens/Deficiencies";
-import LandingScreen from "./screens/Landing";
 import LoginScreen from "./screens/Login";
 import RegisterScreen from "./screens/Register";
 import SchemeDetailScreen from "./screens/SchemeDetail";
-import SchemesScreen from "./screens/Schemes";
+import EligibilityScreen from "./screens/public/Eligibility";
+import HomeScreen from "./screens/public/Home";
+import { FaqPage, InfoPage } from "./screens/public/InfoPage";
+import SchemeListScreen from "./screens/public/SchemeList";
+import TrackScreen from "./screens/public/Track";
+import UiKitScreen from "./screens/public/UiKit";
 import MeritScreen from "./screens/Result";
+import ApplicationStatusScreen from "./screens/student/ApplicationStatus";
+import ApplyWizardScreen from "./screens/student/ApplyWizard";
+import GrievancesScreen from "./screens/student/Grievances";
+import HubScreen from "./screens/student/Hub";
+import MyApplicationsScreen from "./screens/student/MyApplications";
+import MyDocumentsScreen from "./screens/student/MyDocuments";
+import MyProfileScreen from "./screens/student/MyProfile";
 
 /**
  * Signed-in routes. While the session is being restored (page refresh) the
@@ -23,7 +32,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   const { status } = useAuth();
   const { t } = useI18n();
   const location = useLocation();
-  if (status === "loading") return <main className="app-page"><p>{t("auth.checking")}</p></main>;
+  if (status === "loading") return <div className="vs-container" style={{ padding: "2rem 1rem" }}><p role="status">{t("auth.checking")}</p></div>;
   if (status !== "signed-in") return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   return <>{children}</>;
 }
@@ -43,18 +52,38 @@ export default function App() {
       <AuthProvider>
         <BrowserRouter>
           <Routes>
-            <Route element={<Shell />}>
-              <Route index element={<LandingScreen />} />
-              <Route path="schemes" element={<SchemesScreen />} />
+            {/* UI redesign, Stage 1: public pages (no tabs). */}
+            <Route element={<PublicLayout />}>
+              <Route index element={<HomeScreen />} />
+              <Route path="schemes" element={<SchemeListScreen />} />
               <Route path="schemes/:code" element={<SchemeDetailScreen />} />
+              <Route path="students" element={<HubScreen />} />
+              <Route path="eligibility" element={<EligibilityScreen />} />
+              <Route path="track" element={<TrackScreen />} />
+              <Route path="faqs" element={<FaqPage />} />
+              <Route path="about" element={<InfoPage topic="about" />} />
+              <Route path="help" element={<InfoPage topic="help" />} />
+              <Route path="grievance" element={<InfoPage topic="grievance" />} />
+              <Route path="privacy" element={<InfoPage topic="privacy" />} />
+              <Route path="terms" element={<InfoPage topic="terms" />} />
+              <Route path="accessibility" element={<InfoPage topic="accessibility" />} />
+              <Route path="ui-kit" element={<UiKitScreen />} />
               <Route path="login" element={<AnonymousOnly><LoginScreen /></AnonymousOnly>} />
               <Route path="register" element={<AnonymousOnly next="/consent"><RegisterScreen /></AnonymousOnly>} />
               <Route path="consent" element={<RequireAuth><ConsentScreen /></RequireAuth>} />
-              <Route path="apply" element={<RequireAuth><ApplicationScreen /></RequireAuth>} />
-              <Route path="dashboard" element={<RequireAuth><DashboardScreen /></RequireAuth>} />
-              <Route path="deficiencies" element={<RequireAuth><DeficiencyScreen /></RequireAuth>} />
-              <Route path="result" element={<RequireAuth><MeritScreen /></RequireAuth>} />
               <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+            {/* Signed-in pages: tabs, User Information, section menu. */}
+            <Route element={<RequireAuth><StudentLayout /></RequireAuth>}>
+              <Route path="dashboard" element={<MyApplicationsScreen />} />
+              <Route path="applications/:id" element={<ApplicationStatusScreen />} />
+              <Route path="apply" element={<ApplyWizardScreen />} />
+              <Route path="documents" element={<MyDocumentsScreen />} />
+              <Route path="profile" element={<MyProfileScreen />} />
+              <Route path="grievances" element={<GrievancesScreen />} />
+              <Route path="deficiencies" element={<DeficiencyScreen />} />
+              <Route path="result" element={<MeritScreen />} />
+              <Route path="my/faqs" element={<FaqPage />} />
             </Route>
           </Routes>
         </BrowserRouter>
