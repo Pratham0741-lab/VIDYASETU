@@ -49,6 +49,7 @@ export default function MyProfileScreen() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
+    if (invalid) document.getElementById("pf-phone")?.focus();
     if (invalid || !changed || trimmed === "") return;
     setConfirming(true);
   };

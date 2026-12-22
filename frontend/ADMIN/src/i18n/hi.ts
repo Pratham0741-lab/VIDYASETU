@@ -40,6 +40,7 @@ export const hi: Record<MessageKey, string> = {
   "common.loading": "लोड हो रहा है…",
   "common.optional": "वैकल्पिक",
   "common.sampleData": "नमूना डेटा",
+  "common.tableScroll": "तालिका। सभी स्तंभ देखने के लिए दाएँ-बाएँ स्क्रॉल करें।",
   "common.requestId": "सहायता के लिए संदर्भ: {id}",
   "common.retry": "फिर से प्रयास करें",
   "common.refresh": "रीफ़्रेश करें",
@@ -761,6 +762,7 @@ export const hi: Record<MessageKey, string> = {
   "history.action.disburse": "राशि वितरित",
 
   // UI redesign (Stage 1)
+  "shell.siteName": "विद्यासेतु अधिकारी पोर्टल",
   "portal.subtitle": "अधिकारी पोर्टल · छात्रवृत्ति एवं फ़ेलोशिप",
   "tab.dashboard": "डैशबोर्ड",
   "tab.applications": "आवेदन",

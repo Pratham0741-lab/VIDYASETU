@@ -48,6 +48,7 @@ export default function TrackScreen() {
     const no = number.trim().toUpperCase();
     if (!NUMBER.test(no)) {
       setView({ kind: "invalid" });
+      document.getElementById("track-no")?.focus();
       return;
     }
     void run(no);

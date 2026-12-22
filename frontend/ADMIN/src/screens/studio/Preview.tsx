@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import * as ep from "../../api/endpoints";
 import type { FormSchemaField, PreviewResult, SchemeVersionDetail } from "../../api/responses";
 import { useI18n } from "../../i18n";
-import { Action, Badge, ErrorNote, Loading, Note, SectionTitle, useRunner, type Tone } from "../../ui";
+import { Action, Badge, ErrorNote, Loading, Note, SectionTitle, useRunner, StackTable, type Tone } from "../../ui";
 
 const OUTCOME_TONE: Record<string, Tone> = { ELIGIBLE: "success", INELIGIBLE: "danger", INDETERMINATE: "warning" };
 const VERDICT_TONE: Record<string, Tone> = { PASS: "success", FAIL: "danger", ERROR: "warning", COMPUTED: "info", INFO: "neutral" };
@@ -87,10 +87,10 @@ export default function Preview({ detail, canAuthor }: { detail: SchemeVersionDe
       <Action variant="ghost" onClick={() => { setValues({}); setResult(null); }}>{t("studio.clearPreview")}</Action></div>
     {result && <div className="preview">
       <div className="form-section-title">{t("studio.outcome")}: <Badge tone={OUTCOME_TONE[result.outcome] ?? "neutral"}>{tk(`studio.outcome.${result.outcome}`, result.outcome)}</Badge> <span className="muted">{result.stored ? "" : t("studio.notStored")}</span></div>
-      <table><thead><tr><th>{t("studio.colRule")}</th><th>{t("studio.colType")}</th><th>{t("studio.colVerdict")}</th><th>{t("studio.colValue")}</th><th>{t("studio.colExplanation")}</th></tr></thead>
+      <StackTable><thead><tr><th>{t("studio.colRule")}</th><th>{t("studio.colType")}</th><th>{t("studio.colVerdict")}</th><th>{t("studio.colValue")}</th><th>{t("studio.colExplanation")}</th></tr></thead>
         <tbody>{(result.rules ?? []).map((r) => <tr key={r.rule_id}><td className="mono">{r.rule_id}</td><td>{tk(`studio.ruleType.${r.rule_type}`, r.rule_type)}</td>
           <td><Badge tone={VERDICT_TONE[r.verdict] ?? "neutral"}>{tk(`studio.verdict.${r.verdict}`, r.verdict)}</Badge></td><td>{display(r.value)}</td><td>{r.explanation ?? "–"}</td></tr>)}
-          {(result.rules ?? []).length === 0 && <tr><td colSpan={5} className="muted">{t("studio.noRules")}</td></tr>}</tbody></table>
+          {(result.rules ?? []).length === 0 && <tr><td colSpan={5} className="muted">{t("studio.noRules")}</td></tr>}</tbody></StackTable>
       <div className="muted meta-line">{t("studio.explanationNote")}</div>
     </div>}
   </section>;

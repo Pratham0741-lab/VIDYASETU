@@ -8,7 +8,7 @@ import type { ListStatus, Objection, SelectionEntry, SelectionList, SelectionLis
 import { useAuth } from "../auth/AuthProvider";
 import { can } from "../auth/permissions";
 import { useI18n, type I18n, type MessageKey } from "../i18n";
-import { Action, Badge, ErrorNote, Icon, Loading, Note, ReasonField, reasonOk, shortId, useRunner, type Tone } from "../ui";
+import { Action, Badge, ErrorNote, Icon, Loading, Note, ReasonField, reasonOk, shortId, useRunner, StackTable, type Tone } from "../ui";
 
 const STATUS_TONE: Record<ListStatus, Tone> = { DRAFT: "neutral", PROVISIONAL_PUBLISHED: "info", OBJECTION_WINDOW_CLOSED: "warning", FINAL_PUBLISHED: "success" };
 const OUTCOME_TONE: Record<string, Tone> = { SELECTED: "success", NOT_SELECTED: "neutral", HELD: "danger" };
@@ -54,7 +54,7 @@ export default function SelectionDashboard() {
     <ErrorNote error={loader.error} />
     <section className="card table-card">
       <div className="table-toolbar"><div><div className="section-title">{t("selection.lists")}</div><div className="section-description">{t("selection.listsNote")}</div></div></div>
-      {!lists && loader.busy ? <Loading /> : <table>
+      {!lists && loader.busy ? <Loading /> : <StackTable>
         <thead><tr><th>{t("selection.colScheme")}</th><th>{t("selection.colYear")}</th><th>{t("selection.colStatus")}</th><th>{t("selection.colApprovals")}</th><th>{t("selection.colWindow")}</th><th>{t("selection.colCreated")}</th><th><span className="vs-sr-only">{t("o.col.actions")}</span></th></tr></thead>
         <tbody>
           {(lists ?? []).map((l) => <tr key={l.id} className={l.id === selectedId ? "row-active" : ""}>
@@ -67,7 +67,7 @@ export default function SelectionDashboard() {
           </tr>)}
           {lists?.length === 0 && <tr><td colSpan={7} className="muted">{t("selection.noLists")}</td></tr>}
         </tbody>
-      </table>}
+      </StackTable>}
     </section>
     {selectedId && <ListView key={selectedId} id={selectedId} onChanged={load} />}
   </div>;
@@ -121,7 +121,7 @@ function ListView({ id, onChanged }: { id: string; onChanged: () => void }) {
     <div className="ranking-layout">
       <section className="card ranking-card">
         <div className="table-toolbar"><div><div className="section-title">{t("selection.entries")}</div><div className="section-description">{t("selection.entriesNote")}</div></div></div>
-        <table className="ranking-table">
+        <StackTable className="ranking-table">
           <thead><tr><th>{t("selection.colRank")}</th><th>{t("scrutiny.colApp")}</th><th>{t("selection.colCategory")}</th><th>{t("selection.colComputed")}</th><th>{t("selection.colCommittee")}</th><th>{t("selection.colFinal")}</th>{committee && list.status === "DRAFT" && <th><span className="vs-sr-only">{t("o.col.actions")}</span></th>}</tr></thead>
           <tbody>{(list.entries ?? []).map((e) => <tr key={e.id}>
             <td><span className="rank-number">{e.computed_rank ?? "–"}</span></td>
@@ -134,7 +134,7 @@ function ListView({ id, onChanged }: { id: string; onChanged: () => void }) {
           </tr>)}
           {(list.entries ?? []).length === 0 && <tr><td colSpan={7} className="muted">{t("selection.noEntries")}</td></tr>}
           </tbody>
-        </table>
+        </StackTable>
       </section>
       <aside className="quota-widget" aria-label={t("selection.workflow")}>
         <div className="widget-head"><div><div className="section-title">{t("selection.workflow")}</div></div></div>
@@ -276,7 +276,7 @@ function ObjectionsPanel({ list, committee, onChanged }: { list: SelectionListDe
     <div className="decision-body">
       <ErrorNote error={loader.error} />
       {loader.busy && !objections && !fallback && <Loading />}
-      {objections && <table><thead><tr>{canDecide && <th><span className="vs-sr-only">{t("o.col.select")}</span></th>}<th>{t("scrutiny.colApp")}</th><th>{t("selection.colStatus")}</th><th>{t("selection.colCreated")}</th><th>{t("selection.colDecided")}</th></tr></thead>
+      {objections && <StackTable><thead><tr>{canDecide && <th><span className="vs-sr-only">{t("o.col.select")}</span></th>}<th>{t("scrutiny.colApp")}</th><th>{t("selection.colStatus")}</th><th>{t("selection.colCreated")}</th><th>{t("selection.colDecided")}</th></tr></thead>
         <tbody>{objections.map((o) => <tr key={o.grievance_id} className={o.grievance_id === selected ? "row-active" : ""}>
           {canDecide && <td><input type="radio" name="objection" aria-label={o.application_no} disabled={o.decided} checked={o.grievance_id === selected} onChange={() => { setSelected(o.grievance_id); setDone(null); }} /></td>}
           <td><strong>{o.application_no}</strong></td>
@@ -284,7 +284,7 @@ function ObjectionsPanel({ list, committee, onChanged }: { list: SelectionListDe
           <td>{i18n.formatDate(o.created_at, true)}</td>
           <td>{o.decided ? t("common.yes") : t("common.no")}</td>
         </tr>)}
-          {objections.length === 0 && <tr><td colSpan={canDecide ? 5 : 4} className="muted">{t("selection.noObjections")}</td></tr>}</tbody></table>}
+          {objections.length === 0 && <tr><td colSpan={canDecide ? 5 : 4} className="muted">{t("selection.noObjections")}</td></tr>}</tbody></StackTable>}
       {fallback && <Note tone="info">{t("selection.objectionsFallback")}</Note>}
       {canDecide && <>
         {fallback ? <label className="form-control"><span className="field-label">{t("selection.grievanceId")}</span><input value={selected} onChange={(e) => setSelected(e.target.value)} placeholder="00000000-0000-0000-0000-000000000000" /></label>

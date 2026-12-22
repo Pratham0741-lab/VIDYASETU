@@ -7,7 +7,7 @@ import type { Disposition } from "../api/types";
 import { useAuth } from "../auth/AuthProvider";
 import { can } from "../auth/permissions";
 import { useI18n, type I18n, type MessageKey } from "../i18n";
-import { Action, Badge, ErrorNote, Icon, Loading, Note, ReasonField, reasonOk, shortId, useRunner, type IconName, type Tone } from "../ui";
+import { Action, Badge, ErrorNote, Icon, Loading, Note, ReasonField, reasonOk, shortId, useRunner, StackTable, type IconName, type Tone } from "../ui";
 import { stageLabel } from "./Scrutiny";
 
 const FLAG_ICONS: Record<string, IconName> = {
@@ -154,7 +154,7 @@ export default function FraudPanel() {
       </div>
       <ErrorNote error={loader.error} />
       {source === "jurisdiction" && progress && progress.total >= LIST_CAP && <Note tone="warning" title={t("fraud.capTitle", { n: LIST_CAP })}>{t("fraud.capText", { held: cellText(i18n, metrics?.held_applications?.total ?? null) })}</Note>}
-      {!rows && loader.busy ? <div className="muted loading-line">{progress ? t("fraud.scanning", { done: progress.done, total: progress.total }) : t("common.loading")}</div> : <table>
+      {!rows && loader.busy ? <div className="muted loading-line">{progress ? t("fraud.scanning", { done: progress.done, total: progress.total }) : t("common.loading")}</div> : <StackTable>
         <thead><tr><th>{t("scrutiny.colApp")}</th><th>{t("scrutiny.colInstitution")}</th><th>{t("fraud.colSignal")}</th><th>{t("fraud.colFlags")}</th><th>{t("fraud.colSeverity")}</th><th>{t("scrutiny.colStage")}</th><th>{t("fraud.colAction")}</th></tr></thead>
         <tbody>
           {(rows ?? []).map((r) => {
@@ -172,7 +172,7 @@ export default function FraudPanel() {
           })}
           {rows?.length === 0 && <tr><td colSpan={7} className="muted">{source === "queue" ? t("fraud.empty") : t("fraud.emptyScan")}</td></tr>}
         </tbody>
-      </table>}
+      </StackTable>}
       <div className="table-footer"><span>{t("fraud.showing", { n: rows?.length ?? 0 })}{progress && source === "jurisdiction" ? ` · ${t("fraud.scanned", { n: progress.total })}` : ""}</span></div>
     </section>
 
@@ -201,10 +201,10 @@ function FraudMetrics({ data, error, busy, win }: { data: FraudAnalytics | null;
     </div>
     <details className="metrics-detail">
       <summary>{t("fraud.metricsWindow", { from: win.from, to: win.to })}</summary>
-      <table><thead><tr><th>{t("fraud.colSignal")}</th><th>{t("fraud.colSeverity")}</th><th>{t("fraud.colStatus")}</th><th>{t("fraud.colFlagsN")}</th><th>{t("fraud.colAppsN")}</th></tr></thead>
+      <StackTable><thead><tr><th>{t("fraud.colSignal")}</th><th>{t("fraud.colSeverity")}</th><th>{t("fraud.colStatus")}</th><th>{t("fraud.colFlagsN")}</th><th>{t("fraud.colAppsN")}</th></tr></thead>
         <tbody>{appFlags.map((r, k) => <tr key={k}><td>{flagLabel(i18n, r.flag_type)}</td><td>{i18n.tk(`severity.${r.severity}`, r.severity)}</td><td>{i18n.tk(`flagStatus.${r.status}`, r.status)}</td><td>{cellText(i18n, r.flags)}</td><td>{cellText(i18n, r.applications ?? null)}</td></tr>)}
           {instFlags.map((r, k) => <tr key={`i${k}`}><td>{flagLabel(i18n, r.flag_type)} ({t("fraud.institution")})</td><td>{i18n.tk(`severity.${r.severity}`, r.severity)}</td><td>{i18n.tk(`flagStatus.${r.status}`, r.status)}</td><td>{cellText(i18n, r.flags)}</td><td>–</td></tr>)}
-        </tbody></table>
+        </tbody></StackTable>
       {typeof data.meta.content === "string" && <div className="muted meta-line">{data.meta.content}</div>}
     </details>
   </>;

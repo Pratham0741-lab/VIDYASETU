@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import * as ep from "../../api/endpoints";
@@ -10,6 +10,7 @@ import { errorRequestId, errorText } from "../../i18n/errors";
 import { categoryLabel } from "../../i18n/labels";
 import { allResults, incomeLimit, RECORDED_FIELDS, useSchemeCatalogue, type SchemeEntry } from "../../schemes";
 import {
+  focusPageHeading,
   ConfirmDialog,
   EmptyState,
   ErrorState,
@@ -146,6 +147,13 @@ export default function ApplyWizardScreen() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [form, setForm] = useState<Form>(() => emptyForm(profile));
   const [phase, setPhase] = useState<"loading" | "choose" | "form" | "done">("loading");
+  const stepForm = useRef<HTMLFormElement>(null);
+  // Choosing a scheme, starting over and sending each show a new page at the same address.
+  const lastPhase = useRef(phase);
+  useEffect(() => {
+    if (lastPhase.current !== "loading" && lastPhase.current !== phase) focusPageHeading();
+    lastPhase.current = phase;
+  }, [phase]);
   const [step, setStep] = useState(0);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [created, setCreated] = useState<CreatedApplication | null>(null);
@@ -228,11 +236,15 @@ export default function ApplyWizardScreen() {
     if (next > 1 && step <= 1 && (!form.institution_code || !form.academic_year)) {
       setStep(1);
       setStepError(t("apply2.needInstitution"));
+      // After the step is drawn: the first choice still to be made.
+      window.setTimeout(() => document.getElementById(!form.state ? "st" : !form.district ? "di" : "in")?.focus());
       return;
     }
     if (next === 3) ep.getConsents().then((c) => setMissingConsent(c.missing_for_applications), () => setMissingConsent(null));
     setStep(next);
     window.scrollTo({ top: 0 });
+    // The new step's form is named by its step title, so a screen reader reads it out.
+    window.setTimeout(() => stepForm.current?.focus({ preventScroll: true }));
   };
 
   if (loadError) return <ErrorState reference={errorRequestId(loadError)} onRetry={() => window.location.reload()} />;
@@ -326,7 +338,7 @@ export default function ApplyWizardScreen() {
       {draft && <p className="vs-field-hint s2-gap">{t("apply2.draftFrom", { date: formatDate(draft.updated_at, true) })}</p>}
       <Stepper steps={STEPS.map((k) => t(k))} current={step} onSelect={goTo} />
 
-      <form className="vs-card vs-card-white s2-step" onSubmit={onSubmit} noValidate aria-labelledby="s2-step-title">
+      <form ref={stepForm} tabIndex={-1} className="vs-card vs-card-white s2-step" onSubmit={onSubmit} noValidate aria-labelledby="s2-step-title">
         <h2 id="s2-step-title" className="vs-sr-only">
           {t(STEPS[step])}
         </h2>
@@ -360,7 +372,7 @@ export default function ApplyWizardScreen() {
                 </select>
               </Field>
               <Field id="st" label={t("apply2.state")}>
-                <select id="st" value={form.state} onChange={(e) => setForm((f) => ({ ...f, state: e.target.value, district: "", institution_code: "" }))}>
+                <select id="st" value={form.state} aria-invalid={!!stepError && !form.state} onChange={(e) => setForm((f) => ({ ...f, state: e.target.value, district: "", institution_code: "" }))}>
                   <option value="">{t("apply2.choose")}</option>
                   {states.map((s) => (
                     <option key={s} value={s}>
@@ -370,7 +382,7 @@ export default function ApplyWizardScreen() {
                 </select>
               </Field>
               <Field id="di" label={t("apply2.district")}>
-                <select id="di" value={form.district} disabled={!form.state} onChange={(e) => setForm((f) => ({ ...f, district: e.target.value, institution_code: "" }))}>
+                <select id="di" value={form.district} disabled={!form.state} aria-invalid={!!stepError && !form.district} onChange={(e) => setForm((f) => ({ ...f, district: e.target.value, institution_code: "" }))}>
                   <option value="">{t("apply2.choose")}</option>
                   {districts.map((d) => (
                     <option key={d} value={d}>

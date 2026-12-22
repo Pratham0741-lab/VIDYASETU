@@ -188,7 +188,11 @@ function RenewalForm({ app, year, number, returned, onSent }: { app: Application
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTouched(true);
-    if (passed === null || badMarks || short) return;
+    if (passed === null || badMarks || short) {
+      // The first answer that needs correcting.
+      document.getElementById(id(passed === null ? "passed-yes" : badMarks ? "marks" : "report"))?.focus();
+      return;
+    }
     setConfirming(true);
   };
   return (
@@ -209,7 +213,7 @@ function RenewalForm({ app, year, number, returned, onSent }: { app: Application
             <legend>{t("ren.passedQ")}</legend>
             {[true, false].map((v) => (
               <label key={String(v)}>
-                <input type="radio" name={id("passed")} checked={passed === v} onChange={() => setPassed(v)} />
+                <input type="radio" id={id(v ? "passed-yes" : "passed-no")} name={id("passed")} checked={passed === v} onChange={() => setPassed(v)} />
                 <span>{t(v ? "ren.yes" : "ren.no")}</span>
               </label>
             ))}

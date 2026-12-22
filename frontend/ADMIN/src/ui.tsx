@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useI18n } from "./i18n";
 import { errorRequestId, errorText, isForbidden } from "./i18n/errors";
 
@@ -152,6 +152,41 @@ export function useRunner() {
 export function Loading() {
   const { t } = useI18n();
   return <div className="muted loading-line">{t("common.loading")}</div>;
+}
+
+/**
+ * A data table that fits any screen. On phones each row becomes a card, and
+ * every value carries its column's heading (copied here from the table head).
+ * On wider screens a table that still does not fit scrolls inside its own
+ * box, which can then be focused and scrolled with the arrow keys.
+ */
+export function StackTable({ className, children }: { className?: string; children: ReactNode }) {
+  const { t } = useI18n();
+  const box = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  // After every render: rows and headings change with the data and the language.
+  useLayoutEffect(() => {
+    const table = box.current?.querySelector("table");
+    if (!table) return;
+    const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent?.trim() ?? "");
+    table.querySelectorAll<HTMLTableRowElement>("tbody tr").forEach((tr) => {
+      [...tr.cells].forEach((td, k) => {
+        td.dataset.label = td.colSpan > 1 ? "" : (heads[k] ?? "");
+      });
+    });
+  });
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setScrolls(el.scrollWidth > el.clientWidth + 1);
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    if (el.firstElementChild) watch.observe(el.firstElementChild);
+    return () => watch.disconnect();
+  }, []);
+  return <div ref={box} className="table-box" {...(scrolls ? { tabIndex: 0, role: "region", "aria-label": t("common.tableScroll") } : {})}>
+    <table className={className}>{children}</table>
+  </div>;
 }
 
 /** A short id for display (first 8 characters of a UUID). */

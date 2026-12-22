@@ -6,7 +6,7 @@ import type { AuditVerifyReport, AuthorizationDenial, ChainBreak, ChainReport, D
 import { useAuth } from "../auth/AuthProvider";
 import { can } from "../auth/permissions";
 import { useI18n, type I18n } from "../i18n";
-import { Action, Badge, ErrorNote, Icon, Loading, Note, shortId, useRunner } from "../ui";
+import { Action, Badge, ErrorNote, Icon, Loading, Note, shortId, useRunner, StackTable } from "../ui";
 
 function hash(h: string | null | undefined): string {
   return h ? `${h.slice(0, 6)}…${h.slice(-4)}` : "–";
@@ -114,7 +114,7 @@ function DenialsTable() {
   useEffect(() => load(), [load]);
   return <>
     <ErrorNote error={runner.error} />
-    {!rows && runner.busy ? <Loading /> : <table>
+    {!rows && runner.busy ? <Loading /> : <StackTable>
       <thead><tr><th>{t("audit.colTime")}</th><th>{t("audit.colAction")}</th><th>{t("audit.colActor")}</th><th>{t("audit.colSubject")}</th><th>{t("audit.colReason")}</th><th>{t("audit.colJurisdiction")}</th><th>{t("audit.colFingerprint")}</th></tr></thead>
       <tbody>{(rows ?? []).map((d, k) => <tr key={d.id}>
         <td className="num">{i18n.formatDate(d.occurred_at, true)}</td>
@@ -126,7 +126,7 @@ function DenialsTable() {
         <td><div className="hash-cell"><Icon name="fingerprint" size={15} /><span>{d.seq ?? t("audit.legacy")} · {hash(d.record_hash)}</span>{rows && k < rows.length - 1 && <span className="chain-link">↓</span>}</div></td>
       </tr>)}
       {rows?.length === 0 && <tr><td colSpan={7} className="muted">{t("audit.noDenials")}</td></tr>}</tbody>
-    </table>}
+    </StackTable>}
     {rows && rows.length > 0 && more && <div className="table-footer"><span /><Action variant="ghost" disabled={runner.busy} onClick={() => load(rows[rows.length - 1].occurred_at)}>{t("audit.older")}</Action></div>}
   </>;
 }
@@ -142,7 +142,7 @@ function AccessTable() {
   }, []);
   return <>
     <ErrorNote error={runner.error} />
-    {!rows && runner.busy ? <Loading /> : <table>
+    {!rows && runner.busy ? <Loading /> : <StackTable>
       <thead><tr><th>{t("audit.colTime")}</th><th>{t("audit.colKind")}</th><th>{t("audit.colResource")}</th><th>{t("scrutiny.colApp")}</th><th>{t("audit.colDocument")}</th><th>{t("audit.colActor")}</th><th>{t("audit.colJurisdiction")}</th></tr></thead>
       <tbody>{(rows ?? []).map((a) => <tr key={a.id}>
         <td className="num">{i18n.formatDate(a.accessed_at, true)}</td>
@@ -154,7 +154,7 @@ function AccessTable() {
         <td>{jurisdiction(a.jurisdiction_state, a.jurisdiction_district)}</td>
       </tr>)}
       {rows?.length === 0 && <tr><td colSpan={7} className="muted">{t("audit.noAccess")}</td></tr>}</tbody>
-    </table>}
+    </StackTable>}
     {rows && <div className="table-footer"><span>{t("audit.accessShowing", { n: rows.length })}</span></div>}
   </>;
 }

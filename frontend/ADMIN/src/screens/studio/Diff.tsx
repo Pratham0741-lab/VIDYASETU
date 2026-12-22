@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import * as ep from "../../api/endpoints";
 import type { SchemeDiff, SchemeSummary } from "../../api/responses";
 import { useI18n } from "../../i18n";
-import { Action, Badge, ErrorNote, Loading, SectionTitle, useRunner, type Tone } from "../../ui";
+import { Action, Badge, ErrorNote, Loading, SectionTitle, useRunner, StackTable, type Tone } from "../../ui";
 
 const CHANGE_TONE: Record<string, Tone> = { added: "success", removed: "danger", changed: "warning" };
 
@@ -47,8 +47,8 @@ export default function Diff({ scheme, currentVersion }: { scheme: SchemeSummary
     {runner.busy && !diff && <Loading />}
     {diff && <div className="preview">
       <div className="form-section-title">{t("studio.diffSummary", { n: diff.change_count ?? (diff.changes ?? []).length, from: diff.from?.version_no ?? from ?? "–", to: diff.to?.version_no ?? to ?? "–" })}</div>
-      {(diff.changes ?? []).length === 0 ? <div className="muted diff-empty">{t("studio.noDiff")}</div> : <table><thead><tr><th>{t("studio.diffPath")}</th><th>{t("studio.diffChange")}</th><th>{t("studio.diffFromValue")}</th><th>{t("studio.diffToValue")}</th></tr></thead>
-        <tbody>{(diff.changes ?? []).map((c, k) => <tr key={k}><td className="mono">{c.path}</td><td><Badge tone={CHANGE_TONE[c.change] ?? "neutral"}>{tk(`studio.change.${c.change}`, c.change)}</Badge></td><td className="mono diff-value">{short(c.from)}</td><td className="mono diff-value">{short(c.to)}</td></tr>)}</tbody></table>}
+      {(diff.changes ?? []).length === 0 ? <div className="muted diff-empty">{t("studio.noDiff")}</div> : <StackTable><thead><tr><th>{t("studio.diffPath")}</th><th>{t("studio.diffChange")}</th><th>{t("studio.diffFromValue")}</th><th>{t("studio.diffToValue")}</th></tr></thead>
+        <tbody>{(diff.changes ?? []).map((c, k) => <tr key={k}><td className="mono">{c.path}</td><td><Badge tone={CHANGE_TONE[c.change] ?? "neutral"}>{tk(`studio.change.${c.change}`, c.change)}</Badge></td><td className="mono diff-value">{short(c.from)}</td><td className="mono diff-value">{short(c.to)}</td></tr>)}</tbody></StackTable>}
     </div>}
   </section>;
 }
