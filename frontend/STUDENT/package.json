@@ -15,6 +15,7 @@
     "format": "oxfmt",
     "sync:shared": "node scripts/sync-shared.mjs",
     "check:shared": "node ../shared/sync.mjs --check",
+    "test:portals": "node ../tests/run.mjs",
     "ui:screens": "node scripts/ui-screens.mjs"
   },
   "dependencies": {
