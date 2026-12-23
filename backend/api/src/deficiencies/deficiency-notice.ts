@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, fillTemplate } from '../notifications/templates';
+import { DEFAULT_LOCALE, fillTemplate, plainDate } from '../notifications/templates';
 
 /**
  * Phase 13C: the deficiency notice, built only from notice_templates rows
@@ -57,16 +57,6 @@ export function codesNeeded(items: readonly NoticeItem[]): string[] {
 const documentCode = (i: NoticeItem) =>
   i.document_slot === null ? 'document.ALL' : `document.${i.document_type ?? 'UNKNOWN'}`;
 
-/** YYYY-MM-DD in India Standard Time. */
-export function noticeDate(iso: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(iso));
-}
-
 export function renderDeficiencyNotice(
   rows: readonly TemplateRow[],
   requested: string,
@@ -103,7 +93,7 @@ export function renderDeficiencyNotice(
         document: t.get(documentCode(i))?.body_template ?? i.document_slot ?? '-',
         problem: text(i.problem_code),
         fix: text(i.fix_code),
-        deadline: noticeDate(i.deadline_at),
+        deadline: plainDate(i.deadline_at, locale),
       },
       false,
     );
@@ -112,7 +102,7 @@ export function renderDeficiencyNotice(
   const params = {
     application_no: applicationNo,
     item_count: items.length,
-    deadline: earliest ? noticeDate(earliest) : '-',
+    deadline: earliest ? plainDate(earliest, locale) : '-',
     items: lines.join('\n'),
   };
   const frame = t.get(NOTICE_CODE)!;

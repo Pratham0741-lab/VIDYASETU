@@ -602,7 +602,8 @@ _MONTHS = {
 _DATE_PATTERNS = [
     (
         re.compile(
-            r"(?<![\w/\-])(\d{1,2})\s*[/\-.]\s*(\d{1,2})\s*[/\-.]\s*(\d{4}|\d{2})(?![\w/]|-\d)"
+            # "Date-04/02/2025": a dash after a word is punctuation, not a number's.
+            r"(?<![\w/])(?<!\d-)(?<!\d -)(\d{1,2})\s*[/\-.]\s*(\d{1,2})\s*[/\-.]\s*(\d{4}|\d{2})(?![\w/]|-\d)"
         ),
         "dmy",
     ),
@@ -657,7 +658,7 @@ def dates(text: str) -> List[Tuple[str, int]]:
     return sorted(out, key=lambda x: x[1])
 
 
-_TITLES = r"(?:mr|mrs|ms|miss|mst|shri|shree|sri|sh|smt|srimathi|srimati|shrimati|kumari|kumar[il1|]|kum|ku|km|master|dr|selvi|thiru|late|श्री|शरी|श्रीमती|सुश्री|कुमारी|कु)"
+_TITLES = r"(?:mr|mrs|ms|miss|mst|sushri|shri|shree|sri|sh|smt|srimathi|srimati|shrimati|kumari|kumar[il1|]|kum|ku|km|master|dr|selvi|thiru|late|श्री|शरी|श्रीमती|सुश्री|कुमारी|कु)"
 _TITLE_RUN = re.compile(
     r"^(?:\s*(?:" + _TITLES + r"|kumar(?=\.\s*[A-Z]))(?![A-Za-z])\.?\s*[/,]?\s*)+", re.I
 )
@@ -677,12 +678,13 @@ _NOT_NAME = re.compile(
     r"proj|stream|faculty|group|class|standard|std|issue|issued|dated|place|seal|sign|verified|"
     r"msbshse|cbse|board|digital|copy|statement|sheet|memorandum|cum|assessment|internal|external|"
     r"activity|sc|st|obc|figures|remarks|distn|distinction|first|second|third|agriculture|salary|wages|"
-    r"business|rental|pension|profession|others|relationship|occupation|member)\b|"
+    r"business|rental|pension|profession|others|relationship|occupation|member|"
+    r"account|customer|person|identification|engineering|computer|technology|neet|jee|cuet|gate)\b|"
     r"सरकार|सेवा|कार्यालय|प्रमाण|शासन|विभाग|जिला|तहसील",
     re.I,
 )
 _NAME_STOP = re.compile(
-    r"(?:\b(?:s\s*/\s*o|d\s*/\s*o|w\s*/\s*o|c\s*/\s*o|h\s*/\s*o|son|daughter|wife|husband|father|mother|guardian|"
+    r"(?:\b(?:[sdwch]\s*-\s*o\b|s\s*/\s*o|d\s*/\s*o|w\s*/\s*o|c\s*/\s*o|h\s*/\s*o|son|daughter|wife|husband|father|mother|guardian|"
     r"resident|residing|r/o|bearing|roll|reg(?:istration|d)?|registered|has|who|is|was|belongs?|belonging|of\s+village|"
     r"aged?|date|dob|having|under|studying|admitted|enrolled|certificate|with|whose|from|in\s+the|for|"
     r"राहणार|यांची|यांना|यांचा|पिता|पुत्र|पुत्री|निवासी)\b|[,(;:|]|\d)",
@@ -697,7 +699,7 @@ def parse_name(text: str, max_words: int = 6) -> Optional[str]:
     t = re.sub(r"(?<=[a-z]{2})(?=[A-Z][a-z]{2})", " ", t)
     t = re.sub(r"^[_\-.\s]+", "", t)
     # Devanagari name followed by its Latin form in brackets: prefer the Latin.
-    paren = re.match(r"^([ऀ-ॿ .]+)\(\s*([A-Za-z .]+)\)", t)
+    paren = re.match(r"^([ऀ-ॿ][ऀ-ॿA-Za-z .]*)\(\s*([A-Za-z .]+)\)", t)
     if paren:
         t = paren.group(2)
     t = _TITLE_RUN.sub("", t)
@@ -717,6 +719,11 @@ def parse_name(text: str, max_words: int = 6) -> Optional[str]:
         if _NOT_NAME.fullmatch(w) or _NOT_NAME.search(w + " "):
             words = words[:k]
             break
+    # Half Devanagari, half Latin: a word of it was misread.
+    if any(re.search("[ऀ-ॿ]", w) for w in words) and any(
+        re.search("[A-Za-z]", w) for w in words
+    ):
+        return None
     # OCR garbage is not a name: every Latin word needs a vowel and no run of 4+ consonants.
     if any(
         re.fullmatch(r"[A-Za-z]{2,}", w)
@@ -758,10 +765,30 @@ def parse_identifier(text: str, min_digits: int = 3) -> Optional[str]:
     t = re.sub(r"^(?:no|number)\b\.?\s*[:\-]?\s*", "", t, flags=re.I)
     for m in _ID.finditer(t):
         token = m.group(0).strip(".")
+        if re.match(r"G\.?O\.|O\.M|Rt\.|Act\b", token, re.I):
+            continue  # "G.O.Ms.No.186": the government order the form quotes
+        if re.fullmatch(r"(?:19|20)\d\d\s*[/-]\s*(?:(?:19|20)\d\d|\d\d)", token):
+            continue  # "2023-2024": a financial or academic year
+        if re.search(r"[A-Za-z].*/(?:19|20)\d\d$", token):
+            # "E-ABC/2023 123456": the last slash was lost, the number was not.
+            rest = re.match(r"\s+(\d{4,8})(?![\d/.\-])", t[m.end() :])
+            if rest:
+                return f"{token}/{rest.group(1)}"
         if sum(c.isdigit() for c in token) >= min_digits and len(token) >= 4:
             # "e-CAS/3901 of 2017": keep the "of YYYY" suffix out
             return token
     return None
+
+
+def best_name(
+    cands: List[Tuple[float, object, float]],
+) -> Tuple[Optional[object], float]:
+    """best(), where a single word (part of a name, or two words run together)
+    is never certain."""
+    name, conf = best(cands)
+    if name is not None and " " not in str(name):
+        conf = min(conf, 0.8)
+    return name, conf
 
 
 def best(cands: List[Tuple[float, object, float]]) -> Tuple[Optional[object], float]:
@@ -778,8 +805,15 @@ def _conf(score: float, ocr: float, top: float = 0.95) -> float:
     return round(max(0.3, min(top, ocr * (0.8 + 0.05 * min(max(score, 0.0), 3.0)))), 2)
 
 
+# Below the api's review threshold (0.85): a value nothing else on the page
+# supports is shown to an officer instead of being accepted on the OCR's word.
+UNCONFIRMED = 0.8
+
+
 def _identifier_conf(ident: str, conf: float) -> float:
     """A short, unstructured number ("4471") is a weak reading of a certificate number."""
+    if re.search(r"[A-Za-z][^/]*/(?:19|20)\d\d$", ident):
+        conf = min(conf, UNCONFIRMED)  # "E-ABC/2023": the running number is missing
     structured = len(ident) >= 8 and (
         re.search(r"[A-Za-z]", ident) or re.search(r"[/\-]", ident)
     )
@@ -806,9 +840,18 @@ _ISSUE_LABELS = [
 ]
 _NOT_ISSUE = re.compile(
     r"birth|जन्म|dob|valid|validity|वैध|upto|up to|until|print|signed|signing|application date|"
-    r"order|notification|act\b|amended|from\s+\d",
+    r"order|notification|act\b|amended|revised|prescribed|circular|\bg\.?\s?o\.|\bo\.\s?m\b|from\s+\d",
     re.I,
 )
+# No certificate an applicant uploads was issued before this: an older date on
+# the page is the order or act the form quotes.
+_EARLIEST_ISSUE = "1990-01-01"
+
+
+def _issue_dates(text: str) -> List[Tuple[str, int]]:
+    """dates() that can be an issue date: not ancient, not in the future."""
+    today = date.today().isoformat()
+    return [d for d in dates(text) if _EARLIEST_ISSUE <= d[0] <= today]
 
 
 def issued_date(layout: Layout) -> Tuple[Optional[str], float]:
@@ -834,7 +877,7 @@ def issued_date(layout: Layout) -> Tuple[Optional[str], float]:
             s.text for _, s in layout.below(hit.row, hit.seg, 1)
         ]
         for k, t in enumerate(texts):
-            found = dates(t)
+            found = _issue_dates(t)
             if found:
                 pos = hit.row / max(1, len(layout.rows))
                 score = (
@@ -853,11 +896,17 @@ def issued_date(layout: Layout) -> Tuple[Optional[str], float]:
                 r"birth|जन्म", layout.rows[ri - 1].text if ri else "", re.I
             ):
                 continue
-            found = dates(row.text)
+            found = _issue_dates(row.text)
             if found and len(norm(row.text)) <= 24:
                 cands.append((0.5, found[0][0], 0.5))
         value, conf = best(cands)
     return value, conf
+
+
+def _is_header(row: Row) -> bool:
+    """A row of column headings ("CENTRE NO. | SCHOOL NO. | ROLL NUMBER")."""
+    headings = [s for s in row.segs if re.search(r"\b(?:no|number|code)\b", s.text, re.I)]
+    return len(headings) >= 3
 
 
 def certificate_number(
@@ -865,21 +914,37 @@ def certificate_number(
 ) -> Tuple[Optional[str], float]:
     cands: List[Tuple[float, object, float]] = []
     for hit in find_labels(layout, labels, threshold=88):
-        texts = [right_of(layout, hit, 2)] + [
-            s.text for _, s in layout.below(hit.row, hit.seg, 1)
+        # An inexact label ("INCOME CERTIFICATE" for "certificate no") and a label
+        # inside a sentence ("... quote the Certificate Number ...") are weaker.
+        weight = hit.weight - 0.1 * (100 - hit.score)
+        if len(hit.seg.text) > 70 or re.search(
+            r"\b(?:quot|verif|submit|enter|call|helpline)", hit.seg.text, re.I
+        ):
+            weight -= 1.5
+        texts = [(right_of(layout, hit, 2), hit.seg.conf)] + [
+            (s.text, s.conf) for _, s in layout.below(hit.row, hit.seg, 1)
         ]
-        for k, t in enumerate(texts):
+        if len(texts) > 1 and _is_header(layout.rows[hit.row]):
+            # Column headings: the value is underneath, never the next heading.
+            texts = texts[1:] + texts[:1]
+        for k, (t, value_conf) in enumerate(texts):
             ident = parse_identifier(t)
             if ident and not dates(ident):
-                conf = _identifier_conf(ident, _conf(hit.weight, hit.seg.conf, 0.9))
-                cands.append((hit.weight - 0.5 * k, ident, conf))
+                conf = _identifier_conf(
+                    ident, _conf(weight, min(hit.seg.conf, value_conf), 0.9)
+                )
+                cands.append((weight - 0.5 * k, ident, conf))
                 break
     return best(cands)
 
 
 _CERTIFY = (
-    r"(?:certif(?:y|ied)\s+that|certify|प्रमाणित\s+किया\s+जाता\s+है\s+कि|प्रमाणित\s+करण्यात\s+येते\s+की|"
-    r"marks\s+obtained\s+by|statement\s+of\s+marks\s+obtained\s+by|bonafide\s+(?:record\s+of\s+)?work\s+(?:carried\s+out\s+)?by|"
+    # "curtify that", "cerify ihat": the phrase survives a misread letter or two.
+    r"(?:certif(?:y|ied)\s+that|certify|\bc[a-z]{1,2}t?if[a-z]{1,3}\s+[a-z]hat\b|"
+    # "certify that the Annual Income of the Family of Mr. X"
+    r"income\s+of\s+(?:the\s+)?(?:family\s+of\s+)?(?=(?:mr|mrs|ms|shri|sri|smt|kumari)\b)|"
+    r"प्रमाणित\s+किया\s+जाता\s+है\s+कि|प्रमाणित\s+करण्यात\s+येते\s+की|"
+    r"according\s+to\s+the\s+board\W{0,2}s\s+record\s*\)?|marks\s+obtained\s+by|statement\s+of\s+marks\s+obtained\s+by|bonafide\s+(?:record\s+of\s+)?work\s+(?:carried\s+out\s+)?by|"
     r"bonafide\s+work\s+of|carried\s+out\s+(?:independently\s+)?by|sources\s+of)"
 )
 
@@ -900,6 +965,10 @@ def name_from_sentence(layout: Layout) -> List[Tuple[float, object, float]]:
             rest,
         )
         rest = re.sub(r"^[\s_.\-]*", "", rest)
+        # "that I/we have carefully examined Shri X", "that Disability Board has ..."
+        rest = re.sub(
+            r"^.{0,24}?\b(?:have|has)\s+(?:been\s+)?(?:care\w*\s+)?exam\w+\W*", "", rest, flags=re.I
+        )
         # a project-certificate wording ("that the project ... by NAME") is handled by "by"
         name = parse_name(rest)
         first = rest.strip(" :.-_").split()[0] if rest.strip(" :.-_") else ""
@@ -913,7 +982,16 @@ def name_from_sentence(layout: Layout) -> List[Tuple[float, object, float]]:
                 else first,
             )
         ):
-            name = None  # one word: only when printed in capitals ("MOHANA")
+            # One word: only when printed in capitals ("ASHA"), or a titled name
+            # that ends at the parent's ("Ms. Asha D/o ...").
+            titled = _TITLE_RUN.match(rest)
+            if not (
+                titled
+                and re.match(
+                    re.escape(name) + r"\s+[sdwc]\s*/\s*o\b", rest[titled.end() :], re.I
+                )
+            ):
+                name = None
         if name and not re.match(
             r"(?i)(the|this|annual|income|project|report|thesis|above|below|candidate)\b",
             name,
@@ -933,7 +1011,10 @@ def name_from_sentence(layout: Layout) -> List[Tuple[float, object, float]]:
 
 
 def name_from_labels(
-    layout: Layout, labels: List[Tuple[str, float]], exclude: str
+    layout: Layout,
+    labels: List[Tuple[str, float]],
+    exclude: str,
+    signed_by_officer: bool = True,
 ) -> List[Tuple[float, object, float]]:
     cands: List[Tuple[float, object, float]] = []
     for row in layout.rows:
@@ -947,6 +1028,14 @@ def name_from_labels(
                 name = parse_name(nxt.text)
                 if name and nxt.conf >= 0.85:
                     cands.append((3.2, name, _conf(3.2, nxt.conf, 0.92)))
+            # "Candidate's" over "Name:": a label wrapped onto two lines, the value beside.
+            if re.fullmatch(
+                r"(?:candidate|student|applicant)(?:['’]?s)?", seg.text.strip(), re.I
+            ):
+                nxt = row.segs[si + 1]
+                name = parse_name(nxt.text)
+                if name and " " in name and nxt.conf >= 0.85:
+                    cands.append((2.5, name, _conf(2.5, nxt.conf, 0.92)))
     for hit in find_labels(layout, labels, threshold=88):
         label_text = layout.rows[hit.row].text
         if re.search(exclude, hit.seg.text[: hit.end + 12], re.I):
@@ -955,25 +1044,35 @@ def name_from_labels(
         nearby = " ".join(
             r.text for r in layout.rows[max(0, hit.row - 2) : hit.row + 2]
         )
-        if _OFFICER.search(nearby):
+        if signed_by_officer and _OFFICER.search(nearby):
             continue  # the signing officer's "Name :", not the holder's
-        right = (
-            row.segs[hit.seg_index + 1] if hit.seg_index + 1 < len(row.segs) else None
-        )
         rest = hit.seg.text[hit.end :].strip(" :.-")
         # "(SURNAME FIRST)" / "(IN CAPITALS)" only qualifies the label: the value follows.
-        rest = re.sub(r"^\(.*?\)\s*[:/]?", "", rest).strip(" :.-/")
+        rest = re.sub(r"^\(.*?\)\s*[:/]?", "", rest).strip(" :.-/)")
         if rest:
             # "Name of the family member": the label's own cell decides, never the next column.
             sources = [(rest, hit.seg.conf)]
+            following = row.segs[hit.seg_index + 1 : hit.seg_index + 2]
         else:
-            # The value's own confidence (not the label's) decides.
-            sources = [(right.text, right.conf)] if right else []
+            following = row.segs[hit.seg_index + 1 : hit.seg_index + 4]
+            sources = []
+        if not rest or not re.search(r"[A-Za-zऀ-ॿ]{3}", rest):
+            # The value's own confidence (not the label's) decides. A bilingual
+            # form prints the name twice: the first column that reads as a name.
+            sources += [(s.text, s.conf) for s in following]
             sources += [(s.text, s.conf) for _, s in layout.below(hit.row, hit.seg, 1)]
+            if hit.row and len(layout.rows[hit.row - 1].segs) == 1:
+                # A value printed slightly higher than its label.
+                above = layout.rows[hit.row - 1].segs[0]
+                if re.fullmatch(r"[A-Z][A-Z .]{5,40}", above.text.strip()):
+                    sources.append((above.text, above.conf))
         for k, (t, conf) in enumerate(sources):
-            if re.search(exclude, t[:30], re.I) or conf < 0.85:
+            # "आशा वर्मा / ASHA VERMA" (the first half misread): the Latin half.
+            # The misread half drags the confidence down, so a lower one is kept.
+            half = re.search(r"/\s*([A-Z][A-Za-z. ]{4,40})$", t)
+            if re.search(exclude, t[:30], re.I) or conf < (0.75 if half else 0.85):
                 continue
-            name = parse_name(t)
+            name = (parse_name(half.group(1)) if half else None) or parse_name(t)
             # A single word only when printed in capitals ("RAJNEESH"), not a stray word.
             if name and (
                 " " in name
@@ -994,7 +1093,7 @@ _OFFICER = re.compile(
     r"\bdean\b|head\s+of|commissioner|magistrate|authority",
     re.I,
 )
-_RELATIVE = r"father|mother|husband|guardian|पिता|माता|पति|आईचे|वडिलांचे|school|institution|college|विद्यालय"
+_RELATIVE = r"fat{1,2}h[ea]r|mot{1,2}h[ea]r|husband|guardian|पिता|माता|पति|आईचे|वडिलांचे|school|institution|college|विद्यालय"
 
 
 # ------------------------------------------------------------------ income certificate
@@ -1023,6 +1122,9 @@ _INCOME_COLUMN = [
 ]
 
 
+SMALL_INCOME = 12_000
+
+
 def _one_digit_apart(a: int, b: int) -> bool:
     """One digit misread, dropped or added ("7500" for 75000, "748000" for 48000)."""
     from rapidfuzz.distance import Levenshtein
@@ -1041,8 +1143,11 @@ def income(layout: Layout) -> Tuple[Values, Confs]:
 
     cands: List[Tuple[float, object, float]] = []
     raw_of: Dict[Tuple[float, object], int] = {}
+    supported: Dict[Tuple[float, object], bool] = {}
     row_of: Dict[Tuple[float, object], int] = {}
     column_hits = find_labels(layout, _INCOME_COLUMN, threshold=88)
+    # Security paper repeats the certificate number as one endless digit string.
+    background = " ".join(re.findall(r"\d{18,}", ascii_digits(layout.flat)))
     for ri, row in enumerate(layout.rows):
         text = row.text
         if re.search(r"in\s+words|अक्षरी|शब्दों\s+में", text, re.I) and not re.search(
@@ -1062,6 +1167,8 @@ def income(layout: Layout) -> Tuple[Values, Confs]:
                     continue
                 if 1900 <= value <= 2100 and not has_cur:
                     continue
+                if not has_cur and str(value) in background:
+                    continue  # a piece of the digits printed behind the text
                 if re.search(
                     r"\d{2}[/\-.]\d{2}[/\-.]" + str(value), ascii_digits(text)
                 ):
@@ -1097,6 +1204,8 @@ def income(layout: Layout) -> Tuple[Values, Confs]:
                     score += 0.5
                 cands.append((score, value, _conf(min(score, 6) / 1.2, seg.conf)))
                 raw_of[(score, value)] = raw
+                # A rupee sign, or the figure in the income column or sentence.
+                supported[(score, value)] = has_cur or bool(in_column)
                 row_of[(score, value)] = ri
     # The amount in words ("Rupees One Lakh Twenty Thousand only") confirms a
     # figure, or stands in for one OCR could not read.
@@ -1149,6 +1258,18 @@ def income(layout: Layout) -> Tuple[Values, Confs]:
             # No figure was read where the words are: the words stand in for it.
             cands.append((4.5, w, 0.75))
     value, conf = best([c for c in cands if c[0] >= 3.0])
+    said = any(
+        w in (value, raw_of.get((c[0], c[1])))
+        for w, _ in in_words
+        for c in cands
+        if c[1] == value
+    )
+    if value is not None and not said and (
+        # A year's income this small is more often a piece of another number.
+        int(str(value)) < SMALL_INCOME
+        or not any(c[1] == value and supported.get((c[0], c[1])) for c in cands)
+    ):
+        conf = min(conf, UNCONFIRMED)
     values["family_income_annual"], confs["family_income_annual"] = value, conf
 
     values["issued_date"], confs["issued_date"] = issued_date(layout)
@@ -1184,7 +1305,7 @@ def income(layout: Layout) -> Tuple[Values, Confs]:
         ],
         _RELATIVE,
     )
-    values["applicant_name"], confs["applicant_name"] = best(names)
+    values["applicant_name"], confs["applicant_name"] = best_name(names)
     return values, confs
 
 
@@ -1290,7 +1411,7 @@ def caste(layout: Layout) -> Tuple[Values, Confs]:
     names = name_from_sentence(layout) + name_from_labels(
         layout, [("name of the candidate", 3.0), ("name", 1.0)], _RELATIVE
     )
-    values["applicant_name"], confs["applicant_name"] = best(names)
+    values["applicant_name"], confs["applicant_name"] = best_name(names)
     return values, confs
 
 
@@ -1353,6 +1474,33 @@ def _total_pair(nums: List[float]) -> Optional[Tuple[float, float]]:
     if not others:
         return None
     return others[-1], mx
+
+
+def _adds_up(layout: Layout, total: float) -> bool:
+    """The subject rows add up to the total: the n-th number from the right of
+    some run of four or more consecutive number rows sums to it."""
+    rows = [
+        [n for n in _numbers(r.text) if n.is_integer() and n <= 200]
+        for r in layout.rows
+    ]
+    for back in (1, 2, 3, 4):
+        column = [r[-back] if len(r) >= back else None for r in rows]
+        for start in range(len(column)):
+            if column[start] is None:
+                continue
+            running, count, gaps = 0.0, 0, 0
+            for value in column[start : start + 14]:
+                if value is None:
+                    gaps += 1
+                    if gaps > 2:
+                        break
+                    continue
+                running, count = running + value, count + 1
+                if running == total and count >= 4:
+                    return True
+                if running > total:
+                    break
+    return False
 
 
 def marksheet(layout: Layout) -> Tuple[Values, Confs]:
@@ -1480,6 +1628,14 @@ def marksheet(layout: Layout) -> Tuple[Values, Confs]:
         (o, mx) = pair_value[1]
         values["marks_obtained"], values["total_marks"] = int(o), int(mx)
         c = _conf(pair_value[0], pair_value[2])
+        # One misread digit in a total looks perfectly plausible: it counts as
+        # certain only when the words, the percentage or the subject marks agree.
+        if not (
+            o in worded
+            or any(abs(100.0 * o / mx - float(v)) <= 0.11 for _, v, _ in pct_cands)
+            or _adds_up(layout, o)
+        ):
+            c = min(c, UNCONFIRMED)
         confs["marks_obtained"] = confs["total_marks"] = c
     pct, pct_conf = best(pct_cands)
     if pct is not None and pair_value:
@@ -1512,7 +1668,7 @@ def marksheet(layout: Layout) -> Tuple[Values, Confs]:
         _RELATIVE + r"|विद्यालय|board",
     )
     names += [(c[0] - 0.5, c[1], c[2]) for c in name_from_sentence(layout)]
-    values["candidate_name"], confs["candidate_name"] = best(names)
+    values["candidate_name"], confs["candidate_name"] = best_name(names)
 
     values["roll_number"], confs["roll_number"] = certificate_number(
         layout,
@@ -1530,8 +1686,20 @@ def marksheet(layout: Layout) -> Tuple[Values, Confs]:
 
     years: List[Tuple[float, object, float]] = []
     for row in layout.rows:
-        if re.search(r"birth|जन्म|dob", row.text, re.I):
+        # The holder's birth, and a year spelled out next to it, is never the exam.
+        if re.search(
+            r"birth|जन्म|dob|nineteen\s+hundred|\bbl?i?r?th\b", row.text, re.I
+        ):
             continue
+        # "FEBRUARY-17", "MAR 2023": the month and year of the examination.
+        for m in re.finditer(
+            r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*[-'’.]\s*((?:20)?\d{2})(?![\d/-])",
+            ascii_digits(row.text),
+            re.I,
+        ):
+            y = int(m.group(1)) % 100 + 2000
+            if y <= date.today().year:
+                years.append((1.5, y, 0.8))
         if re.search(
             r"exam|परीक्षा|march|february|april|may|june|session|year|hslc|ssc|hsc|\b20\d\d\b",
             row.text,
@@ -1565,7 +1733,7 @@ _NOT_INSTITUTION = re.compile(
     r"engineering\s+of|semester|year\b|department of|dept\.?\s+of|faculty of|^school of|board of|council|approved by|affiliated|accredited|"
     r"recogni[sz]ed|website|e-?mail|phone|estd|established|act\s+\d|managed by|ph\.?:|"
     r"national\s+importance|act\s+of\s+parliament|^\[|deemed\s+to\s+be|seat\s+no|bearing|"
-    r"roll\s+no|enrol",
+    r"roll\s+no|enrol|\bref\b|ref\.?\s*no",
     re.I,
 )
 
@@ -1623,7 +1791,7 @@ def bonafide(layout: Layout) -> Tuple[Values, Confs]:
     names = name_from_sentence(layout) + name_from_labels(
         layout, [("name of the student", 3.0), ("student name", 3.0)], _RELATIVE
     )
-    values["student_name"], confs["student_name"] = best(names)
+    values["student_name"], confs["student_name"] = best_name(names)
     values["institution_name"], confs["institution_name"] = institution(layout)
 
     years: List[Tuple[float, object, float]] = []

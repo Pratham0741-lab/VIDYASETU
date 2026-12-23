@@ -261,8 +261,24 @@ function resolveMsg(p: MsgParam, locale: string): string {
   );
 }
 
+/** A whole value that is a stored day or time: 2026-12-24, 2026-12-16T09:03:59.920Z. */
+const STORED_DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/;
+
+/** The calendar day in India, in words ("24 Dec 2026"), as the portals show it. */
+export function plainDate(iso: string, locale = DEFAULT_LOCALE): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString(locale === 'hi' ? 'hi-IN' : 'en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 function paramText(v: Params[string], locale: string): string | null {
   if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'string' && STORED_DATE.test(v)) return plainDate(v, locale);
   if (typeof v !== 'object') return String(v);
   if ('list' in v) {
     return v.list.map((m) => `${v.prefix ?? ''}${resolveMsg(m, locale)}`).join(v.join ?? ', ');
@@ -280,7 +296,8 @@ export interface Rendered {
 
 /**
  * Fills {param} placeholders; with `redact`, sensitive-named params become
- * [redacted]. Message-key parameters are resolved in `locale`.
+ * [redacted]. Message-key parameters are resolved in `locale`, and stored
+ * dates are written in words.
  */
 export function fillTemplate(
   text: string,

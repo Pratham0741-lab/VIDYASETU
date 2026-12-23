@@ -20,6 +20,10 @@ from app.services.ocr_service import OcrPage, Segment  # noqa: E402
 from sample_eval import FOLDERS, MANDATORY, _percentage, field_ok  # noqa: E402
 
 
+# The api's default DOC_REVIEW_THRESHOLDS: below it an officer checks the field.
+REVIEW_BELOW = 0.85
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pages", required=True)
@@ -41,8 +45,8 @@ def main() -> None:
             ):
                 continue
             page = OcrPage([Segment(*s) for s in pages[key]], "dump")
-            values, _ = EXTRACTORS[doc_type](Layout(page))
-            t = totals.setdefault(doc_type, [0, 0, 0, 0])
+            values, confs = EXTRACTORS[doc_type](Layout(page))
+            t = totals.setdefault(doc_type, [0, 0, 0, 0, 0, 0])
             t[0] += 1
             mand = [f for f in MANDATORY[doc_type] if f in label["fields"]]
             ok_m = bool(mand) and all(
@@ -53,11 +57,17 @@ def main() -> None:
                 t[2] += 1
                 ok = field_ok(f, v, values)
                 t[3] += ok
+                if confs.get(f, 0.0) >= REVIEW_BELOW:
+                    t[4 if ok else 5] += 1
+                    if a.show and not ok and a.show in doc_type:
+                        print("  !! accepted although wrong:", name, f)
                 if a.show and a.show in doc_type and not ok:
                     got = _percentage(values) if f == "percentage" else values.get(f)
                     print(f"  XX {name} {f}: expected={v!r} got={got!r}")
-    for k, (n, m, f, fo) in totals.items():
-        print(f"{k:20} mandatory {m}/{n}  fields {fo}/{f}")
+    for k, (n, m, f, fo, sure, wrong) in totals.items():
+        print(
+            f"{k:20} mandatory {m}/{n}  fields {fo}/{f}  accepted without review: {sure} right, {wrong} wrong"
+        )
     print(
         "TOTAL",
         sum(t[1] for t in totals.values()),
@@ -67,6 +77,11 @@ def main() -> None:
         sum(t[3] for t in totals.values()),
         "/",
         sum(t[2] for t in totals.values()),
+        " accepted without review:",
+        sum(t[4] for t in totals.values()),
+        "right,",
+        sum(t[5] for t in totals.values()),
+        "wrong",
     )
 
 

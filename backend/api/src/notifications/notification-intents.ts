@@ -488,7 +488,7 @@ export function selectionListIntents(e: SelectionListPublishedEvent): Notificati
       application_no: x.application_no,
       outcome: { msg: `selection.outcome.${x.outcome}`, fallback: x.outcome },
       merit_rank: x.rank ?? { msg: 'selection.not_ranked' },
-      window_closes_at: e.window_closes_at ? e.window_closes_at.slice(0, 10) : null,
+      window_closes_at: e.window_closes_at,
     },
   }));
 }
@@ -541,10 +541,6 @@ export function grievanceIntents(e: GrievanceStatusChangedEvent): NotificationIn
   return intents;
 }
 
-/** The calendar day in India (YYYY-MM-DD), the day the portals show. */
-const indiaDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-
 const RENEWAL_TEMPLATE: Record<RenewalStatusChangedEvent['status'], string> = {
   PENDING: 'renewal.sent',
   RETURNED: 'renewal.returned',
@@ -564,7 +560,7 @@ export function renewalIntents(e: RenewalStatusChangedEvent): NotificationIntent
     ...common(e),
     academic_year: e.academic_year,
     officer_reason: e.reason,
-    due_on: e.due_at ? indiaDate(e.due_at) : null,
+    due_on: e.due_at ?? null,
   };
   const intents: NotificationIntent[] = [
     {

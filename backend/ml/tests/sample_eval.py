@@ -48,7 +48,19 @@ MANDATORY = {
     "BONAFIDE": ["institution_name"],
 }
 
-DEGRADATIONS = ("rotate5", "blur", "crop3")
+DEGRADATIONS = (
+    "rotate5",
+    "blur",
+    "crop3",
+    # What applicants really send: see real_life().
+    "sideways",
+    "upside_down",
+    "phone",
+    "curved",
+    "low_light",
+    "whatsapp",
+    "small",
+)
 
 
 # ------------------------------------------------------------------ comparison
@@ -138,6 +150,72 @@ def degrade(img: np.ndarray, how: Optional[str]) -> np.ndarray:
     if how == "crop3":
         dy, dx = int(h * 0.03), int(w * 0.03)
         return img[dy : h - dy, dx : w - dx]
+    return real_life(img, how)
+
+
+def _jpeg(img: np.ndarray, quality: int) -> np.ndarray:
+    _, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    return cv2.imdecode(buf, cv2.IMREAD_COLOR)
+
+
+def _fit(img: np.ndarray, long_side: int) -> np.ndarray:
+    scale = long_side / max(img.shape[:2])
+    if scale >= 1:
+        return img
+    return cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+
+
+def _shadow(img: np.ndarray, darkest: float) -> np.ndarray:
+    """Light falling off from one corner to the other, as under a lamp or a hand."""
+    h, w = img.shape[:2]
+    ramp = np.linspace(0, 1, w)[None, :] * 0.6 + np.linspace(0, 1, h)[:, None] * 0.4
+    gain = 1.0 - (1.0 - darkest) * ramp
+    return np.clip(img * gain[..., None], 0, 255).astype(np.uint8)
+
+
+def _noise(img: np.ndarray, sigma: float) -> np.ndarray:
+    rng = np.random.default_rng(7)  # the same noise every run
+    return np.clip(img + rng.normal(0, sigma, img.shape), 0, 255).astype(np.uint8)
+
+
+def real_life(img: np.ndarray, how: str) -> np.ndarray:
+    h, w = img.shape[:2]
+    if how == "sideways":
+        return cv2.rotate(img, cv2.ROTATE_90_COUNTERCLOCKWISE)
+    if how == "upside_down":
+        return cv2.rotate(img, cv2.ROTATE_180)
+    if how == "whatsapp":  # forwarded picture: shrunk and heavily compressed
+        return _jpeg(_fit(img, 1280), 30)
+    if how == "small":
+        return _jpeg(_fit(img, 800), 70)
+    if how == "low_light":
+        dark = np.clip((img / 255.0) ** 1.5 * 110, 0, 255)
+        return _jpeg(_noise(_shadow(dark, 0.45), 5), 70)
+    if how == "curved":  # a page that does not lie flat
+        ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+        bend = 0.018 * h * np.sin(np.pi * xs / w)
+        return _shadow(
+            cv2.remap(img, xs, ys + bend, cv2.INTER_CUBIC, borderValue=(255,) * 3), 0.7
+        )
+    if how == "phone":  # page on a table, held at an angle, one side in shadow
+        pad = int(0.12 * max(h, w))
+        big_h, big_w = h + 2 * pad, w + 2 * pad
+        src = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
+        dst = np.float32(
+            [
+                [pad + 0.05 * w, pad + 0.02 * h],
+                [pad + 0.93 * w, pad - 0.03 * h],
+                [pad + 1.02 * w, pad + 0.98 * h],
+                [pad - 0.02 * w, pad + 1.03 * h],
+            ]
+        )
+        table = np.full((big_h, big_w, 3), (58, 84, 112), np.uint8)
+        table[::9] = (48, 72, 98)
+        m = cv2.getPerspectiveTransform(src, dst)
+        page = cv2.warpPerspective(img, m, (big_w, big_h), flags=cv2.INTER_AREA)
+        mask = cv2.warpPerspective(np.full((h, w), 255, np.uint8), m, (big_w, big_h))
+        photo = np.where(mask[..., None] > 127, page, table)
+        return _jpeg(_noise(_shadow(photo, 0.55), 3), 75)
     raise ValueError(how)
 
 
@@ -184,6 +262,8 @@ def evaluate(
     how: Optional[str] = None,
     only: Optional[str] = None,
     report_lines: bool = True,
+    good_only: bool = False,
+    shard: str = "0/1",
 ) -> Dict[str, Any]:
     import resource  # POSIX only: the evaluation runs in the ml container
 
@@ -201,8 +281,13 @@ def evaluate(
         if not os.path.exists(labels_path):
             continue
         labels = json.load(open(labels_path, encoding="utf-8"))["samples"]
-        for name in sorted(labels):
+        part, parts = (int(n) for n in shard.split("/"))
+        for index, name in enumerate(sorted(labels)):
+            if index % parts != part:
+                continue
             label = labels[name]
+            if good_only and not label["good"]:
+                continue
             raw = open(os.path.join(samples, folder, name), "rb").read()
             image, raw_bytes = decode_base64_image_with_bytes(
                 base64.b64encode(raw).decode()
@@ -271,6 +356,8 @@ def evaluate(
     if out:
         os.makedirs(out, exist_ok=True)
         tag = how or "clean"
+        if shard != "0/1":
+            tag += "_" + shard.split("/")[0]
         json.dump(
             {"summary": summary, "results": results},
             open(os.path.join(out, f"eval_{tag}.json"), "w", encoding="utf-8"),
@@ -347,6 +434,8 @@ if __name__ == "__main__":
     ap.add_argument("--degrade", choices=DEGRADATIONS)
     ap.add_argument("--only")
     ap.add_argument("--no-lines", action="store_true")
+    ap.add_argument("--good-only", action="store_true", help="skip illegible samples")
+    ap.add_argument("--shard", default="0/1", help="i/n: every n-th sample, to run n at once")
     a = ap.parse_args()
-    res = evaluate(a.samples, a.out, a.degrade, a.only, not a.no_lines)
+    res = evaluate(a.samples, a.out, a.degrade, a.only, not a.no_lines, a.good_only, a.shard)
     print_table(res["summary"], f"{a.degrade or 'clean'} ({date.today()})")

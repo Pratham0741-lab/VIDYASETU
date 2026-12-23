@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     max_concurrent_documents: int = 1
 
     # Best-effort OCR (extract_service.read_fields_best_effort)
-    ocr_max_passes: int = 8  # plain, upright (OSD), sharpened, enhanced, binarized, 3 quarter turns
+    ocr_max_passes: int = 6  # upright, photo squared up (twice if curled), sharpened, enhanced, binarized
     ocr_good_enough_confidence: float = 0.80  # every field at least this: stop early
     ocr_time_budget_s: float = 20.0  # no new pass starts after this
 

@@ -49,8 +49,8 @@ type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
  * or MockMlService - is decided in exactly one place, the provider factory in
  * ml-client.module.ts, from ML_MODE.
  */
-/** Extraction's own ceiling: the ml time budget plus the pass in flight. */
-const EXTRACT_TIMEOUT_MS = 45_000;
+/** Ceiling of the calls that read a page: the ml time budget plus the pass in flight. */
+const OCR_TIMEOUT_MS = 45_000;
 
 @Injectable()
 export class MlClientService {
@@ -74,7 +74,12 @@ export class MlClientService {
   }
 
   classifyDocument(image: Buffer): Promise<ClassificationResult> {
-    return this.document('classify', { image_base64: image.toString('base64') });
+    // Reads the page, and again when the photo is sideways or upside down.
+    return this.document(
+      'classify',
+      { image_base64: image.toString('base64') },
+      Math.max(this.defaultTimeoutMs, OCR_TIMEOUT_MS),
+    );
   }
 
   /** documentType: a canonical type, or null to let the ml service classify. */
@@ -89,7 +94,7 @@ export class MlClientService {
           ? {}
           : { document_type: documentType }),
       },
-      Math.max(this.defaultTimeoutMs, EXTRACT_TIMEOUT_MS),
+      Math.max(this.defaultTimeoutMs, OCR_TIMEOUT_MS),
     );
   }
 

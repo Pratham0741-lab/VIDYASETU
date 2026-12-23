@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 from app.config import settings
 from app.logging import logger
-from app.services.ocr_service import extract_raw_text
+from app.services.ocr_service import devanagari_page, extract_raw_text
 
 # The 8 canonical document types from api/prisma/schema.prisma
 DOCUMENT_TYPES = [
@@ -25,7 +25,7 @@ DOC_RULES: Dict[str, Dict[str, Any]] = {
         "primary": [
             r"\bcaste\b", r"\bcommunity\b", r"\btribe\b", r"\bscheduled caste\b",
             r"\bscheduled tribe\b", r"\bother backward\b", r"\bobc\b", r"\bsc/st\b",
-            r"जाति प्रमाण पत्र", r"caste certificate", r"social justice", r"reservation"
+            r"(?:जाति|जातीचे)\s*प्रमाण[\s-]*पत्र", r"अनुसूचित\s*(?:जाति|जनजाति|जाती|जमाती)", r"caste certificate", r"social justice", r"reservation"
         ],
         "secondary": [
             r"\btahsildar\b", r"\bsub-divisional magistrate\b", r"\bdistrict magistrate\b",
@@ -42,7 +42,8 @@ DOC_RULES: Dict[str, Dict[str, Any]] = {
     "INCOME_CERTIFICATE": {
         "primary": [
             r"\bincome certificate\b", r"\bannual income\b", r"\bgross annual income\b",
-            r"\bfamily income\b", r"आय प्रमाण पत्र", r"\bincome from all sources\b",
+            r"\bfamily income\b", r"(?:आय|उत्पन्नाचे|उत्पन्नाचा)\s*प्रमाण[\s-]*पत्र",
+            r"वार्षिक\s*(?:आय|उत्पन्न)", r"(?:कुटुंबाचे|कुटुंबाचा|कुल|एकूण)\s*(?:वार्षिक\s*)?(?:आय|उत्पन्न)", r"\bincome from all sources\b",
             r"\btotal income\b", r"\bper annum\b", r"\bannual family income\b"
         ],
         "secondary": [
@@ -80,7 +81,9 @@ DOC_RULES: Dict[str, Dict[str, Any]] = {
     "FEE_RECEIPT": {
         "primary": [
             r"\bfee receipt\b", r"\btuition fee\b", r"\bpayment receipt\b", r"\bfees? receipt\b",
-            r"\bfees? payment\b", r"\bfee collection\b", r"\bstudent receipt\b"
+            r"\bfees? payment\b", r"\bfee collection\b", r"\bstudent receipt\b",
+            # The institute's fee notice, uploaded where the receipt is asked for.
+            r"\bfees? structure\b", r"\bstructure of fees?\b", r"\bscale of fees?\b", r"\bfee notification\b"
         ],
         "secondary": [
             r"\breceipt no\.?\b", r"\btransaction id\b", r"\bamount paid\b", r"\bchallan\b",
@@ -89,7 +92,10 @@ DOC_RULES: Dict[str, Dict[str, Any]] = {
         "patterns": [
             r"\breceipt\s*(?:no|number)\s*[:\-]?\s*[A-Z0-9\-]+",
             r"\bamount\s*paid\s*[:\-]?\s*(?:rs\.?|inr)?\s*[\d,]+",
-            r"\btransaction\s*id\s*[:\-]?\s*[A-Za-z0-9\-]+"
+            r"\btransaction\s*id\s*[:\-]?\s*[A-Za-z0-9\-]+",
+            # A fee notice also names categories, incomes and semesters: its title
+            # and a table full of fees say what it is.
+            r"\bfees?\s*structure", r"(?:\bfees?\b.{0,200}?){4}"
         ],
         "negatives": [
             r"\btahsildar\b", r"\bcaste certificate\b", r"\bdisability certificate\b", r"\boffer of employment\b",
@@ -263,6 +269,9 @@ def classify_document(image: np.ndarray, raw_bytes: bytes = b"") -> Dict[str, An
     """
     # 1. Extract raw text from image (keyword scoring ignores line structure)
     text, ocr_conf = extract_raw_text(image, raw_bytes)
+    hindi = devanagari_page(image)
+    if hindi is not None:
+        text = f"{hindi.text}\n{text}"
     text = " ".join(text.split())
 
     # 2. Compute raw scores and posterior probabilities
