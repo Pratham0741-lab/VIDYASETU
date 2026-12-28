@@ -21,7 +21,7 @@ import type { HorizontalReservation, RoundingRule, ScoreDirection, SeatPool } fr
  *                                everyone is selected. A seat cap is a
  *                                policy-data decision to be made outside
  *                                this code, never a default here.
- *   PRE_MATRIC v4, POST_MATRIC v2, TOP_CLASS v3
+ *   PRE_MATRIC v5, POST_MATRIC v2, TOP_CLASS v3
  *                 NO_COMPETITION no merit or quota rules: every approved
  *                                applicant is selected, unranked.
  * A version matching none of these fails loudly instead of guessing.

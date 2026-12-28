@@ -241,13 +241,15 @@ export interface RuleCheck {
   status: 'PASS' | 'FAIL' | 'NOT_READ' | 'UNAVAILABLE' | 'SKIPPED';
   extracted: string | number | null;
   expected: string | number | null;
+  /** name_match: why it passed or failed. */
+  reason?: string;
 }
 export type AttentionReason =
   | { code: 'quality'; issues: string[] }
   | { code: 'unreadable' }
   | { code: 'not_read' }
   | { code: 'missing_fields'; fields: string[] }
-  | { code: 'rule_failed'; rule: string; field: string; extracted: string | number | null; expected: string | number | null }
+  | { code: 'rule_failed'; rule: string; field: string; extracted: string | number | null; expected: string | number | null; reason?: string }
   | { code: 'wrong_type'; detected: string | null }
   | { code: 'type_uncertain' }
   | { code: 'manual_check' }

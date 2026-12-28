@@ -210,11 +210,13 @@ function Documents({ docs }: { docs: ApplicationDocuments }) {
     <ul className="o3-docs">
       {docs.slots.map((s) => {
         const doc = docs.documents.find((d) => d.document_id === s.document_id) ?? null;
+        // The api's badge: a document with a failed check is never "Auto-accepted".
+        const state = s.state === "AUTO_ACCEPTED" && doc?.review_badge?.status === "NEEDS_REVIEW" ? "NEEDS_REVIEW" : s.state;
         return (
           <li key={s.slot} className="o3-doc">
             <div className="o3-doc-head">
               <p className="o3-doc-title">{tk(`slot.${s.slot}`, s.slot.replace(/_/g, " "))}</p>
-              <StatusBadge tone={docTone(s.state, s.outcome)} label={s.outcome === "VISUAL_CHECK" ? t("o.check.visual") : tk(`docState.${s.state}`, s.state)} />
+              <StatusBadge tone={docTone(state, s.outcome)} label={s.outcome === "VISUAL_CHECK" ? t("o.check.visual") : tk(`docState.${state}`, s.state)} />
             </div>
             {doc ? (
               <>
@@ -304,13 +306,14 @@ function DocChecks({ doc, visual }: { doc: DocumentView; visual: boolean }) {
 }
 
 function reasonText(i18n: ReturnType<typeof useI18n>, c: RuleCheck, r: CheckResult, flagged: boolean): string {
-  const { t } = i18n;
+  const { t, tk } = i18n;
   const v = (x: string | number | null) => (x === null ? t("o.none") : typeof x === "number" ? x.toLocaleString("en-IN") : x);
-  if (r === "pass") return t("o.check.passText");
+  if (r === "pass") return tk(`docRulePass.${c.rule}.${c.reason}`, t("o.check.passText"));
   if (r === "skipped") return t("o.check.skippedText");
   if (c.status === "NOT_READ") return t("o.check.notRead");
   if (c.status === "UNAVAILABLE") return t("o.check.unavailable");
-  return t(flagged ? "o.check.mismatch" : "o.check.mismatchMinor", { read: v(c.extracted), expected: v(c.expected) });
+  const general = t(flagged ? "o.check.mismatch" : "o.check.mismatchMinor", { read: v(c.extracted), expected: v(c.expected) });
+  return tk(`docRuleFail.${c.rule}.${c.reason}`, general, { doc: v(c.extracted), app: v(c.expected) });
 }
 
 // ------------------------------------------------------------ fraud flags

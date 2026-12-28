@@ -91,6 +91,51 @@ describe('evaluateScheme on real seeded configs', () => {
     expect(result.outcome).toBe('INDETERMINATE');
   });
 
+  describe('PRE_MATRIC v5: the class and tenure rule can be evaluated (M83)', () => {
+    const check = (overrides: Record<string, unknown>) =>
+      evaluateScheme(config('PRE_MATRIC', 5), {
+        family_income_annual: 100000,
+        category: 'ST',
+        education_level: ruleParams('PRE_MATRIC', 5, 'education_level_match').eligible_level,
+        class_level: 'IX',
+        academic_year_number: 1,
+        ...overrides,
+      });
+
+    it.each([
+      ['IX', 1, 'PASS', 'ELIGIBLE'],
+      ['X', 2, 'PASS', 'ELIGIBLE'],
+      ['X', 3, 'FAIL', 'INELIGIBLE'],
+      ['VIII', 1, 'FAIL', 'INELIGIBLE'],
+      ['XI', 1, 'FAIL', 'INELIGIBLE'],
+    ])('class %s, year %d: %s, %s', (class_level, academic_year_number, verdict, outcome) => {
+      const result = check({ class_level, academic_year_number });
+      const rule = result.rules.find((r) => r.rule_id === 'pre_matric_class_tenure')!;
+      expect([rule.verdict, result.outcome]).toEqual([verdict, outcome]);
+    });
+
+    it('a missing class is INDETERMINATE, never a pass', () => {
+      expect(check({ class_level: undefined }).outcome).toBe('INDETERMINATE');
+    });
+
+    it('the form offers the two classes, and only the expression differs from v4', () => {
+      const schema = deriveFormSchema(config('PRE_MATRIC', 5));
+      expect(schema.unparseable_rules).toEqual([]);
+      const field = (key: string) => schema.fields.find((f) => f.key === key)!;
+      expect(field('class_level').options).toEqual(['IX', 'X']);
+      expect(field('academic_year_number').types).toEqual(['number']);
+
+      const withoutExpr = (version: number) => {
+        const copy = structuredClone(config('PRE_MATRIC', version)) as {
+          rules: Array<{ id: string; expr?: string }>;
+        };
+        delete copy.rules.find((r) => r.id === 'pre_matric_class_tenure')!.expr;
+        return copy;
+      };
+      expect(withoutExpr(5)).toEqual(withoutExpr(4));
+    });
+  });
+
   it('treats an eligibility rule that does not produce true/false as an ERROR', () => {
     const cfg = {
       rules: [{ id: 'r', type: 'eligibility', expr: 'applicant.a + 1', params: {}, doc_refs: [] }],

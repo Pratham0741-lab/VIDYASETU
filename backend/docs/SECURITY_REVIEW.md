@@ -155,14 +155,15 @@ Result of the Phase 17 build (the registry was reachable, so the audits **RAN**)
 
 Current grants to `app_user` were listed from `information_schema.role_table_grants` (Phase 17 report).
 
-- **Default privileges:** `ALTER DEFAULT PRIVILEGES` grants `app_user` SELECT, INSERT, UPDATE and DELETE (`arwd`) on every new table.
+- **Default privileges:** `ALTER DEFAULT PRIVILEGES` grants `app_user` SELECT, INSERT and UPDATE (`arw`) on every new table. DELETE was part of it until `20261223090000_app_user_no_delete`.
   - Every migration that creates an insert-only or read-only table **must** `REVOKE` what it does not need.
   - Phase 17 found this the hard way: `retention_runs` was writable by app_user until `20261003111000_retention_runs_insert_only`.
   - Rule for new tables: the new-table checklist below.
-- **OPEN (pre-existing): tables whose rows must never be removed are DELETE-able by app_user.** Under their RLS policy (officer jurisdiction, `FOR ALL`), app_user can delete rows from:
-  - `decision_records`, `sanction_orders`, `disbursements`, `workflow_transitions`, `selections`, `applications`, `documents`, `deficiencies`, `grievances`, `renewals`, `scores`.
-  - No application code path deletes them. A delete would be recorded in the hash-chained audit log (tamper-evident), but it is not prevented.
-  - Revoking DELETE, or adding refusal triggers, touches the disbursement tables, which Phase 17 must not change. It is left open with this recommendation: `REVOKE DELETE, TRUNCATE` on these tables from app_user, table by table, with the e2e suite as the check.
+- **RESOLVED (2026-12-23): app_user cannot delete rows from any table.** `20261223090000_app_user_no_delete` revokes DELETE and TRUNCATE everywhere. Until then only the audit log covered the removal of a decision, sanction order or payment.
+  - No application code path deletes rows. Retention deletes through `retention_apply()`, a SECURITY DEFINER function that runs as the owner.
+- **RESOLVED (2026-12-23): a restored database had wider grants than a fresh one.** pg_dump records what was granted, not what was revoked. Tables recreated while the default privileges were in force kept INSERT and UPDATE for app_user, `audit_logs` among them.
+  - Both `restore-demo` scripts now clear the default privileges first. `20261223100000_restored_grants` corrects databases that were already restored.
+  - Checked by comparing every table, column, function and default grant with a fresh install.
 - **No RLS** remains on:
   - `accounts`, `officers`, `roles`, `notifications`, `notice_templates`, `document_extractions`, `rule_evaluations`, `scheme_versions`, `schemes`, `workflow_transitions`, `selection_lists`, `refresh_tokens`;
   - `retention_runs` (read-only), `audit_logs` and `test_fixtures` (read-only).
@@ -177,7 +178,7 @@ Current grants to `app_user` were listed from `information_schema.role_table_gra
 
 ### Checklist for a new table
 
-1. `REVOKE` from app_user every privilege the table does not need (default privileges grant all four).
+1. `REVOKE` from app_user every privilege the table does not need (default privileges grant SELECT, INSERT and UPDATE). Restore with `restore-demo`, not a bare `pg_restore`, or the revoked ones come back.
 2. Enable RLS with an explicit policy for each actor that needs it (owner / officer jurisdiction / SYSTEM), or state why not.
 3. Attach `trigger_refuse_auditor_writes` (M32), unless it is a log the AUDITOR must be able to write to.
 4. Attach the audit trigger if rows change state (`process_audit_log_hash_chain()`; the table needs an `id` column).

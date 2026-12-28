@@ -65,6 +65,8 @@ export type AttentionReason =
       field: string;
       extracted: string | number | null;
       expected: string | number | null;
+      /** name_match only: which difference was found. */
+      reason?: RuleCheck['reason'];
     };
 
 /** The parts of a document view (DocumentsService.view) the decision reads. */
@@ -116,6 +118,7 @@ function fromVerification(
         field: c.field,
         extracted: c.extracted,
         expected: c.expected,
+        ...(c.reason ? { reason: c.reason } : {}),
       })),
       review_fields: [...new Set(failed.map((c) => c.field))].sort(),
       checks,

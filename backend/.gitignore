@@ -28,12 +28,5 @@ ml/dist/
 Thumbs.db
 
 # sample document images (local test material; never committed - Phase 13B D3)
-docs/10TH_CERTIFICATES/
-docs/12TH_CERTIFICATES/
-docs/ADMISSION_LETTERS/
-docs/BANK_PASSBOOKS/
-docs/BONAFIDE_CERTIFICATES/
-docs/DISABILITY_CERTIFICATES/
-docs/FEE_STRUCTURE/
-docs/INCOME_CERTIFICATES/
-docs/ST_CERTIFICATES/
+# Every folder inside docs/, so a new one is private from the start.
+docs/*/

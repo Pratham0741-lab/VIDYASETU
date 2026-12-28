@@ -426,7 +426,7 @@
     "scheme_code": "PRE_MATRIC",
     "version_no": 4,
     "effective_from": "2022-10-17",
-    "effective_to": null,
+    "effective_to": "2026-12-22",
     "config": {
       "rules": [
         {
@@ -573,6 +573,158 @@
     "source_url": "https://tribal.nic.in/downloads/guidelines/pre-matric/guidelines-Pre-matric-17-Oct-2022.pdf",
     "extraction_confidence": "high",
     "extraction_notes": "Comprehensive updated scheme guidelines dated 17-Oct-2022. Codifies 75:25 / 90:10 funding pattern, updated disability allowances (Rs. 600/800 pm), DBT mode via Aadhaar, and standardized 6-item document checklist."
+  },
+  {
+    "scheme_code": "PRE_MATRIC",
+    "version_no": 5,
+    "effective_from": "2026-12-23",
+    "effective_to": null,
+    "config": {
+      "rules": [
+        {
+          "id": "income_ceiling",
+          "type": "eligibility",
+          "expr": "applicant.family_income_annual <= params.income_ceiling",
+          "params": {
+            "income_ceiling": 250000,
+            "notes": "Applicant student's family income from all sources should not exceed Rs. 2,50,000/- per annum. Combined income of father and mother taken; sibling/other member income excluded. Orphan supported by guardian exempted from income limit. Income certificate taken once at admission to Class IX, valid for Class X."
+          },
+          "doc_refs": [
+            "income_certificate"
+          ],
+          "message_key": "err.income_ceiling_exceeded",
+          "verification": {
+            "status": "PENDING_AUDIT",
+            "source_clause": "Clause: Family Income Ceiling from all sources"
+          }
+        },
+        {
+          "id": "category_match",
+          "type": "eligibility",
+          "expr": "applicant.category in params.allowed_categories",
+          "params": {
+            "allowed_categories": [
+              "ST"
+            ]
+          },
+          "doc_refs": [
+            "caste_certificate"
+          ],
+          "message_key": "err.category_ineligible",
+          "verification": {
+            "status": "PENDING_AUDIT",
+            "source_clause": "Clause: Target Beneficiary Category (ST / PVTG)"
+          }
+        },
+        {
+          "id": "education_level_match",
+          "type": "eligibility",
+          "expr": "applicant.education_level matches params.eligible_level",
+          "params": {
+            "eligible_level": "Classes IX and X (Government School or recognized by Government/Central/State Board of Secondary Education)"
+          },
+          "doc_refs": [
+            "marksheet",
+            "bonafide_certificate"
+          ],
+          "message_key": "err.education_level_ineligible",
+          "verification": {
+            "status": "PENDING_AUDIT",
+            "source_clause": "Clause: Eligible Education Stage & Institution Criteria"
+          }
+        },
+        {
+          "id": "pre_matric_class_tenure",
+          "type": "eligibility",
+          "expr": "applicant.class_level in params.eligible_classes && applicant.academic_year_number <= params.max_academic_years",
+          "params": {
+            "eligible_classes": [
+              "IX",
+              "X"
+            ],
+            "max_academic_years": 2,
+            "annual_entitlement_months": 10,
+            "source_text": "10 months in an academic year for scholarship; 12 months for Additional Disability Allowance"
+          },
+          "doc_refs": [
+            "bonafide_certificate"
+          ],
+          "message_key": "err.pre_matric_class_or_tenure_exceeded",
+          "verification": {
+            "status": "PENDING_AUDIT",
+            "source_clause": "Clause: Classes IX and X (Maximum 2 academic years; 10 months/year)"
+          }
+        }
+      ],
+      "benefits": [
+        {
+          "id": "day_scholar_entitlement",
+          "condition": "applicant.is_hosteller == false",
+          "description": "Monthly maintenance allowance and annual books/adhoc grant for day scholars",
+          "amount_monthly": 225,
+          "amount_annual": 3000,
+          "currency": "INR",
+          "duration_months": 10,
+          "disbursement_channel": "STUDENT_DBT",
+          "components": {
+            "monthly_maintenance_allowance_inr": 225,
+            "ten_months_maintenance_allowance_inr": 2250,
+            "books_and_adhoc_grant_annual_inr": 750,
+            "total_annual_entitlement_inr": 3000
+          }
+        },
+        {
+          "id": "hosteller_entitlement",
+          "condition": "applicant.is_hosteller == true",
+          "description": "Monthly maintenance allowance and annual books/adhoc grant for hostellers",
+          "amount_monthly": 525,
+          "amount_annual": 6250,
+          "currency": "INR",
+          "duration_months": 10,
+          "disbursement_channel": "STUDENT_DBT",
+          "components": {
+            "monthly_maintenance_allowance_inr": 525,
+            "ten_months_maintenance_allowance_inr": 5250,
+            "books_and_adhoc_grant_annual_inr": 1000,
+            "total_annual_entitlement_inr": 6250
+          }
+        },
+        {
+          "id": "disability_allowance",
+          "condition": "applicant.is_disabled == true",
+          "description": "Special allowances for divyangjan (reader, escort, transport, coaching allowances)",
+          "currency": "INR",
+          "disbursement_channel": "STUDENT_DBT",
+          "components": {
+            "hosteller_monthly_inr": 800,
+            "hosteller_annual_twelve_months_inr": 9600,
+            "day_scholar_monthly_inr": 600,
+            "day_scholar_annual_twelve_months_inr": 7200,
+            "covered_conditions": "Divyangjan, leprosy-cured, sickle cell anemia, thalassemia (certified by competent medical authority)"
+          }
+        }
+      ],
+      "required_documents": [
+        "Aadhar Number",
+        "Domicile certificate",
+        "ST certificate issued by competent authority of State",
+        "Family Income Certificate",
+        "Disability certificate (if applicable)",
+        "Scanned copy of the passport size photograph"
+      ],
+      "fund_sharing_ratio": "75:25 (Centre:State); 90:10 for North East states and hilly states; 100% for UTs without legislative assembly",
+      "metadata": {
+        "source_document": "guidelines-pre-matric.pdf",
+        "source_url": "https://tribal.nic.in/downloads/guidelines/pre-matric/guidelines-Pre-matric-17-Oct-2022.pdf",
+        "extraction_confidence": "high",
+        "extraction_notes": "Comprehensive updated scheme guidelines dated 17-Oct-2022. Codifies 75:25 / 90:10 funding pattern, updated disability allowances (Rs. 600/800 pm), DBT mode via Aadhaar, and standardized 6-item document checklist.",
+        "data_verified": false
+      }
+    },
+    "source_document": "guidelines-pre-matric.pdf",
+    "source_url": "https://tribal.nic.in/downloads/guidelines/pre-matric/guidelines-Pre-matric-17-Oct-2022.pdf",
+    "extraction_confidence": "high",
+    "extraction_notes": "Comprehensive updated scheme guidelines dated 17-Oct-2022. Codifies 75:25 / 90:10 funding pattern, updated disability allowances (Rs. 600/800 pm), DBT mode via Aadhaar, and standardized 6-item document checklist. | v5 (M83): the pre_matric_class_tenure expression is rewritten in the rule grammar so it can be evaluated; classes, limits, amounts and documents are unchanged from v4."
   },
   {
     "scheme_code": "POST_MATRIC",

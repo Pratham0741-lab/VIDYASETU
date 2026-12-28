@@ -339,7 +339,7 @@ function Extraction({ doc, canAct, onChanged }: { doc: DocumentView; canAct: boo
     {reasons.length > 0 && <div className="routing-reason"><div className="warning-icon"><Icon name="alert" /></div><div><strong>{t("scrutiny.whyRouted")}</strong>{reasons.map((r) => <span key={r}>{r}</span>)}<span className="muted">{t("scrutiny.whyRoutedNote")}</span></div></div>}
     {checks.filter((c) => c.status === "FAIL").map((c) => (
       <div className="routing-reason" key={`flag-${c.rule}`}><div className="warning-icon"><Icon name="alert" /></div><div>
-        <strong>{i18n.tk(`docRuleFail.${c.rule}`, i18n.tk(`docRule.${c.rule}`, c.rule), { doc: ruleValue(c.extracted), app: ruleValue(c.expected) })}</strong>
+        <strong>{i18n.tk(`docRuleFail.${c.reason ? `${c.rule}.${c.reason}` : c.rule}`, i18n.tk(`docRule.${c.rule}`, c.rule), { doc: ruleValue(c.extracted), app: ruleValue(c.expected) })}</strong>
       </div></div>
     ))}
     {checks.length > 0 && <div className="form-section"><div className="form-section-title">{t("scrutiny.rules")} <Badge tone={doc.verification?.result === "VERIFIED" ? "success" : doc.verification?.result === "FLAGGED" ? "danger" : "warning"}>{i18n.tk(`verification.${doc.verification?.result}`, doc.verification?.result ?? "")}</Badge></div>
