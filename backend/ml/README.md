@@ -223,9 +223,24 @@ Extracts structured key-value fields and per-field confidence scores from a docu
   | 3% cut off each edge | not measured | 175 |
 
   On the flat scans the document type is right on 87 of 88, and so is the value the rules need (income, category, percentage or institution). One wrong value had a confidence of 0.80 or more.
+- **These are not test results.** The reading rules were tuned on the same documents, and the 88 leave out 51 of the 139 labelled samples (main value missing or hard to read, or not in English). On 47 of those left-out documents, read for the first time by this version on 2026-12-28, 38 of 71 details were right (54%): marksheets 23 of 53, the other types 15 of 18. For new documents, see "Blind test" below.
 - **Other papers (no labels, so only the type is counted):** admission letters 30 of 31, bank passbooks 22 of 23, disability certificates 18 of 18, fee papers 25 of 32.
 - **Hindi and Marathi:** 5 income certificates tried. The name and the type are right on all 5, the income on 2.
 - **Not measured:** real phone photographs (the photos above are simulated from scans), handwriting, and other Indian scripts.
+
+### Blind test: accuracy on documents the reader has never seen
+
+`tests/blind_eval.py`, started with `scripts/blind-test.ps1` from `backend/` (needs Docker and the `vidyasetu-ml:next` image, or `-Image`).
+
+1. Put new documents in `docs/BLIND_TEST/<type>/` (JPG, PNG, WebP or PDF). Git ignores every folder inside `docs/`. Nobody runs the reader on them yet.
+2. `scripts\blind-test.ps1 prepare` lists every detail in `values.csv`. Fill in `correct_value` from the document itself, `-` where it is not printed. In Excel, set the column to Text first, or it changes long numbers.
+3. `scripts\blind-test.ps1 check` finds empty or impossible values, and pictures that are already in the tuning samples.
+4. `scripts\blind-test.ps1 run` locks the values, reads every document and writes `results/`. Only the first run is blind; later ones say so.
+
+Once the results have been used to improve the rules, those documents are tuning samples too. The next test needs new ones in a new folder, for example `-Folder docs\BLIND_TEST_2`.
+
+### Confidence and fields
+
 - **Per-Field Confidence & Evidence Gradient:** Each extracted field receives an individual certainty score (0.0 to 1.0) calibrated against evidence quality:
   - Clean, fully structured statutory patterns yield high confidence (0.88 - 0.94).
   - Degraded, truncated, or unanchored fields drop meaningfully into the ~0.45 - 0.55 band (demonstrating true continuous gradient).
@@ -233,10 +248,10 @@ Extracts structured key-value fields and per-field confidence scores from a docu
 - **Continuous Bayesian Auto-Classification Scaling:** When `document_type` is auto-classified (omitted in request), field confidence scales continuously across the full range [0.0, 1.0] as a joint probability $P(\text{Field is valid}) = P(\text{Field} \mid \text{Type}) \times P(\text{Type})$ rather than an arbitrary step-function cliff at `classify_min_confidence`. If $P(\text{Type}) < \text{classify\_min\_confidence}$ (0.40), the response additionally sets `low_confidence_auto_classification: true` to alert callers to flag the document for human review.
 - **Field Catalog per Document Type:**
   - `INCOME_CERTIFICATE`: `family_income_annual`, `issued_date`, `certificate_number`, `applicant_name`
-  - `CASTE_CERTIFICATE`: `category`, `certificate_number`, `issued_date`, `applicant_name`
+  - `CASTE_CERTIFICATE`: `category`, `caste_cert_number`, `issued_date`, `applicant_name`
   - `MARKSHEET`: `roll_number`, `candidate_name`, `percentage`, `marks_obtained`, `total_marks`, `passing_year`
   - `FEE_RECEIPT`: `receipt_number`, `transaction_id`, `amount_paid`, `payment_date`, `student_name`
-  - `BANK_PASSBOOK`: `account_number`, `ifsc_code`, `account_holder_name`, `bank_name`
+  - `BANK_PASSBOOK`: `bank_account` (`IFSC:account number`), `account_holder_name`, `bank_name`
   - `BONAFIDE`: `student_name`, `institution_name`, `academic_year`, `issued_date`
   - `DISABILITY_CERT`: `disability_percentage`, `disability_type`, `certificate_number`, `applicant_name`
   - `OFFER_LETTER`: `candidate_name`, `annual_ctc`, `joining_date`, `designation`
