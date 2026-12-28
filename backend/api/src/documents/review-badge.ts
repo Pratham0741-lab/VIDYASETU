@@ -27,6 +27,8 @@ export interface ReviewBadgeReason {
   status: RuleCheck['status'];
   extracted: string | number | null;
   expected: string | number | null;
+  /** name_match: why (name-compare.ts). */
+  reason?: RuleCheck['reason'];
 }
 
 export interface ReviewBadge {
@@ -51,6 +53,7 @@ export function reviewBadge(
     status: c.status,
     extracted: c.extracted,
     expected: c.expected,
+    ...(c.reason ? { reason: c.reason } : {}),
   }));
   if (reasons.length > 0) return { status: 'NEEDS_REVIEW', reasons };
   const status =

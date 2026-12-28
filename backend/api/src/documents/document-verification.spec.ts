@@ -3,7 +3,6 @@ import {
   academicYearStart,
   enteredMarks,
   institutionMatch,
-  nameMatch,
   normaliseCategory,
   parseAmount,
   parseDate,
@@ -31,15 +30,6 @@ const status = (v: ReturnType<typeof verifyDocument>, rule: string) =>
   v!.checks.find((c) => c.rule === rule)?.status;
 
 describe('fuzzy matching', () => {
-  it('names: case, spacing, titles, initials, word order, OCR noise', () => {
-    expect(nameMatch('SONAL  KUMARI ORAON', 'Sonal Kumari Oraon')).toBe(1);
-    expect(nameMatch('Kumari Sonal K. Oraon', 'Sonal Kumari Oraon')).toBeGreaterThanOrEqual(0.8);
-    expect(nameMatch('Smt. S. K. Oraon', 'Sonal Kumari Oraon')).toBeGreaterThanOrEqual(0.8);
-    expect(nameMatch('Sona1 Kumarl 0raon', 'Sonal Kumari Oraon')).toBeGreaterThanOrEqual(0.8);
-    expect(nameMatch('Sonal Oraon', 'Sonal Kumari Oraon')).toBeGreaterThanOrEqual(0.8);
-    expect(nameMatch('Rahul Verma', 'Sonal Kumari Oraon')).toBeLessThan(0.8);
-  });
-
   it('amounts and dates: Indian grouping, lakh, Devanagari digits, OCR letters, formats', () => {
     expect(parseAmount('Rs. 2,40,000/-')).toBe(240000);
     expect(parseAmount('₹ १,८०,०००')).toBe(180000);

@@ -2,12 +2,13 @@ import { deriveFormSchema } from '../schemes/form-schema';
 import { readSchemeConfig } from '../schemes/scheme-config';
 import type { CanonicalDocumentType } from './document-types';
 import { normalizePlaceName } from '../common/place-names';
+import { compareNames, type NameReason } from './name-compare';
 
 /**
  * Per-document-type verification: OCR extracts, these rules decide. Pure (no
  * I/O), unit-tested in document-verification.spec.ts. Every comparison is
- * fuzzy: case, spacing, titles, initials, OCR noise, Devanagari digits and
- * date formats.
+ * fuzzy: case, spacing, OCR noise, Devanagari digits and date formats. Names
+ * are compared by what their words mean (name-compare.ts).
  *
  * A check is mandatory (its value must be read for the document to verify)
  * or conditional (checked only when read: a missing name, partial date or
@@ -30,6 +31,8 @@ export interface RuleCheck {
   extracted: string | number | null;
   /** What it was compared with (application value or scheme limit). */
   expected: string | number | null;
+  /** name_match: why it passed or failed; the portals word it. */
+  reason?: NameReason;
 }
 
 /** VERIFIED: every mandatory rule passed. FLAGGED: a rule failed on a clear value. UNREAD: a mandatory value is missing. */
@@ -65,7 +68,8 @@ export interface VerificationContext {
   now: Date;
 }
 
-export const NAME_MATCH_THRESHOLD = 0.8;
+/** Share of the institution's name words that must be found on the document. */
+export const INSTITUTION_MATCH_THRESHOLD = 0.8;
 export const ENTERED_INCOME_TOLERANCE = 0.1;
 export const MARKS_TOLERANCE = 2;
 export const BONAFIDE_VALIDITY_MONTHS = 12;
@@ -177,23 +181,6 @@ function monthsBefore(now: Date, months: number): Date {
 
 // ---------------------------------------------------------------- text matching
 
-const TITLES = new Set([
-  'mr',
-  'mrs',
-  'ms',
-  'miss',
-  'shri',
-  'shree',
-  'sri',
-  'smt',
-  'kumari',
-  'km',
-  'dr',
-  'prof',
-  'master',
-  'kum',
-]);
-
 function normaliseText(text: string): string {
   return asciiDigits(text)
     .normalize('NFKD')
@@ -201,16 +188,6 @@ function normaliseText(text: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9\p{Script=Devanagari}]+/gu, ' ')
     .trim();
-}
-
-function nameTokens(name: string): string[] {
-  return (
-    normaliseText(name)
-      .split(' ')
-      .filter((t) => t && !TITLES.has(t))
-      // OCR digits inside a name: "R4hul" -> "rahul" is not knowable; "0" -> "o", "1" -> "l".
-      .map((t) => t.replace(/0/g, 'o').replace(/1/g, 'l').replace(/5/g, 's'))
-  );
 }
 
 function levenshtein(a: string, b: string): number {
@@ -233,43 +210,6 @@ export function similarity(a: string, b: string): number {
   if (!a && !b) return 1;
   const longest = Math.max(a.length, b.length);
   return longest === 0 ? 1 : 1 - levenshtein(a, b) / longest;
-}
-
-function tokenScore(a: string, b: string): number {
-  // An initial ("R." / "R") matches any word with that first letter.
-  if ((a.length === 1 || b.length === 1) && a[0] === b[0]) return 1;
-  return similarity(a, b);
-}
-
-/**
- * 0..1 match of two person names, tolerant of case, spacing, titles, initials,
- * word order, a missing middle name and OCR noise. Each word of the shorter
- * name is matched to its best word in the other; joined spellings
- * ("Ramkumar" / "Ram Kumar") are compared as a whole too.
- */
-export function nameMatch(a: string, b: string): number {
-  const ta = nameTokens(a);
-  const tb = nameTokens(b);
-  if (ta.length === 0 || tb.length === 0) return 0;
-  const [short, long] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
-  const used = new Set<number>();
-  let total = 0;
-  for (const t of short) {
-    let best = 0;
-    let at = -1;
-    long.forEach((u, i) => {
-      if (used.has(i)) return;
-      const s = tokenScore(t, u);
-      if (s > best) [best, at] = [s, i];
-    });
-    if (at >= 0) used.add(at);
-    total += best;
-  }
-  const perWord = total / short.length;
-  // A name of one word against three only proves so much.
-  const coverage = short.length === 1 && long.length > 2 ? 0.9 : 1;
-  const joined = similarity(ta.join(''), tb.join(''));
-  return Math.max(perWord * coverage, joined);
 }
 
 const INSTITUTION_FILLER = new Set(['the', 'of', 'and', 'for', 'in', 'at', '&']);
@@ -297,7 +237,8 @@ export function institutionMatch(
   if (want.length === 0 || have.length === 0) return false;
   const found = want.filter((w) => have.some((h) => similarity(w, h) >= 0.8)).length;
   return (
-    found / want.length >= NAME_MATCH_THRESHOLD || similarity(want.join(''), have.join('')) >= 0.85
+    found / want.length >= INSTITUTION_MATCH_THRESHOLD ||
+    similarity(want.join(''), have.join('')) >= 0.85
   );
 }
 
@@ -356,7 +297,7 @@ function check(
   return { rule, field, mandatory, status, extracted, expected };
 }
 
-/** Name: conditional (a missing name never blocks), >= 80% fuzzy match. */
+/** Name: conditional (a missing name never blocks); passes or is flagged with the reason. */
 function nameCheck(
   field: string,
   fields: Readonly<Record<string, unknown>>,
@@ -365,15 +306,11 @@ function nameCheck(
   const read = text(fields[field]);
   if (!read) return check('name_match', field, false, 'NOT_READ', null, ctx.applicant_name);
   if (!ctx.applicant_name) return check('name_match', field, false, 'UNAVAILABLE', read, null);
-  const score = nameMatch(read, ctx.applicant_name);
-  return check(
-    'name_match',
-    field,
-    false,
-    score >= NAME_MATCH_THRESHOLD ? 'PASS' : 'FAIL',
-    read,
-    ctx.applicant_name,
-  );
+  const { passes, reason } = compareNames(read, ctx.applicant_name);
+  return {
+    ...check('name_match', field, false, passes ? 'PASS' : 'FAIL', read, ctx.applicant_name),
+    reason,
+  };
 }
 
 /** Certificate number: optional, recorded for the officer, never decides. */
