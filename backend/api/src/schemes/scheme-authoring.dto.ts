@@ -1,5 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsInt, IsObject, IsOptional, IsString, Length, Matches, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
+import { MAX_VERSION_NO } from './version-number.pipe';
 
 export const SCHEME_TYPES = ['CENTRALLY_SPONSORED', 'CENTRAL_SECTOR'] as const;
 export const DISBURSEMENT_MODES = ['SCHEDULED_BY_PLATFORM', 'FORWARDED_TO_STATE'] as const;
@@ -47,6 +58,7 @@ export class CreateDraftDto extends VersionSourceFields {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(MAX_VERSION_NO)
   based_on_version?: number;
 }
 

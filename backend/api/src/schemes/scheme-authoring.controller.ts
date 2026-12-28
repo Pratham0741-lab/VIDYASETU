@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  ParseIntPipe,
-  Patch,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators';
 import { OFFICER_ROLES } from '../auth/roles';
@@ -22,6 +12,7 @@ import {
 } from './scheme-authoring.dto';
 import { SchemeAuthoringService } from './scheme-authoring.service';
 import { SchemeAdmin } from './scheme-role.guard';
+import { VersionNumberPipe } from './version-number.pipe';
 
 /**
  * Scheme authoring (Phase 14 loose ends, Part A; plan Phase 4). Reads: every
@@ -61,7 +52,7 @@ export class SchemeAuthoringController {
   @Get(':code/versions/:version')
   @Roles(...OFFICER_ROLES)
   @ApiOperation({ summary: 'One version with its full config (drafts included).' })
-  get(@Param('code') code: string, @Param('version', ParseIntPipe) version: number) {
+  get(@Param('code') code: string, @Param('version', VersionNumberPipe) version: number) {
     return this.authoring.getVersion(code, version);
   }
 
@@ -78,7 +69,7 @@ export class SchemeAuthoringController {
   @ApiOperation({ summary: 'Edit a DRAFT version (a published one: 409).' })
   edit(
     @Param('code') code: string,
-    @Param('version', ParseIntPipe) version: number,
+    @Param('version', VersionNumberPipe) version: number,
     @Body() dto: UpdateDraftDto,
   ) {
     return this.authoring.updateDraft(code, version, dto);
@@ -88,7 +79,7 @@ export class SchemeAuthoringController {
   @SchemeAdmin('author')
   @HttpCode(200)
   @ApiOperation({ summary: 'Validate a version’s config (200 summary, or 400 with every issue).' })
-  validate(@Param('code') code: string, @Param('version', ParseIntPipe) version: number) {
+  validate(@Param('code') code: string, @Param('version', VersionNumberPipe) version: number) {
     return this.authoring.validate(code, version);
   }
 
@@ -100,7 +91,7 @@ export class SchemeAuthoringController {
   })
   preview(
     @Param('code') code: string,
-    @Param('version', ParseIntPipe) version: number,
+    @Param('version', VersionNumberPipe) version: number,
     @Body() dto: PreviewVersionDto,
   ) {
     return this.authoring.preview(code, version, dto.applicant);
@@ -112,7 +103,7 @@ export class SchemeAuthoringController {
   @ApiOperation({ summary: 'Publish a DRAFT: it becomes immutable and supersedes the active one.' })
   publish(
     @Param('code') code: string,
-    @Param('version', ParseIntPipe) version: number,
+    @Param('version', VersionNumberPipe) version: number,
     @Body() dto: PublishVersionDto,
   ) {
     return this.authoring.publish(code, version, dto);
@@ -124,7 +115,7 @@ export class SchemeAuthoringController {
   @ApiOperation({
     summary: 'Retire an active version (no new applications; existing ones keep it).',
   })
-  retire(@Param('code') code: string, @Param('version', ParseIntPipe) version: number) {
+  retire(@Param('code') code: string, @Param('version', VersionNumberPipe) version: number) {
     return this.authoring.retire(code, version);
   }
 }

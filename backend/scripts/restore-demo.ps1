@@ -79,6 +79,27 @@ if [ -n "$extra" ]; then
 else
   echo "  none"
 fi
+# The same for a foreign key a newer migration added to an older table: --clean
+# does not know it, and it blocks dropping the primary key it points to.
+echo "- foreign keys newer than the backup"
+pg_restore -l /tmp/vs-restore.dump | awk '$4 == "FK" && $5 == "CONSTRAINT" && $6 == "public" { print $7 "." $8 }' | sort -u > /tmp/vs-backup-fks
+psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT c.relname || '.' || k.conname FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid WHERE k.contype = 'f' AND k.connamespace = 'public'::regnamespace" | sort -u > /tmp/vs-live-fks
+[ -s /tmp/vs-backup-fks ] || { echo "Could not list the foreign keys in the backup." >&2; exit 1; }
+extra=$(comm -13 /tmp/vs-backup-fks /tmp/vs-live-fks | grep -E '^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$' || true)
+rm -f /tmp/vs-backup-fks /tmp/vs-live-fks
+if [ -n "$extra" ]; then
+  echo "  dropping (re-created by migrations on start): $(echo $extra)"
+  for k in $extra; do echo "ALTER TABLE public.\"${k%%.*}\" DROP CONSTRAINT IF EXISTS \"${k##*.}\";"; done | psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q -1
+else
+  echo "  none"
+fi
+# The dump records what app_user was granted, not what was revoked from it. A
+# table recreated while the default privileges are in force would keep them all
+# (e.g. INSERT on audit_logs). Clear them first; the backup sets them again.
+echo "- default privileges"
+psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q -1 \
+  -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM app_user" \
+  -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM app_user"
 '@
 # Windows PowerShell mangles embedded quotes in native arguments, so the step
 # goes into the container as a file (LF line endings) instead of `sh -c`.

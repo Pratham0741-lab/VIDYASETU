@@ -63,10 +63,10 @@ describe('scheme config validation (Phase 14 loose ends, Part A)', () => {
     expect(KNOWN_WORKFLOWS).toEqual(['vidyasetu-scrutiny/v1']);
   });
 
-  it('seeded configs pass, except the one rule already known to be outside the grammar', () => {
+  it('seeded configs pass, except PRE_MATRIC v1-v4, whose class rule is outside the grammar (M83)', () => {
     for (const v of SEED) {
       const issues = schemeConfigIssues(v.config);
-      if (v.scheme_code === 'PRE_MATRIC') {
+      if (v.scheme_code === 'PRE_MATRIC' && v.version_no <= 4) {
         expect(issues.map((i) => `${i.message_key}:${i.params.rule_id}`)).toEqual([
           'scheme_config.expr_unparseable:pre_matric_class_tenure',
         ]);

@@ -25,7 +25,7 @@ describe('selection policies from the real seeded active versions', () => {
         ]),
       ),
     ).toEqual({
-      'PRE_MATRIC v4': 'NO_COMPETITION',
+      'PRE_MATRIC v5': 'NO_COMPETITION',
       'POST_MATRIC v2': 'NO_COMPETITION',
       'TOP_CLASS v3': 'NO_COMPETITION',
       'NFST v5': 'RANKED_NO_CAP', // v5 (Phase 12, M16): same rules as v4, working stipend rates added

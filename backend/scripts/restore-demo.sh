@@ -97,6 +97,14 @@ if [ -n "$EXTRA_FKS" ]; then
 else
   echo "  none"
 fi
+# The dump records what app_user was granted, not what was revoked from it. A
+# table recreated while the default privileges are in force would keep them all
+# (e.g. INSERT on audit_logs). Clear them first; the backup sets them again.
+echo "- default privileges"
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q -1' <<'SQL'
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM app_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM app_user;
+SQL
 echo "- database (pg_restore --clean, one transaction)"
 docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --single-transaction --exit-on-error' < "$SRC/db.dump"
 

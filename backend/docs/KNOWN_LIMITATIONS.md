@@ -1181,8 +1181,8 @@ outcome, an HMAC of the number and its last four digits. Notes: M55.
   before): a draft is readable by any app_user connection; the api hides
   drafts from every public route.
 - Stricter than the seed: authoring refuses an expression outside the rules
-  grammar, so copying a PRE_MATRIC version (`pre_matric_class_tenure`) with
-  `based_on_version` is refused until that rule is rewritten.
+  grammar, so copying PRE_MATRIC v1-v4 (`pre_matric_class_tenure`) with
+  `based_on_version` is refused. v5 can be copied (M83).
 - If the seed file ever changes a published version's config, db-migrate
   now fails (the publication lock) instead of silently updating it - a
   change must become a new version.
@@ -1447,14 +1447,17 @@ The entries above are marked in place. Proof scripts are in `scripts/proofs/p11/
 
 ### M64 - Database privilege gaps (Phase 17 F1 review; pre-existing)
 
-- **DELETE grants.** app_user can DELETE under RLS from:
-  - `decision_records`, `sanction_orders`, `disbursements`, `workflow_transitions`, `selections`, `applications`, `documents`, `deficiencies`, `grievances`, `renewals`, `scores`.
-  - No code path deletes them. A delete would appear in the audit chain, but it is not prevented.
+- **DELETE grants. RESOLVED (migration `20261223090000_app_user_no_delete`, 2026-12-23).** app_user has no DELETE or TRUNCATE on any table, and gets neither on new ones.
+  - No api code path deletes rows. Retention still deletes, through the owner's function `retention_apply()`.
 - **Tables with no RLS:**
   - `accounts`, `officers`, `roles`, `notifications`, `notice_templates`, `document_extractions`, `rule_evaluations`, `schemes`, `scheme_versions`, `workflow_transitions`, `selection_lists`, `refresh_tokens`.
-- **Default privileges** grant app_user all four DML privileges on every new table.
+- **Default privileges** grant app_user SELECT, INSERT and UPDATE on every new table.
   - `retention_runs` was writable until 20261003111000 revoked the grants.
-- **Open.** The fix is revoking DELETE / TRUNCATE table by table, and RLS for the listed tables. It touches the disbursement tables, which Phase 17 was not allowed to change. See docs/SECURITY_REVIEW.md section 4.
+- **Wider grants after a restore. RESOLVED (2026-12-23).** `restore-demo` recreated the tables while the default privileges were in force, so app_user regained INSERT and UPDATE on the tables whose migrations had revoked them, `audit_logs` among them.
+  - Both restore scripts now clear the default privileges first; the backup sets them again.
+  - `20261223100000_restored_grants` corrects a database that was already restored, and one restored from an older backup.
+  - A database restored with the earlier scripts keeps the extra grants until that migration runs.
+- **Open:** RLS for the listed tables. See docs/SECURITY_REVIEW.md section 4.
 
 ### M65 - A write the database refuses for an AUDITOR is a 500 (Phase 17 D)
 
@@ -1556,9 +1559,9 @@ The entries above are marked in place. Proof scripts are in `scripts/proofs/p11/
 - `GET /authorization-denials` returns 500 for every role once a denial exists: the BigInt `seq` column (Phase 13B D1) cannot be serialised to JSON.
   **RESOLVED (branch `fix-denials-bigint`):** `seq` is returned as a decimal string, as the audit verifier returns it; verified live for SNO, MINISTRY, AUDITOR, DNO and SUPER_ADMIN (200).
 - Routes with a `:version` path parameter return 500 for a value beyond int32: `ParseIntPipe` accepts it and Prisma fails.
-- Both return a generic body and leak nothing.
-- **Open (FIX NEXT).**
-- **Phase 17.2:** `fix-denials-bigint` is merged into `phase-17-2-portal-routes` after its tests passed. Live: `GET /authorization-denials` returns 200 with rows for MINISTRY, SUPER_ADMIN, SNO, DNO and AUDITOR (`seq` a string), 403 for INO and COMMITTEE, 401 without a token. The `:version` item is unchanged.
+  **RESOLVED (2026-12-23):** `VersionNumberPipe` answers 400 VALIDATION_ERROR, naming `version`, for anything but a whole number from 1 to 2147483647. `based_on_version` has the same limit.
+- Both returned a generic body and leaked nothing.
+- **Phase 17.2:** `fix-denials-bigint` is merged into `phase-17-2-portal-routes` after its tests passed. Live: `GET /authorization-denials` returns 200 with rows for MINISTRY, SUPER_ADMIN, SNO, DNO and AUDITOR (`seq` a string), 403 for INO and COMMITTEE, 401 without a token.
 
 ### M78 - Leak search: by-design hits (Phase 17 A4)
 
@@ -1604,10 +1607,11 @@ The entries above are marked in place. Proof scripts are in `scripts/proofs/p11/
 
 - **Symptom:** evaluating the rule fails with `Unexpected character "[" at position 0`.
 - **Cause:** the expression `['IX', 'X'].includes(applicant.class_level) && applicant.academic_year_number <= 2` uses an array literal and a method call. The rule grammar has neither; it has `in`, `matches`, `&&`, `||`, comparisons and arithmetic.
-- **Fix:** a new version (v5) through the authoring routes. Its expression would be `applicant.class_level in params.eligible_classes && applicant.academic_year_number <= params.max_academic_years`, with the two params and `class_level` as a declared input.
+- **RESOLVED by PRE_MATRIC v5** (in the scheme seed, effective 2026-12-23; v4 ends 2026-12-22). Its expression is `applicant.class_level in params.eligible_classes && applicant.academic_year_number <= params.max_academic_years`. Nothing else in the config differs from v4.
+  - `class_level` is the applicant's own answer in the form. The year comes from "Year of course", which the form marks as optional: without it the rule cannot be evaluated and an officer reviews the application.
   - Applications already on v1-v4 stay frozen on the broken rule.
   - The rule remains PENDING_AUDIT.
-- **Open** (report only in Phase 17.2; no version was published).
+- Renewals stay unsupported for PRE_MATRIC: no record holds the class.
 
 ### M84 - Phase 17.2 test data and translations
 

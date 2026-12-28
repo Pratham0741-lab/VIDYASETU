@@ -1,19 +1,11 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  ParseIntPipe,
-  Post,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { Public } from '../auth/decorators';
 import { EligibilityService } from './eligibility.service';
 import { ActiveSchemesDto, SchemeCatalogueService } from './scheme-catalogue';
 import { CheckEligibilityDto } from './schemes.dto';
+import { VersionNumberPipe } from './version-number.pipe';
 
 /**
  * Public scheme discovery. Reverse eligibility and form schemas are meant to
@@ -59,7 +51,7 @@ export class SchemesController {
   @ApiOperation({ summary: 'One scheme version (any status) vs. a profile.' })
   checkOne(
     @Param('code') code: string,
-    @Param('version', ParseIntPipe) version: number,
+    @Param('version', VersionNumberPipe) version: number,
     @Body() dto: CheckEligibilityDto,
   ) {
     return this.eligibility.checkVersion(code, version, dto.applicant);
@@ -70,7 +62,7 @@ export class SchemesController {
   @UseGuards(ThrottlerGuard)
   @Throttle({ auth: { limit: 60, ttl: 60_000 } })
   @ApiOperation({ summary: 'Form fields and document checklist derived from the rules.' })
-  formSchema(@Param('code') code: string, @Param('version', ParseIntPipe) version: number) {
+  formSchema(@Param('code') code: string, @Param('version', VersionNumberPipe) version: number) {
     return this.eligibility.formSchema(code, version);
   }
 }

@@ -15,7 +15,7 @@ export const RENEWAL_TENURE_RULES: Readonly<Record<string, string>> = {
 /** Why each other scheme is refused (verified against the seeded configs). */
 export const NOT_RENEWABLE_REASON: Readonly<Record<string, string>> = {
   PRE_MATRIC:
-    "PRE_MATRIC's tenure rule (pre_matric_class_tenure) is outside the rules grammar and always evaluates to ERROR, so its tenure is not machine-checkable by this system.",
+    "PRE_MATRIC's tenure rule (pre_matric_class_tenure) depends on an input no record holds (class_level), so its tenure is not machine-checkable by this system.",
   POST_MATRIC:
     "POST_MATRIC's tenure rule (post_matric_course_tenure) is operational, not an eligibility gate, and depends on an input no record holds (enrolled_course_duration_years), so its tenure is not machine-checkable by this system.",
   TOP_CLASS:

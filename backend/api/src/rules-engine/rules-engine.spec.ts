@@ -87,7 +87,7 @@ describe('operators', () => {
 });
 
 describe('real seeded expressions', () => {
-  it('parses every seeded expr except the one outside the grammar', () => {
+  it('parses every seeded expr except the PRE_MATRIC v1-v4 class rule (fixed in v5)', () => {
     const rejected: string[] = [];
     for (const version of SEED) {
       for (const rule of version.config.rules) {
