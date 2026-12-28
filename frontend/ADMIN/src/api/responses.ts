@@ -168,6 +168,8 @@ export interface RuleCheck {
   status: 'PASS' | 'FAIL' | 'NOT_READ' | 'UNAVAILABLE' | 'SKIPPED';
   extracted: string | number | null;
   expected: string | number | null;
+  /** name_match: why it passed or failed. */
+  reason?: string;
 }
 /** Per-document-type verification: OCR extracts, the rules decide. */
 export interface DocumentVerification {
@@ -197,7 +199,7 @@ export interface DocumentView {
    */
   review_badge?: {
     status: FieldReview | 'VISUAL_CHECK' | null;
-    reasons: Array<{ rule: string; field: string; status: string; extracted: string | number | null; expected: string | number | null }>;
+    reasons: Array<{ rule: string; field: string; status: string; extracted: string | number | null; expected: string | number | null; reason?: string }>;
   };
   extraction: {
     id: string;

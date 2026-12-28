@@ -48,8 +48,11 @@ function useDocTexts() {
     const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
     return iso ? `${iso[3]}/${iso[2]}/${iso[1]}` : tk(`category.${v}`, v);
   };
-  const checkText = (rule: string, result: "pass" | "fail", doc: string | number | null, app: string | number | null) =>
-    tk(`doc.check.${rule}.${result}`, rule.replace(/_/g, " "), { doc: shownValue(rule, doc), app: shownValue(rule, app) });
+  const checkText = (rule: string, result: "pass" | "fail", doc: string | number | null, app: string | number | null, why?: string) => {
+    const values = { doc: shownValue(rule, doc), app: shownValue(rule, app) };
+    const general = tk(`doc.check.${rule}.${result}`, rule.replace(/_/g, " "), values);
+    return why ? tk(`doc.check.${rule}.${result}.${why}`, general, values) : general;
+  };
   const reasonText = (r: AttentionReason): string => {
     switch (r.code) {
       case "quality":
@@ -61,7 +64,7 @@ function useDocTexts() {
       case "missing_fields":
         return t("doc.reason.missing_fields", { fields: fields(r.fields) });
       case "rule_failed":
-        return checkText(r.rule, "fail", r.extracted, r.expected);
+        return checkText(r.rule, "fail", r.extracted, r.expected, r.reason);
       case "wrong_type":
         return t("doc.reason.wrong_type", { type: r.detected ? tk(`docType.${r.detected}`, r.detected) : "?" });
       case "type_uncertain":
