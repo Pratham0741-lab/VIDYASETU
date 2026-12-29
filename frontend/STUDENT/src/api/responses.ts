@@ -270,8 +270,22 @@ export interface DocumentReadiness {
   ready: boolean;
   verified: boolean;
 }
+/** What a checklist row is for; the portal words it (docAbout.*). */
+export interface DocumentAbout {
+  type: string;
+  holder: 'STUDENT' | 'FAMILY';
+}
+/** A check across documents; `values` in the order its text names them. */
+export interface CrossCheck {
+  code: string;
+  status: 'PASS' | 'FAIL';
+  slots: string[];
+  values: number[];
+}
 export interface DocumentSlot {
   slot: string;
+  /** Absent from older api builds. */
+  about?: DocumentAbout | null;
   optional: boolean;
   document_id: string | null;
   state: DocumentState;
@@ -292,6 +306,8 @@ export interface ApplicationDocuments {
   mock_notice?: string;
   checklist: string[];
   slots: DocumentSlot[];
+  /** Absent from older api builds. */
+  cross_checks?: CrossCheck[];
   readiness: DocumentReadiness;
   documents: DocumentView[];
 }

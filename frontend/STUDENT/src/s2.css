@@ -45,7 +45,7 @@
 .s2-note-date { margin: 2px 0 0; color: var(--vs-muted); font-size: var(--vs-fs-sm); }
 
 /* Documents */
-.s2-docs { min-width: 0; }
+.s2-docs { min-width: 0; display: flex; flex-direction: column; gap: var(--vs-sp-3); }
 .s2-picker { max-width: 420px; }
 .s2-doc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--vs-sp-3); }
 .s2-doc { display: flex; flex-wrap: wrap; gap: var(--vs-sp-3); justify-content: space-between; align-items: flex-start; background: #fff; border: 1px solid var(--vs-border); border-radius: var(--vs-radius-sm); padding: var(--vs-sp-3) var(--vs-sp-4); }
@@ -57,6 +57,12 @@
 .s2-fix { display: block; margin-top: 2px; color: var(--vs-ink); }
 .s2-retake { margin-top: var(--vs-sp-2); }
 .s2-retake ul { list-style: disc; margin: 4px 0; padding-left: 1.25em; }
+.s2-cross { list-style: disc; margin: 4px 0; padding-left: 1.25em; }
+.s2-about { margin-top: var(--vs-sp-2); font-size: var(--vs-fs-sm); }
+.s2-about summary { cursor: pointer; width: fit-content; min-height: 24px; color: var(--vs-primary); text-decoration: underline; text-underline-offset: 3px; }
+.s2-about dl { margin: 4px 0 0; }
+.s2-about dt { font-weight: 600; }
+.s2-about dd { margin: 0 0 4px; }
 .s2-doc-action { flex: 0 0 auto; display: flex; align-items: center; gap: var(--vs-sp-2); }
 .s2-upload-icon { transform: rotate(180deg); }
 

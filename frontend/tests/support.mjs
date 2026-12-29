@@ -164,3 +164,34 @@ export function documentFor(slot, who) {
   if (/\bst\b|caste/i.test(slot)) return png({ ...base, caste_cert_number: who.caste, category: "ST", issue_date: "2025-06-01" });
   return png({ ...base, document_number: `DOC-${randomBytes(4).toString("hex")}`, issue_date: "2026-06-15" });
 }
+
+const INSTITUTION = "JH-GUM-01";
+/** An invented student for one run; `tag` keeps runs apart. */
+export const person = (tag, n, first, income) => ({
+  id: `R${n}-${tag}`, email: `e2e.${tag}.r${n}@example.org`, password: `E2e-${randomBytes(9).toString("hex")}`, first,
+  last: `Test${tag.replace(/\d/g, (d) => "ghijklmnop"[d])}`, income, caste: `JH-ST-E2E-${tag}-${n}`, district: "Gumla",
+  account: String(80000000000 + Math.floor(Math.random() * 9e9) + n), year: "2026-27",
+});
+/** Registers, consents and applies through the api, as journey.test.mjs does on the screens. */
+export async function apply(browser, who, answers, code = "POST_MATRIC") {
+  const v = await visitor(browser, STUDENT);
+  const reg = await v.api("POST", "/auth/register", {
+    email: who.email, password: who.password, first_name: who.first, last_name: who.last, category: "ST", gender: "MALE", dob: "2005-08-02",
+    domicile_state: "Jharkhand", domicile_district: who.district, caste_cert_number: who.caste, annual_income: `${who.income}.00`, bank_account: `SBIN0001234:${who.account}`, preferred_language: "en",
+  });
+  assert.equal(reg.status, 201, JSON.stringify(reg.body));
+  const s = await signIn(browser, STUDENT, who.email, who.password);
+  const consents = (await s.api("GET", "/applicants/me/consents")).body;
+  for (const p of consents.purposes) await s.api("POST", "/applicants/me/consents", { purpose: p.purpose, status: "GIVEN", notice_version: consents.notice_version, language: consents.language });
+  const scheme = (await s.api("GET", "/schemes")).body.schemes.find((x) => (x.scheme_code ?? x.code) === code);
+  const institution = (await s.api("GET", "/institutions?state=Jharkhand&district=Gumla")).body.institutions.find((i) => i.code === INSTITUTION);
+  who.institution = institution.name;
+  const draft = await s.api("POST", "/application-drafts", {
+    scheme_version_id: scheme.scheme_version_id, academic_year: who.year, institution_code: INSTITUTION, institution_name: institution.name, course_name: "B.A. History", is_hosteller: false, ...answers,
+  });
+  assert.ok(draft.status < 300, JSON.stringify(draft.body));
+  const sent = await s.api("POST", `/application-drafts/${draft.body.id}/submit`, { await_documents: true });
+  assert.ok(sent.status < 300, JSON.stringify(sent.body));
+  Object.assign(who, { app: sent.body.application.id, no: sent.body.application.application_no });
+  return s;
+}

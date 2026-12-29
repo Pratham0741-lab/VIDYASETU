@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import * as ep from "../../api/endpoints";
-import type { ApplicationDocuments, AttentionReason, DocumentsComplete, DocumentSlot, DocumentView, RuleCheck, SlotOutcome } from "../../api/responses";
+import type { ApplicationDocuments, AttentionReason, CrossCheck, DocumentsComplete, DocumentSlot, DocumentView, RuleCheck, SlotOutcome } from "../../api/responses";
 import { useI18n, type MessageKey } from "../../i18n";
 import { errorRequestId, errorText } from "../../i18n/errors";
 import { ErrorState, LoadingState, Notice, StatusBadge, VsIcon, type StatusTone } from "../../shared";
@@ -11,6 +11,9 @@ const POLL_TRIES = 30;
 
 /** Stages in which nothing can be uploaded any more (final stages). */
 export const CLOSED_STAGES: ReadonlySet<string> = new Set(["REJECTED", "DISBURSED", "WITHDRAWN"]);
+
+/** Stages before an officer has accepted the documents. */
+const CHECKING_STAGES: ReadonlySet<string> = new Set(["SUBMITTED", "INO_VERIFIED", "DEFECTIVE"]);
 
 /** Badge per row: Verified / Under check / Visual check / Re-upload needed (always with a text label). */
 export function documentBadge(outcome: SlotOutcome): { tone: StatusTone; key: MessageKey } {
@@ -33,7 +36,7 @@ export function documentBadge(outcome: SlotOutcome): { tone: StatusTone; key: Me
 }
 
 /** Rules worth telling the applicant about when they pass. */
-const SHOWN_PASSES = new Set(["income_ceiling", "income_entered", "category_match", "name_match", "marks_minimum", "marks_entered", "institution_match", "academic_year_current"]);
+const SHOWN_PASSES = new Set(["income_ceiling", "income_entered", "category_match", "name_match", "marks_minimum", "marks_entered", "institution_match", "academic_year_current", "account_match", "fee_paid_for_year", "disability_match"]);
 
 function sizeText(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -45,6 +48,7 @@ function useDocTexts() {
   const fields = (names: string[]) => [...new Set(names.map((f) => tk(`docField.${f}`, f.replace(/_/g, " "))))].join(", ");
   const shownValue = (rule: string, v: string | number | null): string => {
     if (v === null) return "?";
+    if (typeof v === "number" && rule === "exam_before_admission") return String(v);
     if (typeof v === "number") return rule === "academic_year_current" ? `${v}-${String((v + 1) % 100).padStart(2, "0")}` : v.toLocaleString("en-IN");
     const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
     return iso ? `${iso[3]}/${iso[2]}/${iso[1]}` : tk(`category.${v}`, v);
@@ -122,6 +126,45 @@ function RetakePanel({ retake }: { retake: Retake }) {
         <p>{t("doc.retake.optional")}</p>
       </Notice>
     </div>
+  );
+}
+
+/** What the document is, whose name belongs on it and who issues it. */
+function AboutDocument({ about }: { about: NonNullable<DocumentSlot["about"]> }) {
+  const { t, tk } = useI18n();
+  const what = tk(`docAbout.${about.type}.what`, "");
+  if (!what) return null;
+  return (
+    <details className="s2-about">
+      <summary>{t("docAbout.title")}</summary>
+      <dl>
+        <dt>{t("docAbout.what")}</dt>
+        <dd>{what}</dd>
+        <dt>{t("docAbout.name")}</dt>
+        <dd>{tk(`docAbout.holder.${about.holder}`, "")}</dd>
+        <dt>{t("docAbout.issuer")}</dt>
+        <dd>{tk(`docAbout.${about.type}.issuer`, "")}</dd>
+      </dl>
+    </details>
+  );
+}
+
+/** Documents that are fine one by one but do not fit together. */
+function CrossCheckNotice({ checks, slotName }: { checks: CrossCheck[]; slotName: (slot: string) => string }) {
+  const { t, tk } = useI18n();
+  return (
+    <Notice tone="amber" title={t("cross.title")}>
+      <ul className="s2-cross">
+        {checks.map((c) => (
+          <ReasonLine
+            key={c.code + c.slots.join()}
+            text={tk(`cross.${c.code}`, c.code.replace(/_/g, " "), { a: String(c.values[0] ?? ""), b: String(c.values[1] ?? ""), docs: c.slots.map(slotName).join("; ") })}
+            fix={tk(`cross.fix.${c.code}`, "")}
+          />
+        ))}
+      </ul>
+      <p>{t("cross.note")}</p>
+    </Notice>
   );
 }
 
@@ -239,6 +282,8 @@ export function DocumentChecklist({ applicationId, allowedSlots }: { application
   const hidden = new Set(twins.values());
   const rows = docs.slots.filter((x) => !hidden.has(x.slot));
   const slotName = (slot: string) => tk(`slot.${slot}`, slot.replace(/_/g, " "));
+  // Until an officer has accepted the documents.
+  const conflicts = CHECKING_STAGES.has(docs.current_stage) ? (docs.cross_checks ?? []).filter((c) => c.status === "FAIL") : [];
 
   const waitForSlot = async (documentId: string, slot: string) => {
     let latest: ApplicationDocuments | null = null;
@@ -300,6 +345,7 @@ export function DocumentChecklist({ applicationId, allowedSlots }: { application
           </Notice>
         </div>
       )}
+      {conflicts.length > 0 && <CrossCheckNotice checks={conflicts} slotName={slotName} />}
       {fileErrors.length > 0 && (
         <Notice tone="red" title={t("docs.uploadFailed")}>
           {fileErrors.map((m, i) => (
@@ -314,7 +360,7 @@ export function DocumentChecklist({ applicationId, allowedSlots }: { application
         <p className="muted">{t("docs.noneRequired")}</p>
       ) : (
         <ul className="s2-doc-list">
-          {rows.map(({ slot, document_id, outcome, reasons, checks, moved_from, optional, retake: ownRetake }) => {
+          {rows.map(({ slot, about, document_id, outcome, reasons, checks, moved_from, optional, retake: ownRetake }) => {
             const view = docs.documents.find((d) => d.document_id === document_id);
             const twin = docs.slots.find((x) => x.slot === twins.get(slot));
             const busyHere = uploading === slot || (!!twin && uploading === twin.slot);
@@ -359,6 +405,7 @@ export function DocumentChecklist({ applicationId, allowedSlots }: { application
                     </ul>
                   )}
                   {retake && <RetakePanel retake={retake} />}
+                  {about && <AboutDocument about={about} />}
                 </div>
                 {mayUpload && (
                   <div className="s2-doc-action">

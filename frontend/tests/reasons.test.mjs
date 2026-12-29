@@ -2,48 +2,18 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before } from "node:test";
-import { STUDENT, chain, documentFor, launch, noFaults, officer, png, signIn, visitor } from "./support.mjs";
+import { apply, chain, documentFor, launch, noFaults, officer, person, png } from "./support.mjs";
 
 const tag = randomBytes(3).toString("hex");
-const CODE = "JH-GUM-01";
-const YEAR = "2026-27";
 const LIMIT = /₹2,50,000/;
-const person = (n, first, income) => ({
-  id: `R${n}-${tag}`, email: `e2e.${tag}.r${n}@example.org`, password: `E2e-${randomBytes(9).toString("hex")}`, first,
-  last: `Test${tag.replace(/\d/g, (d) => "ghijklmnop"[d])}`, income, caste: `JH-ST-E2E-${tag}-${n}`, district: "Gumla",
-  account: String(80000000000 + Math.floor(Math.random() * 9e9) + n), year: YEAR,
-});
-const chitra = person(1, "Chitra", 900000);
-const dev = person(2, "Dev", 120000);
+const chitra = person(tag, 1, "Chitra", 900000);
+const dev = person(tag, 2, "Dev", 120000);
 
 const test = chain();
 let browser, c, d;
 before(async () => void (browser = await launch()));
 after(() => browser.close());
 
-/** Registers, consents and applies through the api, as journey.test.mjs does on the screens. */
-async function apply(who, answers) {
-  const v = await visitor(browser, STUDENT);
-  const reg = await v.api("POST", "/auth/register", {
-    email: who.email, password: who.password, first_name: who.first, last_name: who.last, category: "ST", gender: "MALE", dob: "2005-08-02",
-    domicile_state: "Jharkhand", domicile_district: who.district, caste_cert_number: who.caste, annual_income: `${who.income}.00`, bank_account: `SBIN0001234:${who.account}`, preferred_language: "en",
-  });
-  assert.equal(reg.status, 201, JSON.stringify(reg.body));
-  const s = await signIn(browser, STUDENT, who.email, who.password);
-  const consents = (await s.api("GET", "/applicants/me/consents")).body;
-  for (const p of consents.purposes) await s.api("POST", "/applicants/me/consents", { purpose: p.purpose, status: "GIVEN", notice_version: consents.notice_version, language: consents.language });
-  const scheme = (await s.api("GET", "/schemes")).body.schemes.find((x) => (x.scheme_code ?? x.code) === "POST_MATRIC");
-  const institution = (await s.api("GET", "/institutions?state=Jharkhand&district=Gumla")).body.institutions.find((i) => i.code === CODE);
-  who.institution = institution.name;
-  const draft = await s.api("POST", "/application-drafts", {
-    scheme_version_id: scheme.scheme_version_id, academic_year: YEAR, institution_code: CODE, institution_name: institution.name, course_name: "B.A. History", is_hosteller: false, ...answers,
-  });
-  assert.ok(draft.status < 300, JSON.stringify(draft.body));
-  const sent = await s.api("POST", `/application-drafts/${draft.body.id}/submit`, { await_documents: true });
-  assert.ok(sent.status < 300, JSON.stringify(sent.body));
-  Object.assign(who, { app: sent.body.application.id, no: sent.body.application.application_no });
-  return s;
-}
 const slotsOf = async (s, who) => (await s.api("GET", `/applications/${who.app}/documents`)).body.slots;
 async function send(s, who, slot) {
   const form = new FormData();
@@ -55,7 +25,7 @@ async function send(s, who, slot) {
 const isCaste = (slot) => /\bst\b|caste/i.test(slot.replace(/_/g, " "));
 
 test("a poor photo gets a retake request, with the reason and what to do", { timeout: 90_000 }, async () => {
-  c = await apply(chitra, { course_year: 1, declared: { enrolled_course_duration_years: 3 } });
+  c = await apply(browser, chitra, { course_year: 1, declared: { enrolled_course_duration_years: 3 } });
   const slots = (await slotsOf(c, chitra)).filter((x) => !x.optional);
   await Promise.all(slots.filter((x) => !isCaste(x.slot)).map((x) => send(c, chitra, x.slot)));
   await c.goto(`/documents?app=${chitra.app}`);
@@ -111,7 +81,7 @@ test("the officer sees the rule and the limit, not the student's income", async 
 });
 
 test("a refused answer from the form is still refused when sent again", { timeout: 90_000 }, async () => {
-  d = await apply(dev, { course_year: 1, declared: { enrolled_course_duration_years: 3, education_level: "Class IX" } });
+  d = await apply(browser, dev, { course_year: 1, declared: { enrolled_course_duration_years: 3, education_level: "Class IX" } });
   await Promise.all((await slotsOf(d, dev)).filter((x) => !x.optional).map((x) => send(d, dev, x.slot)));
   // Opened while the scans still run: the page follows them to the end.
   await d.goto(`/documents?app=${dev.app}`);
