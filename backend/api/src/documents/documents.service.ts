@@ -35,6 +35,7 @@ import {
   slotForClassified,
 } from './document-types';
 import { officerAccepted, readiness, SlotResult, slotResult } from './document-readiness';
+import { cutSides, qualityCode, qualityCodes, retakeRequest } from './photo-quality';
 import { reviewBadge } from './review-badge';
 import {
   enteredMarks,
@@ -127,17 +128,15 @@ function sanitizeFileName(name: string): string {
  * caller's identity.
  */
 /**
- * Quality findings that never make a file unusable: OCR runs anyway. Codes as
- * the ml service and the mock report them ("image_blurred: ..." -> image_blurred).
+ * Quality findings that never make a file unusable: OCR runs anyway (codes:
+ * qualityCode).
  */
 const SOFT_QUALITY_ISSUES: ReadonlySet<string> = new Set([
   'blurred',
-  'image_blurred',
   'low_resolution',
   'glare_detected',
   'underexposed',
   'cut_off_edge',
-  'page_cropped',
 ]);
 
 /** usable: the file can be read at all (ml's verdict, or only soft findings). */
@@ -146,7 +145,7 @@ export function qualityVerdict(value: { usable?: boolean; issues?: string[] }): 
   warnings: string[];
 } {
   const issues = value.issues ?? [];
-  const warnings = issues.filter((i) => SOFT_QUALITY_ISSUES.has(i.split(':')[0].trim()));
+  const warnings = issues.filter((i) => SOFT_QUALITY_ISSUES.has(qualityCode(i)));
   const usable = value.usable === true || (issues.length > 0 && warnings.length === issues.length);
   return { usable, warnings };
 }
@@ -328,7 +327,11 @@ export class DocumentsService {
       return {
         status: 'QUALITY_REJECTED' as const,
         ...common,
-        quality: { usable: false, issues: quality.value.issues, confidence: quality.confidence },
+        quality: {
+          usable: false,
+          issues: qualityCodes(quality.value.issues),
+          confidence: quality.confidence,
+        },
       };
     }
 
@@ -351,7 +354,12 @@ export class DocumentsService {
     return {
       status: 'PROCESSING' as const,
       ...common,
-      quality: { usable: true, issues: [], warnings, confidence: quality.confidence },
+      quality: {
+        usable: true,
+        issues: [],
+        warnings: qualityCodes(warnings),
+        confidence: quality.confidence,
+      },
       poll: `/api/v1/documents/${document.id}`,
     };
   }
@@ -611,6 +619,8 @@ export class DocumentsService {
         reasons: results[slot].reasons,
         review_fields: results[slot].review_fields ?? [],
         checks: results[slot].checks ?? [],
+        /** Asked for a better photo of this document (never a condition for going on). */
+        retake: retakeRequest(latest ?? null, results[slot]),
         /** The row the file was uploaded to, when it was moved here by content. */
         moved_from: movedFrom,
       };
@@ -911,6 +921,7 @@ export class DocumentsService {
     const quality = row.quality_result as {
       value?: { issues?: string[]; warnings?: string[] };
       confidence?: number;
+      details?: unknown;
     } | null;
 
     let fields: Array<{
@@ -968,8 +979,11 @@ export class DocumentsService {
         ? null
         : {
             usable: row.quality_usable,
-            issues: quality?.value?.issues ?? [],
-            warnings: quality?.value?.warnings ?? qualityVerdict(quality?.value ?? {}).warnings,
+            issues: qualityCodes(quality?.value?.issues ?? []),
+            warnings: qualityCodes(
+              quality?.value?.warnings ?? qualityVerdict(quality?.value ?? {}).warnings,
+            ),
+            cut_sides: cutSides(quality?.details),
             confidence: quality?.confidence ?? null,
           },
       verification_status: row.verification_status,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import * as ep from "../../api/endpoints";
-import type { ApplicationDocuments, AttentionReason, DocumentsComplete, DocumentView, RuleCheck, SlotOutcome } from "../../api/responses";
+import type { ApplicationDocuments, AttentionReason, DocumentsComplete, DocumentSlot, DocumentView, RuleCheck, SlotOutcome } from "../../api/responses";
 import { useI18n, type MessageKey } from "../../i18n";
 import { errorRequestId, errorText } from "../../i18n/errors";
 import { ErrorState, LoadingState, Notice, StatusBadge, VsIcon, type StatusTone } from "../../shared";
@@ -53,7 +54,13 @@ function useDocTexts() {
     const general = tk(`doc.check.${rule}.${result}`, rule.replace(/_/g, " "), values);
     return why ? tk(`doc.check.${rule}.${result}.${why}`, general, values) : general;
   };
-  const reasonText = (r: AttentionReason): string => {
+  /** What the applicant can do about it; "" when there is nothing to do. */
+  const fixText = (r: AttentionReason): string => {
+    if (r.code === "rule_failed") return tk(`doc.fix.${r.rule}.${r.reason}`, tk(`doc.fix.${r.rule}`, ""));
+    if (r.code === "quality") return r.issues.map((x) => tk(`doc.retake.tip.${x}`, "")).filter(Boolean).join(" ");
+    return tk(`doc.fix.${r.code}`, "");
+  };
+  const reasonText = (r: AttentionReason, slot: string): string => {
     switch (r.code) {
       case "quality":
         return t("apply.retake", { issues: r.issues.map((x) => tk(`quality.${x}`, x.replace(/_/g, " "))).join(", ") || t("quality.unknown") });
@@ -63,10 +70,12 @@ function useDocTexts() {
         return t("doc.reason.not_read");
       case "missing_fields":
         return t("doc.reason.missing_fields", { fields: fields(r.fields) });
+      case "not_on_application":
+        return t("doc.reason.not_on_application", { fields: fields(r.fields) });
       case "rule_failed":
         return checkText(r.rule, "fail", r.extracted, r.expected, r.reason);
       case "wrong_type":
-        return t("doc.reason.wrong_type", { type: r.detected ? tk(`docType.${r.detected}`, r.detected) : "?" });
+        return t("doc.reason.wrong_type", { type: r.detected ? tk(`docType.${r.detected}`, r.detected) : "?", slot });
       case "type_uncertain":
         return t("doc.reason.type_uncertain");
       case "manual_check":
@@ -87,7 +96,48 @@ function useDocTexts() {
     const values = read.map((f) => `${tk(`docField.${f.name}`, f.name.replace(/_/g, " "))}: ${typeof f.value === "number" ? f.value.toLocaleString("en-IN") : String(f.value)}`);
     return [t("doc.readSoFar", { values: values.join("; ") })];
   };
-  return { reasonText, matched, readSoFar };
+  return { reasonText, fixText, matched, readSoFar };
+}
+
+type Retake = NonNullable<DocumentSlot["retake"]>;
+
+/** Asks for a better photo: what is wrong with this one, and how to take the next. */
+function RetakePanel({ retake }: { retake: Retake }) {
+  const { t, tk } = useI18n();
+  const found = retake.issues.map((x) =>
+    x === "cut_off_edge" && retake.cut_sides.length > 0
+      ? t("doc.retake.cutSides", { sides: retake.cut_sides.map((s) => tk(`doc.side.${s}`, s)).join(", ") })
+      : tk(`quality.${x}`, x.replace(/_/g, " ")),
+  );
+  const tips = retake.issues.length > 0 ? retake.issues.map((x) => tk(`doc.retake.tip.${x}`, "")).filter(Boolean) : [t("doc.retake.tip.general")];
+  return (
+    <div className="s2-retake">
+      <Notice tone="amber" title={t("doc.retake.title")}>
+        <p>{found.length > 0 ? t("doc.retake.why", { issues: found.join("; ") }) : t("doc.retake.whyUnknown")}</p>
+        <ul>
+          {tips.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+        <p>{t("doc.retake.optional")}</p>
+      </Notice>
+    </div>
+  );
+}
+
+/** One reason, and under it what to do about it. */
+function ReasonLine({ text, fix }: { text: string; fix: string }) {
+  const { t } = useI18n();
+  return (
+    <li>
+      {text}
+      {fix && (
+        <span className="s2-fix">
+          <strong>{t("fix.label")}</strong> {fix}
+        </span>
+      )}
+    </li>
+  );
 }
 
 /**
@@ -135,8 +185,10 @@ export function useApplicationDocuments(applicationId: string) {
       for (let i = 0; i < POLL_TRIES; i++) {
         const d = await ep.listDocuments(applicationId);
         setDocs(d);
-        if (d.current_stage !== "SUBMITTED" || d.readiness.pending_slots.length > 0) return d;
-        if (d.readiness.ready) {
+        // Still scanning (e.g. the page was reloaded meanwhile): keep looking until it settles.
+        const scanning = d.slots.some((s) => s.outcome === "SCANNING");
+        if (!scanning && (d.current_stage !== "SUBMITTED" || d.readiness.pending_slots.length > 0)) return d;
+        if (!scanning && d.current_stage === "SUBMITTED" && d.readiness.ready) {
           if (completing.current) return d;
           completing.current = true;
           try {
@@ -172,8 +224,8 @@ export function useApplicationDocuments(applicationId: string) {
 export function DocumentChecklist({ applicationId, allowedSlots }: { applicationId: string; allowedSlots?: ReadonlySet<string> | null }) {
   const i18n = useI18n();
   const { t, tk } = i18n;
-  const { docs, error, load } = useApplicationDocuments(applicationId);
-  const { reasonText, matched, readSoFar } = useDocTexts();
+  const { docs, moved, error, load } = useApplicationDocuments(applicationId);
+  const { reasonText, fixText, matched, readSoFar } = useDocTexts();
   const [uploading, setUploading] = useState<string | null>(null);
   const [fileErrors, setFileErrors] = useState<string[]>([]);
   const [status, setStatus] = useState("");
@@ -209,7 +261,7 @@ export function DocumentChecklist({ applicationId, allowedSlots }: { application
       const res = await ep.uploadDocument(applicationId, slot, file);
       const after = res.status === "PROCESSING" ? await waitForSlot(res.document_id, slot) : await load();
       const view = after?.slots.find((s) => s.slot === slot) ?? null;
-      if (view) setStatus(t("apply.statusLive", { doc: slotName(slot), status: t(documentBadge(view.outcome).key) }));
+      if (view) setStatus([t("apply.statusLive", { doc: slotName(slot), status: t(documentBadge(view.outcome).key) }), view.retake ? t("doc.retake.title") : ""].filter(Boolean).join(" "));
       return view;
     } catch (e) {
       setFileErrors((list) => [...list, `${file.name}: ${errorText(e, i18n)}`]);
@@ -236,6 +288,18 @@ export function DocumentChecklist({ applicationId, allowedSlots }: { application
         </Notice>
       )}
       {closed && <Notice tone="grey" title={t("docs.closed")} />}
+      {moved?.current_stage === "DEFECTIVE" && docs.current_stage === "DEFECTIVE" && (
+        <div role="alert">
+          <Notice tone="red" title={t("def.gateTitle")}>
+            <p>{t("gate.afterUpload")}</p>
+            <p className="s2-actions">
+              <Link className="vs-btn vs-btn-primary vs-btn-sm" to={`/deficiencies?app=${encodeURIComponent(applicationId)}`}>
+                {t("gate.open")}
+              </Link>
+            </p>
+          </Notice>
+        </div>
+      )}
       {fileErrors.length > 0 && (
         <Notice tone="red" title={t("docs.uploadFailed")}>
           {fileErrors.map((m, i) => (
@@ -250,20 +314,22 @@ export function DocumentChecklist({ applicationId, allowedSlots }: { application
         <p className="muted">{t("docs.noneRequired")}</p>
       ) : (
         <ul className="s2-doc-list">
-          {rows.map(({ slot, document_id, outcome, reasons, checks, moved_from, optional }) => {
+          {rows.map(({ slot, document_id, outcome, reasons, checks, moved_from, optional, retake: ownRetake }) => {
             const view = docs.documents.find((d) => d.document_id === document_id);
             const twin = docs.slots.find((x) => x.slot === twins.get(slot));
             const busyHere = uploading === slot || (!!twin && uploading === twin.slot);
             const shown: SlotOutcome = busyHere ? "SCANNING" : twin ? worst(outcome, twin.outcome) : outcome;
             const allReasons = twin && twin.outcome !== "VERIFIED" ? [...reasons, ...twin.reasons] : reasons;
-            const reasonTexts = [...new Set(allReasons.filter((r) => r.code !== "quality" || shown === "NEEDS_ATTENTION").map(reasonText))];
+            const lines = new Map(allReasons.filter((r) => r.code !== "quality" || shown === "NEEDS_ATTENTION").map((r) => [reasonText(r, slotName(slot)), fixText(r)]));
+            const underCheck = shown !== "VERIFIED" && shown !== "NEEDS_ATTENTION" && shown !== "MISSING" && shown !== "SCANNING";
             const notes = [
               ...(moved_from ? [t("doc.movedHere", { from: slotName(moved_from) })] : []),
-              ...(shown === "VERIFIED" ? matched(checks) : shown !== "NEEDS_ATTENTION" && shown !== "MISSING" && shown !== "SCANNING" ? [...reasonTexts, ...readSoFar(view)] : []),
+              ...(shown === "VERIFIED" ? matched(checks) : underCheck ? readSoFar(view) : []),
             ];
             const badge = documentBadge(shown);
             const mayUpload = !closed && (!allowedSlots || allowedSlots.has(slot) || (!!twin && allowedSlots.has(twin.slot)));
-            const label = view ? (shown === "NEEDS_ATTENTION" ? t("docs.reupload") : t("docs.replace")) : t("docs.upload");
+            const retake = underCheck && mayUpload ? (ownRetake ?? twin?.retake ?? null) : null;
+            const label = view ? (shown === "NEEDS_ATTENTION" ? t("docs.reupload") : retake ? t("doc.retake.button") : t("docs.replace")) : t("docs.upload");
             return (
               <li key={slot} className={`s2-doc is-${shown.toLowerCase()}`}>
                 <div className="s2-doc-main">
@@ -277,20 +343,22 @@ export function DocumentChecklist({ applicationId, allowedSlots }: { application
                     </p>
                   )}
                   <StatusBadge tone={badge.tone} label={t(badge.key)} />
-                  {shown === "NEEDS_ATTENTION" && reasonTexts.length > 0 && (
+                  {shown === "NEEDS_ATTENTION" && lines.size > 0 && (
                     <ul className="s2-doc-reasons">
-                      {reasonTexts.map((r) => (
-                        <li key={r}>{r}</li>
+                      {[...lines].map(([text, fix]) => (
+                        <ReasonLine key={text} text={text} fix={fix} />
                       ))}
                     </ul>
                   )}
-                  {notes.length > 0 && (
+                  {(notes.length > 0 || (underCheck && lines.size > 0)) && (
                     <ul className="s2-doc-notes">
+                      {underCheck && [...lines].map(([text, fix]) => <ReasonLine key={text} text={text} fix={fix} />)}
                       {notes.map((n) => (
                         <li key={n}>{n}</li>
                       ))}
                     </ul>
                   )}
+                  {retake && <RetakePanel retake={retake} />}
                 </div>
                 {mayUpload && (
                   <div className="s2-doc-action">
@@ -305,7 +373,7 @@ export function DocumentChecklist({ applicationId, allowedSlots }: { application
                     />
                     <button
                       type="button"
-                      className={`vs-btn vs-btn-sm ${shown === "NEEDS_ATTENTION" || !view ? "vs-btn-primary" : "vs-btn-secondary"}`}
+                      className={`vs-btn vs-btn-sm ${shown === "NEEDS_ATTENTION" || retake || !view ? "vs-btn-primary" : "vs-btn-secondary"}`}
                       disabled={!!uploading}
                       aria-busy={busyHere}
                       aria-label={`${label}: ${slotName(slot)}`}

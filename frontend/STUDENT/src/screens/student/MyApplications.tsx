@@ -7,6 +7,7 @@ import { errorRequestId } from "../../i18n/errors";
 import { NOTIFICATIONS_CHANGED } from "../../layout";
 import { useSchemeCatalogue } from "../../schemes";
 import { EmptyState, ErrorState, LoadingState, Notice, PageHeading, plainDates, StatusBadge, useSubmitOnce, VsIcon, PageGuide } from "../../shared";
+import { GateReasonList, stillRefused } from "./gateReasons";
 import { STAGE_SENTENCE, stageBadge } from "./status";
 
 /** The officer's reasons for returning an application, in plain words (never raw codes or objects). */
@@ -36,16 +37,40 @@ export function ReturnedBanner({ app, list }: { app: Pick<Application, "id" | "a
   const { t } = useI18n();
   const reasonsOf = useReturnedReasons();
   const reasons = reasonsOf(list);
+  const refusal = reasons.length === 0 ? list?.gate_refusal : null;
+  if (refusal) {
+    const again = stillRefused(refusal);
+    return (
+      <div className="s2-returned">
+        <Notice tone="red" title={t("gate.title", { number: app.application_no })}>
+          <p>{t("gate.text")}</p>
+          <GateReasonList refusal={refusal} />
+          <p className="s2-actions">
+            <Link className="vs-btn vs-btn-primary vs-btn-sm" to={`/deficiencies?app=${encodeURIComponent(app.id)}`}>
+              {t(again ? "gate.open" : "returned.fix")}
+            </Link>
+            {again && (
+              <Link className="vs-btn vs-btn-secondary vs-btn-sm" to="/apply?new=1">
+                {t("gate.otherSchemes")}
+              </Link>
+            )}
+          </p>
+        </Notice>
+      </div>
+    );
+  }
   return (
     <div className="s2-returned">
       <Notice tone="red" title={t("returned.title", { number: app.application_no })}>
-        <p>{t("returned.text")}</p>
         {reasons.length > 0 ? (
-          <ul className="s2-reasons">
-            {reasons.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
+          <>
+            <p>{t("returned.text")}</p>
+            <ul className="s2-reasons">
+              {reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          </>
         ) : (
           <p>{t("returned.generic")}</p>
         )}

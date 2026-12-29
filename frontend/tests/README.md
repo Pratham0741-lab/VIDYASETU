@@ -10,6 +10,7 @@ uses Chrome).
 | `sign-in` | wrong password, sign in, sign out, pages closed to visitors, a student kept out of the officer portal |
 | `journey` | register, consent, the four-step form, documents, three officer checks, selection, the committee's exclusion, the final list, both results, a scheme the State pays |
 | `review` | document checks beside the scan, a fraud hold, return for correction and back |
+| `reasons` | a poor photo gets a retake request without holding the application; an automatic refusal shows the rule, both values and what to do, to the student and (without the student's value) the officer; sending it again unchanged is refused again |
 | `payments` | sanction, due instalments sent once, who may not, the result, the student's view |
 | `renewals` | send back, correct, confirm, year limit, approve, a new renewal |
 | `grievances` | raise, start, resolve, not upheld, the student's view |

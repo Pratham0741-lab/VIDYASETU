@@ -168,7 +168,7 @@ export interface RuleCheck {
   status: 'PASS' | 'FAIL' | 'NOT_READ' | 'UNAVAILABLE' | 'SKIPPED';
   extracted: string | number | null;
   expected: string | number | null;
-  /** name_match: why it passed or failed. */
+  /** Names and dates: why it passed or failed. */
   reason?: string;
 }
 /** Per-document-type verification: OCR extracts, the rules decide. */
@@ -189,7 +189,7 @@ export interface DocumentView {
   state: string;
   source: 'UPLOAD' | 'DIGILOCKER' | string;
   digilocker: { reference: string | null; issuer: string | null; issued_on: string | null; verified_at: string | null } | null;
-  quality: { usable: boolean | null; issues: string[]; confidence: number | null } | null;
+  quality: { usable: boolean | null; issues: string[]; cut_sides?: string[]; confidence: number | null } | null;
   verification_status: string;
   /** Rule results (income, ST certificate, marksheet, bonafide); null for other types. */
   verification?: DocumentVerification | null;
@@ -233,7 +233,7 @@ export interface ApplicationDocuments {
     document_consistency_checked_at: string | null;
   };
   checklist: string[];
-  slots: Array<{ slot: string; document_id: string | null; state: string; outcome?: string }>;
+  slots: Array<{ slot: string; document_id: string | null; state: string; outcome?: string; retake?: { issues: string[]; cut_sides: string[] } | null }>;
   documents: DocumentView[];
 }
 
@@ -266,6 +266,11 @@ export interface DeficiencyList {
   application_id: string;
   application_no: string;
   current_stage: string;
+  /** Set when the automatic check, not an officer, returned it. The applicant's own values are never sent here. */
+  gate_refusal?: {
+    returned_at: string;
+    rules: Array<{ rule_id: string; message_key: string | null; field: string | null; limit: string | number | boolean | string[] | null }>;
+  } | null;
   deficiencies: Array<{
     id: string;
     itemised: boolean;

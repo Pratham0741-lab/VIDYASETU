@@ -5,6 +5,7 @@ import * as ep from "../api/endpoints";
 import type { DeficiencyItem, DeficiencyList, ResubmitResult } from "../api/responses";
 import { ApplicationPicker, useMyApplications } from "../applications";
 import { useI18n } from "../i18n";
+import { GateReasonList, stillRefused } from "./student/gateReasons";
 import { Button, Card, ErrorNote, Icon, InfoNote, ScreenTitle, Tag, type Tone } from "../ui";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -102,6 +103,7 @@ export default function DeficiencyScreen() {
   };
 
   const openDef = list?.deficiencies.find((d) => d.itemised && d.status === "OPEN") ?? null;
+  const refusal = list?.gate_refusal ?? null;
   const items = openDef?.items ?? [];
   const pending = items.filter((i) => i.status === "OPEN" || i.status === "OVERDUE");
   const uploaded = items.filter((i) => i.status === "RESUBMITTED" || i.status === "RESOLVED").length;
@@ -112,6 +114,7 @@ export default function DeficiencyScreen() {
 
   const resubmit = async () => {
     if (!selected) return;
+    setLocalError(null);
     setBusy("resubmit");
     setError(null);
     try {
@@ -121,7 +124,9 @@ export default function DeficiencyScreen() {
         if (r.resubmitted && r.transition) setResubmitted(r.transition.to_stage);
       } else {
         const r = await ep.resubmitApplication(selected.id);
-        setResubmitted(r.transition.to_stage);
+        // The automatic check runs at once and may return it again.
+        if (r.application.current_stage === "DEFECTIVE") setLocalError(t("gate.refusedAgain"));
+        else setResubmitted(r.application.current_stage);
       }
       await reloadApps();
       await load();
@@ -175,8 +180,16 @@ export default function DeficiencyScreen() {
       {list && defective && !openDef && (
         <Card className="def-item">
           <span className="def-icon"><Icon name="refresh" size={24} /></span>
-          <div className="def-copy"><Tag tone="red">{t("stage.DEFECTIVE")}</Tag><h2>{t("def.gateTitle")}</h2><p>{t("def.gateText")}</p></div>
-          <div className="def-actions"><Button variant="secondary" onClick={() => navigate(`/dashboard?app=${encodeURIComponent(selected!.id)}#notifications`)}>{t("def.seeNotice")}</Button></div>
+          <div className="def-copy"><Tag tone="red">{t("stage.DEFECTIVE")}</Tag><h2>{t("def.gateTitle")}</h2>
+            <p>{t(refusal ? "gate.text" : "def.gateText")}</p>
+            {refusal && <GateReasonList refusal={refusal} />}
+            {refusal && stillRefused(refusal) && <p><strong>{t("gate.stillFails")}</strong></p>}
+          </div>
+          <div className="def-actions">
+            {refusal && stillRefused(refusal)
+              ? <Button variant="secondary" onClick={() => navigate("/apply?new=1")}>{t("gate.otherSchemes")}</Button>
+              : !refusal && <Button variant="secondary" onClick={() => navigate(`/dashboard?app=${encodeURIComponent(selected!.id)}#notifications`)}>{t("def.seeNotice")}</Button>}
+          </div>
         </Card>
       )}
 

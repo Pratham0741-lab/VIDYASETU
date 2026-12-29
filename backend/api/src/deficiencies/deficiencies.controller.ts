@@ -42,10 +42,11 @@ export class DeficienciesController {
   @Get(':id/deficiencies')
   @Roles(AppRole.APPLICANT, ...REVIEWER_ROLES, AppRole.AUDITOR)
   @ApiOperation({
-    summary: 'Deficiencies and their items (document, problem, fix, deadline, status) in scope.',
+    summary:
+      'Deficiencies and their items (document, problem, fix, deadline, status) in scope; gate_refusal names the rules when the automatic check returned the application.',
   })
-  list(@Param('id', new ParseUUIDPipe()) id: string) {
-    return this.deficiencies.list(id);
+  list(@CurrentActor() actor: Actor, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.deficiencies.list(actor, id);
   }
 
   /**

@@ -237,7 +237,7 @@ export class MockMlService extends MlClientService {
           ],
         },
         confidence: 0.93,
-        details: { ...base, sharpness: 0.21, glare_ratio: 0.18 },
+        details: { ...base, sharpness: 0.21, glare_ratio: 0.18, cut_sides: ['bottom'] },
       });
     }
     return Promise.resolve({

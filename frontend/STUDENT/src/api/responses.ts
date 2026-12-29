@@ -241,7 +241,7 @@ export interface RuleCheck {
   status: 'PASS' | 'FAIL' | 'NOT_READ' | 'UNAVAILABLE' | 'SKIPPED';
   extracted: string | number | null;
   expected: string | number | null;
-  /** name_match: why it passed or failed. */
+  /** Names and dates: why it passed or failed. */
   reason?: string;
 }
 export type AttentionReason =
@@ -249,6 +249,7 @@ export type AttentionReason =
   | { code: 'unreadable' }
   | { code: 'not_read' }
   | { code: 'missing_fields'; fields: string[] }
+  | { code: 'not_on_application'; fields: string[] }
   | { code: 'rule_failed'; rule: string; field: string; extracted: string | number | null; expected: string | number | null; reason?: string }
   | { code: 'wrong_type'; detected: string | null }
   | { code: 'type_uncertain' }
@@ -281,6 +282,8 @@ export interface DocumentSlot {
   checks?: RuleCheck[];
   /** The row the file was uploaded to, when its content showed it belongs in this one. */
   moved_from?: string | null;
+  /** Asked for a better photo; never a condition for going on. Absent from older api builds. */
+  retake?: { issues: string[]; cut_sides: string[] } | null;
 }
 export interface ApplicationDocuments {
   application_id: string;
@@ -324,10 +327,26 @@ export interface Deficiency {
   created_at: string;
   items: DeficiencyItem[];
 }
+/** Why the automatic rule check (not an officer) returned the application. */
+export interface RefusedRule {
+  rule_id: string;
+  message_key: string | null;
+  field: string | null;
+  yours: string | number | boolean | null;
+  limit: string | number | boolean | string[] | null;
+  /** Would the details on record pass today? null: not known. */
+  passes_now: boolean | null;
+}
+export interface GateRefusal {
+  returned_at: string;
+  rules: RefusedRule[];
+}
 export interface DeficiencyList {
   application_id: string;
   application_no: string;
   current_stage: Stage;
+  /** Absent from older api builds. */
+  gate_refusal?: GateRefusal | null;
   deficiencies: Deficiency[];
 }
 export interface ResubmitResult {

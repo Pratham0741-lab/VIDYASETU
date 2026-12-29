@@ -1642,3 +1642,13 @@ The pipeline compared an application's documents with each other (names, dates o
 - **"(if applicable)" rows counted too.** A student who left the disability certificate empty, as most do, was never checked. This affected POST_MATRIC, PRE_MATRIC, NFST and NOS.
 - **RESOLVED.** Empty optional rows are left out, in `document-pipeline.processor.ts` and in `readiness()`. An optional document that is uploaded counts once it is read, and the check runs again.
 - **Older applications are not checked afterwards.** They keep "Not checked yet" until one of their documents is uploaded again.
+
+### M87 - When a student is asked for a clearer copy (2026-12-29)
+
+After an upload the portal can ask for a clearer copy and say why (blurred, dark, glare, too small, an edge cut off).
+
+- **Asked only when a detail could not be read.** On 243 local sample documents the photo check raised a finding on 129 (53%), mostly a cut-off edge (113), so a finding on its own proves little. A document that was read in full is never sent back for its photo. See `documents/photo-quality.ts`.
+- **It is a request, not a condition.** The application goes on to an officer with the copy it has.
+- **Blur is not measured on real phone photos.** The samples are mostly scans and only 1 of the 243 was found blurred. How often real blurred photos are caught is unknown.
+- **Automatic refusals name the rule.** `GET /applications/:id/deficiencies` returns `gate_refusal`. The student sees their own value; officers see only the rule and its limit.
+- **Income and category cannot be corrected in the portal.** The student is told to contact the institute's helpdesk.
