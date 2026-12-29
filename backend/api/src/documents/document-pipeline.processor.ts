@@ -64,8 +64,9 @@ function jobApplicationRef(job: PipelineJob): ApplicationRef {
  * outside any request is the actorless base client: fine for the
  * unprotected tables read here (document_extractions, workflow_transitions,
  * rule_evaluations, scheme_versions); an RLS-protected row is found only
- * inside a SYSTEM transaction, and only the applicant's name is read so. ML calls happen outside any
- * transaction; each write happens in a short SYSTEM transaction
+ * inside a SYSTEM transaction, and only the applicant row is read so (the
+ * name, and the recorded values the eligibility cross-check compares). ML
+ * calls happen outside any transaction; each write happens in a short SYSTEM transaction
  * (SystemTransactionRunner). It never changes an application's stage: its
  * only write to applications is document_system_flag_application(), which
  * can raise needs_eligibility_review and record the consistency flag.
@@ -227,18 +228,24 @@ export class DocumentPipelineProcessor {
     return version ? deriveFormSchema(version.config).documents.checklist : [];
   }
 
-  /** Phase 7's eligibility cross-check (moved unchanged to eligibility-cross-check.ts). */
+  /**
+   * Phase 7's eligibility cross-check (eligibility-cross-check.ts). It reads
+   * the applicant row, which RLS shows only to the SYSTEM actor here; without
+   * it every recorded field (category, income, ...) is skipped in silence.
+   */
   private compareWithEligibility(
     job: PipelineJob,
     extracted: Readonly<Record<string, unknown>>,
     confidence: Readonly<Record<string, number>>,
   ): Promise<EligibilityMismatch[]> {
-    return compareWithEligibility(
-      this.db.client,
-      { applicationId: job.applicationId, applicantId: job.applicantId },
-      extracted,
-      confidence,
-      this.config.documents.valueTolerance,
+    return this.system.run(job.requestId, () =>
+      compareWithEligibility(
+        this.db.client,
+        { applicationId: job.applicationId, applicantId: job.applicantId },
+        extracted,
+        confidence,
+        this.config.documents.valueTolerance,
+      ),
     );
   }
 

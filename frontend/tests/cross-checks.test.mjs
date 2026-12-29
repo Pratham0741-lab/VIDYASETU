@@ -7,8 +7,11 @@ import { apply, chain, documentFor, launch, noFaults, officer, person, png } fro
 const tag = randomBytes(3).toString("hex");
 const esha = person(tag, 3, "Esha", 120000);
 const farid = person(tag, 4, "Farid", 120000);
+const gita = person(tag, 5, "Gita", 120000);
+/** The scheme's own wording, which the form offers as the answer. */
+const LEVEL = "Higher education starting from Class XI to Post Graduation (Classes XI-XII, ITI, Polytechnic Diploma, Graduate Degree, PG Diploma, Master's, M.Phil, Ph.D in recognized institutions)";
 const test = chain();
-let browser, e, f;
+let browser, e, f, g;
 before(async () => void (browser = await launch()));
 after(() => browser.close());
 
@@ -68,6 +71,38 @@ test("the officer sees the same reasons", { timeout: 60_000 }, async () => {
   assert.match(text, /probably a relative of/);
   assert.match(text, /reads 81\.2%, but the marks come to 71\.2%/);
   noFaults(o);
+});
+
+test("a document sent after the automatic check is still compared with the record", { timeout: 90_000 }, async () => {
+  g = await apply(browser, gita, { course_year: 1, declared: { enrolled_course_duration_years: 3, education_level: LEVEL } });
+  await Promise.all((await state(g, gita)).slots.filter((x) => !x.optional).map((x) => send(g, gita, x.slot)));
+  await scanned(g, gita);
+  const o = await officer(browser, "ino.jh-gum-01");
+  const caste = (await state(o, gita)).slots.find((x) => /\bst\b|caste/i.test(x.slot)).slot;
+  const application = async () => (await o.api("GET", `/applications/${gita.app}`)).body;
+  // Its page sends the application on once every document is read.
+  await g.goto(`/documents?app=${gita.app}`);
+  for (let i = 0; i < 20 && (await application()).current_stage === "SUBMITTED"; i++) await g.page.waitForTimeout(500);
+  const sent = await application();
+  assert.deepEqual([sent.current_stage, sent.needs_eligibility_review], ["INO_VERIFIED", false], "passed, and nothing differs yet");
+  const back = await o.api("POST", `/applications/${gita.app}/deficiencies`, {
+    reason: "The certificate carries no attestation.", include_failed_checks: false,
+    items: [{ document_slot: caste, check_code: "OFFICER", problem_code: "deficiency.problem.not_attested" }],
+  });
+  assert.ok(back.status < 300, JSON.stringify(back.body));
+
+  const differs = async (category) => {
+    await send(g, gita, caste, png({ type: caste, holder_name: `${gita.first} ${gita.last}`, caste_cert_number: gita.caste, category, issue_date: "2025-06-01" }));
+    await scanned(g, gita);
+    const docs = (await state(o, gita)).documents.filter((d) => d.document_type === caste);
+    const last = docs.sort((x, y) => x.uploaded_at.localeCompare(y.uploaded_at)).at(-1);
+    return (last.extraction.eligibility_mismatches ?? []).map((m) => m.field);
+  };
+  assert.deepEqual(await differs("ST"), [], "the recorded category");
+  assert.equal((await application()).needs_eligibility_review, false);
+  assert.deepEqual(await differs("SC"), ["category"], "another category");
+  assert.equal((await application()).needs_eligibility_review, true, "an officer has to confirm it");
+  noFaults(o, g);
 });
 
 test("marksheets that do not fit together are pointed out, and the notice goes once they do", { timeout: 90_000 }, async () => {
