@@ -89,3 +89,22 @@ cases:
 | marks, dates, whole: exactly right | 28 of 33 | 21 of 33 |
 
 The `final` cases have not been used with any model.
+
+### A model writing the officer's summary (qwen3.5:4b), 2026-12-29: not used
+
+The model joined our own findings about an application into a short note, and
+code checked each note before showing it. On 40 made-up applications, fixed
+before the model saw one and scored once by their author:
+
+| result | applications |
+|---|---|
+| right | 35 |
+| shown with a wrong statement | 2 |
+| shown with a finding lost | 2 |
+| wrong, and stopped by the check | 1 |
+
+The check stopped new numbers, names, suggested decisions and left-out findings,
+but no invented cause ("the scan was blurred") and no reversed meaning ("above"
+for "below"). So the officer's list "What to look at" is put together by code
+from the same reasons (`frontend/ADMIN/src/screens/officer/ApplicationView.tsx`),
+and no model runs in the portals.
