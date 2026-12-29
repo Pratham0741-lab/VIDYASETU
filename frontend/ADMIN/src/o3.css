@@ -2,6 +2,8 @@
 
 .screen-o3 { display: flex; flex-direction: column; gap: var(--vs-sp-5); min-width: 0; padding-bottom: var(--vs-sp-6); }
 .screen-o3 > * { min-width: 0; }
+.o3-about { font-size: var(--vs-fs-sm); }
+.o3-about summary { cursor: pointer; width: fit-content; min-height: 24px; color: var(--vs-primary); text-decoration: underline; text-underline-offset: 3px; }
 .o3-sub { display: block; color: var(--vs-muted); font-size: var(--vs-fs-sm); overflow-wrap: anywhere; }
 .o3-overdue { color: var(--vs-red); font-weight: 700; }
 .o3-app-link { font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

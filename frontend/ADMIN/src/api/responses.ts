@@ -233,7 +233,9 @@ export interface ApplicationDocuments {
     document_consistency_checked_at: string | null;
   };
   checklist: string[];
-  slots: Array<{ slot: string; document_id: string | null; state: string; outcome?: string; retake?: { issues: string[]; cut_sides: string[] } | null }>;
+  /** Checks across documents. Absent from older api builds. */
+  cross_checks?: Array<{ code: string; status: 'PASS' | 'FAIL'; slots: string[]; values: number[] }>;
+  slots: Array<{ slot: string; about?: { type: string; holder: string } | null; document_id: string | null; state: string; outcome?: string; retake?: { issues: string[]; cut_sides: string[] } | null }>;
   documents: DocumentView[];
 }
 

@@ -243,6 +243,7 @@ function Documents({ docs }: { docs: ApplicationDocuments }) {
             {doc ? (
               <>
                 <p className="o3-sub">{doc.file_name}</p>
+                {s.about && <AboutDocument about={s.about} />}
                 <DocChecks doc={doc} visual={s.outcome === "VISUAL_CHECK"} />
                 {s.retake && <p className="o3-sub">{t("o.check.retakeAsked")}</p>}
                 <button type="button" className="vs-btn vs-btn-secondary vs-btn-sm" aria-expanded={viewing === doc.document_id} onClick={() => setViewing((v) => (v === doc.document_id ? null : doc.document_id))}>
@@ -271,6 +272,26 @@ function docTone(state: string, outcome?: string): StatusTone {
   if (state === "NEEDS_REVIEW") return "amber";
   if (state === "QUALITY_REJECTED" || state === "FAILED") return "red";
   return "green";
+}
+
+/** What the document is, whose name belongs on it and who issues it. */
+function AboutDocument({ about }: { about: { type: string; holder: string } }) {
+  const { t, tk } = useI18n();
+  const what = tk(`docAbout.${about.type}.what`, "");
+  if (!what) return null;
+  return (
+    <details className="o3-about">
+      <summary>{t("docAbout.title")}</summary>
+      <dl className="vs-kv">
+        <dt>{t("docAbout.what")}</dt>
+        <dd>{what}</dd>
+        <dt>{t("docAbout.name")}</dt>
+        <dd>{tk(`docAbout.holder.${about.holder}`, "")}</dd>
+        <dt>{t("docAbout.issuer")}</dt>
+        <dd>{tk(`docAbout.${about.type}.issuer`, "")}</dd>
+      </dl>
+    </details>
+  );
 }
 
 /** Each automatic check: Pass / Fail / Visual check / Needs review, with the reason in words. */
@@ -330,7 +351,7 @@ function DocChecks({ doc, visual }: { doc: DocumentView; visual: boolean }) {
 
 function reasonText(i18n: ReturnType<typeof useI18n>, c: RuleCheck, r: CheckResult, flagged: boolean): string {
   const { t, tk } = i18n;
-  const v = (x: string | number | null) => (x === null ? t("o.none") : typeof x === "number" ? x.toLocaleString("en-IN") : x);
+  const v = (x: string | number | null) => (x === null ? t("o.none") : typeof x === "number" && c.rule === "exam_before_admission" ? String(x) : typeof x === "number" ? x.toLocaleString("en-IN") : x);
   if (r === "pass") return tk(`docRulePass.${c.rule}.${c.reason}`, t("o.check.passText"));
   if (r === "skipped") return t("o.check.skippedText");
   if (c.status === "NOT_READ") return t("o.check.notRead");
@@ -386,7 +407,9 @@ function Eligibility({ app, docs }: { app: ApplicationDetail; docs: ApplicationD
   const checks = details?.checks ?? {};
   // Below the minimum confidence the check could not decide: neither a pass nor a fail.
   const unsure = (k: string) => (details?.confidence?.[k] ?? 1) < (details?.min_confidence ?? 0);
-  const compare = (details?.names_to_compare ?? []).map((s) => tk(`slot.${s}`, s.replace(/_/g, " ")));
+  const slotName = (s: string) => tk(`slot.${s}`, s.replace(/_/g, " "));
+  const compare = (details?.names_to_compare ?? []).map(slotName);
+  const across = docs?.cross_checks ?? [];
   return (
     <>
       <dl className="vs-kv">
@@ -409,7 +432,7 @@ function Eligibility({ app, docs }: { app: ApplicationDetail; docs: ApplicationD
           </>
         )}
       </dl>
-      {Object.keys(checks).length > 0 && (
+      {Object.keys(checks).length + across.length > 0 && (
         <ul className="o3-elig-list">
           {Object.entries(checks).map(([k, ok]) => (
             <li key={k}>
@@ -420,6 +443,12 @@ function Eligibility({ app, docs }: { app: ApplicationDetail; docs: ApplicationD
               )}{" "}
               {tk(`o.consistencyCheck.${k}`, k.replace(/_/g, " "))}
               {k === "names_match" && compare.length > 0 && <p className="o3-sub">{t("o.consistencyCheck.compare", { docs: compare.join("; ") })}</p>}
+            </li>
+          ))}
+          {across.map((c) => (
+            <li key={c.code + c.slots.join()}>
+              <StatusBadge tone={c.status === "PASS" ? "green" : "red"} label={c.status === "PASS" ? t("o.check.pass") : t("o.check.fail")} /> {tk(`o.cross.${c.code}`, c.code.replace(/_/g, " "))}
+              <p className="o3-sub">{tk(`o.cross.${c.code}.detail`, "", { a: String(c.values[0] ?? ""), b: String(c.values[1] ?? ""), docs: c.slots.map(slotName).join("; ") })}</p>
             </li>
           ))}
         </ul>
