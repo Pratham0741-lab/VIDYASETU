@@ -229,7 +229,7 @@ export interface ApplicationDocuments {
     needs_eligibility_review: boolean;
     /** e.g. CONSISTENT */
     document_consistency_status: string | null;
-    document_consistency_details: { checks?: Record<string, boolean>; engine?: string; confidence?: Record<string, number>; min_confidence?: number; documents_compared?: number } | null;
+    document_consistency_details: { checks?: Record<string, boolean>; engine?: string; confidence?: Record<string, number>; min_confidence?: number; documents_compared?: number; /** Slots whose names an officer should compare. */ names_to_compare?: string[] } | null;
     document_consistency_checked_at: string | null;
   };
   checklist: string[];
