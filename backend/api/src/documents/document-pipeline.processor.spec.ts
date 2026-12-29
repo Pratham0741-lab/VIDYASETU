@@ -66,6 +66,7 @@ const realGenericDocument: MlResponse = {
 };
 
 function build(response: MlResponse) {
+  let asSystem = false;
   const created: Array<Record<string, unknown>> = [];
   const client = {
     documentExtraction: {
@@ -87,17 +88,24 @@ function build(response: MlResponse) {
           { expr: 'applicant.category in params.allowed_categories', trace: {} },
         ]),
     },
+    // As row-level security answers: no row unless read as SYSTEM.
     applicant: {
-      findUnique: jest.fn().mockResolvedValue({
-        category: 'ST',
-        pvtg_group: null,
-        gender: 'FEMALE',
-        is_disabled: false,
-        disability_percentage: null,
-        domicile_state: 'Jharkhand',
-        domicile_district: 'Ranchi',
-        income: '180000.00',
-      }),
+      findUnique: jest.fn(() =>
+        Promise.resolve(
+          asSystem
+            ? {
+                category: 'ST',
+                pvtg_group: null,
+                gender: 'FEMALE',
+                is_disabled: false,
+                disability_percentage: null,
+                domicile_state: 'Jharkhand',
+                domicile_district: 'Ranchi',
+                income: '180000.00',
+              }
+            : null,
+        ),
+      ),
     },
     schemeVersion: { findUnique: jest.fn().mockResolvedValue(null) }, // skip the consistency step
     $queryRaw: jest.fn().mockResolvedValue([{ updated: true }]),
@@ -111,7 +119,16 @@ function build(response: MlResponse) {
       classifyDocument: jest.fn().mockResolvedValue(response.classification),
       extractFields: jest.fn().mockResolvedValue(response.extraction),
     } as never,
-    { run: jest.fn((_requestId: string, fn: () => unknown) => fn()) } as never,
+    {
+      run: jest.fn(async (_requestId: string, fn: () => Promise<unknown>) => {
+        asSystem = true;
+        try {
+          return await fn();
+        } finally {
+          asSystem = false;
+        }
+      }),
+    } as never,
     {
       documents: {
         reviewThresholds: { default: 0.85 },
@@ -174,6 +191,33 @@ describe('DocumentPipelineProcessor eligibility cross-check', () => {
       expect.objectContaining({
         fields: [{ field: 'category', sensitive: false, source: 'recorded' }],
       }),
+    );
+  });
+
+  it.each([
+    [185000, false], // within the 5% tolerance of the recorded 180000
+    [320000, true],
+  ])('compares a family income of %d with the recorded one', async (income, flagged) => {
+    const { processor, client, created } = build({
+      ...realGenericDocument,
+      extraction: {
+        value: { family_income_annual: income },
+        confidence: { family_income_annual: 0.95 },
+        raw_text: '',
+      },
+    });
+    client.ruleEvaluation.findMany.mockResolvedValue([
+      { expr: 'applicant.family_income_annual <= params.income_ceiling', trace: {} },
+    ]);
+
+    await processor.process(job, { attempt: 1, finalAttempt: true });
+
+    expect(flagCalls(client)).toHaveLength(flagged ? 1 : 0);
+    // The field's name only: the amounts are never stored with the mismatch.
+    expect(created[0].eligibility_mismatches).toEqual(
+      flagged
+        ? [{ field: 'family_income_annual', sensitive: true, source: 'recorded' }]
+        : Prisma.DbNull,
     );
   });
 });
