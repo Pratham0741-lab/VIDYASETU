@@ -33,6 +33,7 @@ import {
   type TimelineStep, PageGuide
 } from "../../shared";
 import { documentBadge } from "./documents";
+import { useGateReasons } from "./gateReasons";
 import { ReturnedBanner, useReturnedReasons } from "./MyApplications";
 import { progressStatus, WITHDRAWABLE } from "./status";
 
@@ -373,15 +374,18 @@ function whoKey(action: string, from: string | null): MessageKey {
 function Milestones({ data }: { data: Loaded }) {
   const { t, tk, formatDate } = useI18n();
   const reasonsOf = useReturnedReasons();
+  const gateReasons = useGateReasons();
   const history = data.history?.history ?? [];
   if (!data.history) return <p className="muted">{t("status.historyUnavailable")}</p>;
   if (history.length === 0) return <p className="muted">{t("status.historyEmpty")}</p>;
   const lastReturn = history.map((h) => h.trigger_action).lastIndexOf("mark_defective");
   const currentReasons = reasonsOf(data.deficiencies).join("; ");
+  const lastRefusal = history.map((h) => h.trigger_action).lastIndexOf("eligibility_failed");
+  const refusal = data.deficiencies?.gate_refusal;
   const remark = (action: string, index: number): string => {
     if (action === "mark_defective") return index === lastReturn && currentReasons ? currentReasons : t("milestone.remark.returned");
     if (action === "reject") return t("milestone.remark.rejected");
-    if (action === "eligibility_failed") return t("milestone.remark.gateFailed");
+    if (action === "eligibility_failed") return index === lastRefusal && refusal ? gateReasons(refusal).map((r) => r.why).join(" ") : t("milestone.remark.gateFailed");
     if (action === "eligibility_indeterminate") return t("milestone.remark.gateReview");
     if (action === "withdraw") return t("milestone.remark.withdrawn");
     return t("milestone.remark.none");

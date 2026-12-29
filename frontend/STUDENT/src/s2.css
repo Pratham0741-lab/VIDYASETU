@@ -54,6 +54,9 @@
 .s2-doc-file { color: var(--vs-muted); font-size: var(--vs-fs-sm); margin: 0; overflow-wrap: anywhere; }
 .s2-doc-reasons { margin: 4px 0 0; padding-left: 1.25em; color: var(--vs-red); font-size: var(--vs-fs-sm); }
 .s2-doc-notes { margin: 4px 0 0; color: var(--vs-muted); font-size: var(--vs-fs-sm); }
+.s2-fix { display: block; margin-top: 2px; color: var(--vs-ink); }
+.s2-retake { margin-top: var(--vs-sp-2); }
+.s2-retake ul { list-style: disc; margin: 4px 0; padding-left: 1.25em; }
 .s2-doc-action { flex: 0 0 auto; display: flex; align-items: center; gap: var(--vs-sp-2); }
 .s2-upload-icon { transform: rotate(180deg); }
 

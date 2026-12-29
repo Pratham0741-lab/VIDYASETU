@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import * as ep from "../../api/endpoints";
-import type { ActiveScheme, ApplicationDetail, ApplicationDocuments, DocumentView, FraudFlags, RuleCheck } from "../../api/responses";
+import type { ActiveScheme, ApplicationDetail, ApplicationDocuments, DeficiencyList, DocumentView, FraudFlags, RuleCheck } from "../../api/responses";
 import type { OfficerItemDto } from "../../api/types";
 import { useAuth } from "../../auth/AuthProvider";
 import { can } from "../../auth/permissions";
@@ -17,6 +17,7 @@ interface Data {
   app: ApplicationDetail;
   docs: ApplicationDocuments | null;
   flags: FraudFlags | null;
+  refusal: DeficiencyList["gate_refusal"];
 }
 
 type ActionKind = "verify" | "return" | "reject" | "release";
@@ -57,8 +58,12 @@ export default function ApplicationView() {
     setError(null);
     try {
       const app = await ep.getApplication(id);
-      const [docs, flags] = await Promise.all([ep.listDocuments(id).catch(() => null), ep.getFraudFlags(id).catch(() => null)]);
-      setData({ app, docs, flags });
+      const [docs, flags, returned] = await Promise.all([
+        ep.listDocuments(id).catch(() => null),
+        ep.getFraudFlags(id).catch(() => null),
+        app.current_stage === "DEFECTIVE" ? ep.listDeficiencies(id).catch(() => null) : null,
+      ]);
+      setData({ app, docs, flags, refusal: returned?.gate_refusal ?? null });
     } catch (e) {
       setError(e);
     }
@@ -85,7 +90,7 @@ export default function ApplicationView() {
   }
   if (!data) return <LoadingState />;
 
-  const { app, docs, flags } = data;
+  const { app, docs, flags, refusal } = data;
   const scheme = schemes.find((s) => s.scheme_version_id === app.scheme_version_id);
   const stageLabel = t(STAGE_CARD[app.current_stage as keyof typeof STAGE_CARD] ?? "o.stage.unknown");
   const actsHere = can(me?.role, "scrutiny.act") && !!summary?.actionable_stages.includes(app.current_stage);
@@ -125,6 +130,16 @@ export default function ApplicationView() {
       {held && (
         <Notice tone="red" title={t("o.view.heldTitle")}>
           {t("o.view.heldText")}
+        </Notice>
+      )}
+      {refusal && (
+        <Notice tone="amber" title={t("o.gate.title")}>
+          <p>{t("o.gate.text")}</p>
+          <ul>
+            {refusal.rules.map((r) => (
+              <li key={r.rule_id}>{refusedRuleText(i18n, r)}</li>
+            ))}
+          </ul>
         </Notice>
       )}
       {app.needs_eligibility_review && (
@@ -200,6 +215,13 @@ export default function ApplicationView() {
   );
 }
 
+/** One rule the automatic check returned the application for, with the scheme's limit. */
+function refusedRuleText({ t, tk }: ReturnType<typeof useI18n>, r: NonNullable<DeficiencyList["gate_refusal"]>["rules"][number]): string {
+  if (!r.field || r.limit === null) return t("o.gate.unknown");
+  const limit = typeof r.limit === "number" && r.field === "family_income_annual" ? `₹${r.limit.toLocaleString("en-IN")}` : Array.isArray(r.limit) ? r.limit.join(", ") : String(r.limit);
+  return t(typeof r.limit === "number" ? "o.gate.upTo" : "o.gate.only", { field: tk(`o.gate.field.${r.field}`, r.field.replace(/_/g, " ")), limit });
+}
+
 // ------------------------------------------------------------ documents
 function Documents({ docs }: { docs: ApplicationDocuments }) {
   const i18n = useI18n();
@@ -222,6 +244,7 @@ function Documents({ docs }: { docs: ApplicationDocuments }) {
               <>
                 <p className="o3-sub">{doc.file_name}</p>
                 <DocChecks doc={doc} visual={s.outcome === "VISUAL_CHECK"} />
+                {s.retake && <p className="o3-sub">{t("o.check.retakeAsked")}</p>}
                 <button type="button" className="vs-btn vs-btn-secondary vs-btn-sm" aria-expanded={viewing === doc.document_id} onClick={() => setViewing((v) => (v === doc.document_id ? null : doc.document_id))}>
                   <VsIcon name="file" size={16} />
                   {viewing === doc.document_id ? t("o.view.hideDoc") : t("o.view.viewDoc")}
@@ -284,7 +307,7 @@ function DocChecks({ doc, visual }: { doc: DocumentView; visual: boolean }) {
             <td>
               <StatusBadge tone="amber" label={t("o.check.review")} />
             </td>
-            <td>{quality.map((q) => tk(`quality.${q}`, q.replace(/_/g, " "))).join("; ")}</td>
+            <td>{quality.map((q) => (q === "cut_off_edge" && doc.quality?.cut_sides?.length ? t("quality.cut_sides", { sides: doc.quality.cut_sides.map((x) => tk(`o.side.${x}`, x)).join(", ") }) : tk(`quality.${q}`, q.replace(/_/g, " ")))).join("; ")}</td>
           </tr>
         )}
         {checks.map((c, n) => {
@@ -313,7 +336,8 @@ function reasonText(i18n: ReturnType<typeof useI18n>, c: RuleCheck, r: CheckResu
   if (c.status === "NOT_READ") return t("o.check.notRead");
   if (c.status === "UNAVAILABLE") return t("o.check.unavailable");
   const general = t(flagged ? "o.check.mismatch" : "o.check.mismatchMinor", { read: v(c.extracted), expected: v(c.expected) });
-  return tk(`docRuleFail.${c.rule}.${c.reason}`, general, { doc: v(c.extracted), app: v(c.expected) });
+  const values = { doc: v(c.extracted), app: v(c.expected) };
+  return tk(`docRuleFail.${c.rule}.${c.reason}`, tk(`docRuleFail.${c.rule}`, general, values), values);
 }
 
 // ------------------------------------------------------------ fraud flags

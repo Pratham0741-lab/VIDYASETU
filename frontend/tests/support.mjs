@@ -134,8 +134,9 @@ const chunk = (type, data) => {
   out.writeUInt32BE(crc32(body), body.length + 4);
   return out;
 };
-/** A small grey PNG, different every time (the api flags the same file used twice), with the values the stand-in document check reads. */
-export function png(values) {
+/** A small grey PNG, different every time (the api flags the same file used twice), with the values the stand-in document check reads.
+ * scenario "quality_fail": a blurred, cut-off photo that is still read. */
+export function png(values, scenario = "clean") {
   const side = 64;
   const head = Buffer.alloc(13);
   head.writeUInt32BE(side, 0);
@@ -146,7 +147,7 @@ export function png(values) {
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", head),
-    chunk("tEXt", Buffer.from(`Comment\0VIDYASETU-MOCK-FIXTURE:${["clean", ...pairs].join(";")};END`, "latin1")),
+    chunk("tEXt", Buffer.from(`Comment\0VIDYASETU-MOCK-FIXTURE:${[scenario, ...pairs].join(";")};END`, "latin1")),
     chunk("tEXt", Buffer.from(`Nonce\0${randomBytes(12).toString("hex")}`, "latin1")),
     chunk("IDAT", deflateSync(rows)),
     chunk("IEND", Buffer.alloc(0)),
