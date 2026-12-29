@@ -14,6 +14,8 @@ import { MlClientService } from '../ml-client/ml-client.service';
 import { deriveFormSchema } from '../schemes/form-schema';
 import { StorageService } from '../storage/storage.service';
 import { VIDYASETU_WORKFLOW, isStage } from '../workflow/vidyasetu-workflow';
+import { crossChecks } from './document-cross-checks';
+import { describeDocument } from './document-descriptions';
 import { DocumentPipelineQueue } from './document-pipeline.queue';
 import {
   bytes,
@@ -211,7 +213,11 @@ export class DocumentsService {
           first_name: true,
           last_name: true,
           category: true,
+          dob: true,
           income: true,
+          bank_account: true,
+          is_disabled: true,
+          disability_percentage: true,
           domicile_state: true,
           domicile_district: true,
         },
@@ -233,6 +239,10 @@ export class DocumentsService {
       entered_marks: marks.marks,
       institution_name: app.institution_name,
       institution_code: app.institution_code,
+      // Decrypted by the PII extension, like income; only compared, never returned.
+      bank_account: applicant?.bank_account == null ? null : String(applicant.bank_account),
+      date_of_birth: applicant?.dob ?? null,
+      disability_percentage: applicant?.is_disabled ? applicant.disability_percentage : null,
       academic_year: app.academic_year,
       ...schemeLimits(app.scheme_version.config),
       now: new Date(),
@@ -612,6 +622,8 @@ export class DocumentsService {
       processedAt[slot] = done.at(-1)?.extraction?.processed_at ?? null;
       return {
         slot,
+        /** What this row is for; the portals explain it. Null: not one of the known types. */
+        about: describeDocument(slot),
         optional: isOptionalSlot(slot),
         document_id: latest?.document_id ?? null,
         state: latest?.state ?? 'MISSING',
@@ -625,12 +637,23 @@ export class DocumentsService {
         moved_from: movedFrom,
       };
     });
+    // Across documents: only values read with confidence, one document per row.
+    const across = crossChecks(
+      slots.flatMap(({ slot, document_id }) => {
+        const ext = views.find((v) => v.document_id === document_id)?.extraction;
+        if (ext?.status !== 'COMPLETED') return [];
+        const sure = ext.fields.filter((f) => f.review !== 'NEEDS_REVIEW');
+        return [{ slot, fields: Object.fromEntries(sure.map((f) => [f.name, f.value])) }];
+      }),
+      ctx.date_of_birth ?? null,
+    );
     const ready = readiness(
       checklist,
       results,
       processedAt,
       { status: app.document_consistency_status, checked_at: app.document_consistency_checked_at },
       new Date(),
+      across.some((c) => c.status === 'FAIL'),
     );
     // Officers see each document's rule results next to its extracted values,
     // and a status that never says "accepted" when a rule failed (review-badge.ts).
@@ -646,12 +669,13 @@ export class DocumentsService {
         ),
       };
     });
-    return { checklist, views: verified, slots, readiness: ready };
+    return { checklist, views: verified, slots, cross_checks: across, readiness: ready };
   }
 
   async list(applicationId: string) {
     const app = await this.loadApplication(applicationId);
-    const { checklist, views, slots, readiness: ready } = await this.documentState(app);
+    const state = await this.documentState(app);
+    const { checklist, views, slots, cross_checks, readiness: ready } = state;
     return {
       application_id: app.id,
       current_stage: app.current_stage,
@@ -665,6 +689,7 @@ export class DocumentsService {
       },
       checklist,
       slots,
+      cross_checks,
       readiness: ready,
       documents: views,
     };
@@ -715,6 +740,8 @@ export class DocumentsService {
         );
       }),
     ];
+    const failed = state.cross_checks.filter((c) => c.status === 'FAIL').map((c) => c.code);
+    if (failed.length > 0) review.push(`cross_check!${failed.join(',')}`);
     if (!state.readiness.verified && review.length === 0) review.push('document_consistency');
     const gate = await this.workflow.runAutomatic(app.id, draft?.declared ?? {}, review);
     if (gate && gate.routed_to !== 'DEFECTIVE') {

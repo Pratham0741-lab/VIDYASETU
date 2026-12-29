@@ -185,6 +185,13 @@ function fieldsFor(documentType: string): Array<[string, unknown]> {
   }
 }
 
+/** Fields the real service may also read; the mock reports them only when the marker names them. */
+const MARKER_ONLY_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  MARKSHEET: ['marks_obtained', 'total_marks', 'passing_year', 'roll_number'],
+  FEE_RECEIPT: ['payment_date'],
+  DISABILITY_CERT: ['disability_percentage'],
+};
+
 /** A marker param for the field: its own key, else holder_name for a person's name, issue_date for issued_date. */
 function paramFor(params: Record<string, string>, key: string): string | undefined {
   if (params[key] !== undefined) return params[key];
@@ -273,6 +280,9 @@ export class MockMlService extends MlClientService {
   override extractFields(image: Buffer, documentType: string | null): Promise<ExtractionResult> {
     const fx = readMockFixture(image);
     const fields = fieldsFor(documentType ?? '');
+    for (const key of MARKER_ONLY_FIELDS[documentType ?? ''] ?? []) {
+      if (fx.params[key] !== undefined) fields.push([key, fx.params[key]]);
+    }
     const value: Record<string, unknown> = {};
     const confidence: Record<string, number> = {};
     const low = fx.scenario === 'low_confidence_field' ? (fx.params.low ?? fields[1][0]) : null;

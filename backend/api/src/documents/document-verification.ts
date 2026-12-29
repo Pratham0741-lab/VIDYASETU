@@ -2,6 +2,8 @@ import { deriveFormSchema } from '../schemes/form-schema';
 import { readSchemeConfig } from '../schemes/scheme-config';
 import type { CanonicalDocumentType } from './document-types';
 import { normalizePlaceName } from '../common/place-names';
+import { isRelativesName } from './document-descriptions';
+import { documentName } from './document-names';
 import { compareNames, type NameReason } from './name-compare';
 
 /**
@@ -20,7 +22,10 @@ import { compareNames, type NameReason } from './name-compare';
 export type CheckStatus = 'PASS' | 'FAIL' | 'NOT_READ' | 'UNAVAILABLE' | 'SKIPPED';
 
 /** Date rules: why the date fails, so that nobody is told a future date is too old. */
-export type DateReason = 'too_old' | 'future_date';
+export type DateReason = 'too_old' | 'future_date' | 'other_year';
+
+/** name_match on a family document in a relative's name; marks_add_up with more marks than the maximum. */
+export type DocumentReason = 'family_member' | 'over_maximum';
 
 export interface RuleCheck {
   /** Rule code; the portals word it (doc.check.<rule>.<status>). */
@@ -34,8 +39,8 @@ export interface RuleCheck {
   extracted: string | number | null;
   /** What it was compared with (application value or scheme limit). */
   expected: string | number | null;
-  /** name_match and the validity rules: why it passed or failed; the portals word it. */
-  reason?: NameReason | DateReason;
+  /** Why it passed or failed, where the rule tells cases apart; the portals word it. */
+  reason?: NameReason | DateReason | DocumentReason;
 }
 
 /** VERIFIED: every mandatory rule passed. FLAGGED: a rule failed on a clear value. UNREAD: a mandatory value is missing. */
@@ -45,6 +50,11 @@ export interface Verification {
   document_type: CanonicalDocumentType;
   result: VerificationResult;
   checks: RuleCheck[];
+  /**
+   * These rules cover only part of the document: a failure flags it, but
+   * passing them does not verify it. How surely its fields were read still decides.
+   */
+  partial?: true;
 }
 
 /** What the document is compared against: the application and the scheme. */
@@ -61,6 +71,12 @@ export interface VerificationContext {
   entered_marks: number | null;
   institution_name: string | null;
   institution_code: string | null;
+  /** The registered account ("IFSC:ACCOUNT"); never shown, only compared. */
+  bank_account?: string | null;
+  /** For checks across documents (document-cross-checks.ts). */
+  date_of_birth?: Date | null;
+  /** The disability on record; null when none is declared. */
+  disability_percentage?: number | null;
   /** The application's academic year, e.g. "2024-25". */
   academic_year: string | null;
   /** Scheme limits (scheme config, never hardcoded). */
@@ -76,6 +92,9 @@ export const INSTITUTION_MATCH_THRESHOLD = 0.8;
 export const ENTERED_INCOME_TOLERANCE = 0.1;
 export const MARKS_TOLERANCE = 2;
 export const BONAFIDE_VALIDITY_MONTHS = 12;
+/** Percentage points between the printed percentage and the marks: rounding, not another total. */
+export const PERCENTAGE_TOLERANCE = 1;
+export const DISABILITY_TOLERANCE = 1;
 const DEFAULT_INCOME_VALIDITY_MONTHS = 12;
 
 // ---------------------------------------------------------------- parsing
@@ -305,6 +324,7 @@ function nameCheck(
   field: string,
   fields: Readonly<Record<string, unknown>>,
   ctx: VerificationContext,
+  type: CanonicalDocumentType | null = null,
 ): RuleCheck {
   const read = text(fields[field]);
   if (!read) return check('name_match', field, false, 'NOT_READ', null, ctx.applicant_name);
@@ -312,7 +332,7 @@ function nameCheck(
   const { passes, reason } = compareNames(read, ctx.applicant_name);
   return {
     ...check('name_match', field, false, passes ? 'PASS' : 'FAIL', read, ctx.applicant_name),
-    reason,
+    reason: isRelativesName(type, { reason }) ? 'family_member' : reason,
   };
 }
 
@@ -398,7 +418,7 @@ function income(fields: Readonly<Record<string, unknown>>, ctx: VerificationCont
   } else {
     checks.push(recentDate('income_validity', issued, ctx.income_validity_months, ctx));
   }
-  checks.push(nameCheck('applicant_name', fields, ctx));
+  checks.push(nameCheck('applicant_name', fields, ctx, 'INCOME_CERTIFICATE'));
   checks.push(certificateNumber('certificate_number', fields));
   return checks;
 }
@@ -439,13 +459,64 @@ function caste(fields: Readonly<Record<string, unknown>>, ctx: VerificationConte
   return checks;
 }
 
+/** A four-digit examination year, or null. */
+export function examYear(value: unknown): number | null {
+  const year = parseNumber(value);
+  return year !== null && Number.isInteger(year) && year >= 1950 && year <= 2100 ? year : null;
+}
+
+/** Do the printed marks and the printed percentage agree? Left out unless both were read. */
+function marksAddUp(
+  obtained: number | null,
+  total: number | null,
+  percentage: number | null,
+): RuleCheck[] {
+  if (obtained === null || !total) return [];
+  if (obtained > total) {
+    return [
+      {
+        ...check('marks_add_up', 'marks_obtained', false, 'FAIL', obtained, total),
+        reason: 'over_maximum',
+      },
+    ];
+  }
+  if (percentage === null || percentage < 0 || percentage > 100) return [];
+  const computed = Math.round((obtained / total) * 10000) / 100;
+  const ok = Math.abs(percentage - computed) <= PERCENTAGE_TOLERANCE;
+  return [check('marks_add_up', 'percentage', false, ok ? 'PASS' : 'FAIL', percentage, computed)];
+}
+
+/** The examination was passed by the year the scholarship is for. Left out when no year was read. */
+function examBeforeAdmission(
+  fields: Readonly<Record<string, unknown>>,
+  ctx: VerificationContext,
+): RuleCheck[] {
+  const year = examYear(fields.passing_year);
+  if (year === null) return [];
+  const start = academicYearStart(ctx.academic_year) ?? currentAcademicStart(ctx.now);
+  return [
+    check(
+      'exam_before_admission',
+      'passing_year',
+      false,
+      year <= start ? 'PASS' : 'FAIL',
+      year,
+      start,
+    ),
+  ];
+}
+
 function marksheet(
   fields: Readonly<Record<string, unknown>>,
   ctx: VerificationContext,
 ): RuleCheck[] {
-  const checks: RuleCheck[] = [nameCheck('candidate_name', fields, ctx)];
   const obtained = parseNumber(fields.marks_obtained);
   const total = parseNumber(fields.total_marks);
+  const checks: RuleCheck[] = [
+    nameCheck('candidate_name', fields, ctx),
+    ...marksAddUp(obtained, total, parseNumber(fields.percentage)),
+    ...examBeforeAdmission(fields, ctx),
+  ];
   let percentage = parseNumber(fields.percentage);
   if ((percentage === null || percentage > 100) && obtained !== null && total) {
     percentage = Math.round((obtained / total) * 10000) / 100;
@@ -651,6 +722,107 @@ function progressReport(
   ];
 }
 
+/** The holder's name on a document whose fields carry it under different keys. */
+function holderCheck(
+  field: string,
+  fields: Readonly<Record<string, unknown>>,
+  ctx: VerificationContext,
+): RuleCheck {
+  return nameCheck(field, { [field]: documentName(fields) }, ctx);
+}
+
+/** "SBIN0001234:00123456789" -> "123456789": the account alone, without leading zeros. */
+function accountDigits(value: unknown): string | null {
+  const digits = asciiDigits(text(value) ?? '')
+    .split(':')
+    .at(-1)!
+    .replace(/\D/g, '')
+    .replace(/^0+/, '');
+  return digits.length >= 4 ? digits : null;
+}
+
+/** Bank passbook: the student's own account, and the one they registered. */
+function passbook(
+  fields: Readonly<Record<string, unknown>>,
+  ctx: VerificationContext,
+): RuleCheck[] {
+  const checks = [holderCheck('account_holder_name', fields, ctx)];
+  const read = accountDigits(fields.bank_account);
+  const registered = accountDigits(ctx.bank_account);
+  if (read && registered) {
+    checks.push(
+      check(
+        'account_match',
+        'bank_account',
+        false,
+        read === registered ? 'PASS' : 'FAIL',
+        `****${read.slice(-4)}`,
+        null,
+      ),
+    );
+  }
+  return checks;
+}
+
+/** Fee receipt: the student's, paid for this academic year (January before it to September after). */
+function feeReceipt(
+  fields: Readonly<Record<string, unknown>>,
+  ctx: VerificationContext,
+): RuleCheck[] {
+  const checks = [holderCheck('student_name', fields, ctx)];
+  const paid = parseDate(fields.payment_date);
+  if (paid) {
+    const start = academicYearStart(ctx.academic_year) ?? currentAcademicStart(ctx.now);
+    const inYear =
+      paid >= new Date(Date.UTC(start, 0, 1)) && paid < new Date(Date.UTC(start + 1, 9, 1));
+    const reason = paid > ctx.now ? 'future_date' : inYear ? null : 'other_year';
+    checks.push({
+      ...check(
+        'fee_paid_for_year',
+        'payment_date',
+        false,
+        reason ? 'FAIL' : 'PASS',
+        isoDate(paid),
+        `${start}-${String((start + 1) % 100).padStart(2, '0')}`,
+      ),
+      ...(reason ? { reason } : {}),
+    });
+  }
+  return checks;
+}
+
+/** Disability certificate: the student's, with the percentage on record. */
+function disability(
+  fields: Readonly<Record<string, unknown>>,
+  ctx: VerificationContext,
+): RuleCheck[] {
+  const checks = [holderCheck('applicant_name', fields, ctx)];
+  const read = parseNumber(fields.disability_percentage);
+  const recorded = ctx.disability_percentage ?? null;
+  if (read !== null && recorded !== null) {
+    const ok = Math.abs(read - recorded) <= DISABILITY_TOLERANCE;
+    checks.push(
+      check(
+        'disability_match',
+        'disability_percentage',
+        false,
+        ok ? 'PASS' : 'FAIL',
+        read,
+        recorded,
+      ),
+    );
+  }
+  return checks;
+}
+
+/** Types whose rules cover only part of the document (Verification.partial). */
+const PARTIAL: ReadonlySet<CanonicalDocumentType> = new Set([
+  'BANK_PASSBOOK',
+  'FEE_RECEIPT',
+  'DISABILITY_CERT',
+  'OFFER_LETTER',
+]);
+
 const RULES: Partial<
   Record<
     CanonicalDocumentType,
@@ -664,6 +836,10 @@ const RULES: Partial<
   DOMICILE_CERTIFICATE: domicile,
   NET_SCORECARD: netScorecard,
   RESEARCH_PROGRESS_REPORT: progressReport,
+  BANK_PASSBOOK: passbook,
+  FEE_RECEIPT: feeReceipt,
+  DISABILITY_CERT: disability,
+  OFFER_LETTER: (f, c) => [holderCheck('candidate_name', f, c)],
 };
 
 /** Document types verified by rules (others keep the confidence-based review). */
@@ -686,7 +862,7 @@ export function verifyDocument(
     : checks.some((c) => c.mandatory && (c.status === 'NOT_READ' || c.status === 'UNAVAILABLE'))
       ? 'UNREAD'
       : 'VERIFIED';
-  return { document_type: type, result, checks };
+  return { document_type: type, result, checks, ...(PARTIAL.has(type) ? { partial: true } : {}) };
 }
 
 // ---------------------------------------------------------------- scheme limits

@@ -19,8 +19,10 @@ import {
 } from './review-routing';
 import { SystemTransactionRunner } from '../database/system-transaction.runner';
 import { compareDocumentNames, documentName, namesCheck } from './document-names';
+import { isRelativesName } from './document-descriptions';
 import { canonicalTypeForSlot, isOptionalSlot, slotForClassified } from './document-types';
 import { compareWithEligibility, EligibilityMismatch } from './eligibility-cross-check';
+import { compareNames } from './name-compare';
 
 /** Everything the worker needs; it runs as SYSTEM and cannot read RLS-protected rows. */
 export interface PipelineJob {
@@ -61,8 +63,8 @@ function jobApplicationRef(job: PipelineJob): ApplicationRef {
  * The background half of the upload pipeline. Reads use db.client, which
  * outside any request is the actorless base client: fine for the
  * unprotected tables read here (document_extractions, workflow_transitions,
- * rule_evaluations, applicants, scheme_versions); RLS-protected rows are
- * never read. ML calls happen outside any
+ * rule_evaluations, scheme_versions); an RLS-protected row is found only
+ * inside a SYSTEM transaction, and only the applicant's name is read so. ML calls happen outside any
  * transaction; each write happens in a short SYSTEM transaction
  * (SystemTransactionRunner). It never changes an application's stage: its
  * only write to applications is document_system_flag_application(), which
@@ -282,7 +284,7 @@ export class DocumentPipelineProcessor {
     const confidence = { ...result.confidence };
     delete checks.names_match;
     delete confidence.names_match;
-    const names = await this.compareNames(job.applicantId, inputs);
+    const names = await this.compareNames(job, inputs);
     if (names) {
       const { value, confidence: certainty } = namesCheck(names);
       checks.names_match = value;
@@ -322,20 +324,28 @@ export class DocumentPipelineProcessor {
   }
 
   private async compareNames(
-    applicantId: string,
+    job: PipelineJob,
     documents: Array<{ document_slot: string } & Record<string, unknown>>,
   ) {
-    const applicant = await this.db.client.applicant.findUnique({
-      where: { id: applicantId },
-      select: { first_name: true, last_name: true },
-    });
+    // applicants is RLS-protected: only the SYSTEM actor may read it here.
+    // Outside of it the row is simply not found, and every name would be
+    // compared with an empty one.
+    const applicant = await this.system.run(job.requestId, () =>
+      this.db.client.applicant.findUnique({
+        where: { id: job.applicantId },
+        select: { first_name: true, last_name: true },
+      }),
+    );
+    const applicantName = [applicant?.first_name, applicant?.last_name].filter(Boolean).join(' ');
     const named = documents.flatMap((d) => {
       const name = documentName(d);
-      return name ? [{ slot: d.document_slot, name }] : [];
+      // An income certificate in a parent's name does not contradict the
+      // others; its own name check already sends it to an officer.
+      return name &&
+        !isRelativesName(canonicalTypeForSlot(d.document_slot), compareNames(name, applicantName))
+        ? [{ slot: d.document_slot, name }]
+        : [];
     });
-    return compareDocumentNames(
-      named,
-      [applicant?.first_name, applicant?.last_name].filter(Boolean).join(' '),
-    );
+    return compareDocumentNames(named, applicantName);
   }
 }

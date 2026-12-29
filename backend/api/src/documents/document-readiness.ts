@@ -223,8 +223,29 @@ export function slotResult(
       : { outcome: 'VERIFIED', reasons: [] };
   }
   // OCR extracts; the document type's rules decide.
-  if (verification) return fromVerification(ext, verification);
+  if (verification && !verification.partial) return fromVerification(ext, verification);
+  const byConfidence = fromConfidence(slot, ext);
+  if (!verification) return byConfidence;
+  // Rules for part of the document: a failure is added to what is doubtful already.
+  const { checks } = verification;
+  if (verification.result !== 'FLAGGED' || ext.review_status === 'OFFICER_CONFIRMED') {
+    return { ...byConfidence, checks };
+  }
+  const flagged = fromVerification(ext, verification);
+  return {
+    ...flagged,
+    reasons: [...flagged.reasons, ...byConfidence.reasons],
+    review_fields: [
+      ...new Set([...(flagged.review_fields ?? []), ...(byConfidence.review_fields ?? [])]),
+    ].sort(),
+  };
+}
 
+/** Document types without (complete) rules: how surely each field was read decides. */
+function fromConfidence(
+  slot: string,
+  ext: NonNullable<DocumentViewLike['extraction']>,
+): SlotResult {
   const read = ext.fields.filter((f) => isRead(f.value));
   if (ext.fields.length > 0 && read.length === 0) {
     return {
@@ -308,6 +329,8 @@ export function readiness(
   latestProcessedAt: Readonly<Record<string, string | null>>,
   consistency: { status: string | null; checked_at: Date | null },
   now: Date,
+  /** A check across documents failed (document-cross-checks.ts): an officer looks. */
+  crossCheckFailed = false,
 ): Readiness {
   const required = checklist.filter((s) => !isOptionalSlot(s));
   const pending = checklist.filter((s) => {
@@ -348,6 +371,11 @@ export function readiness(
     consistency: consistency.status,
     consistency_pending: consistencyPending,
     ready,
-    verified: ready && attention.length === 0 && officerReview.length === 0 && !disagree,
+    verified:
+      ready &&
+      attention.length === 0 &&
+      officerReview.length === 0 &&
+      !disagree &&
+      !crossCheckFailed,
   };
 }

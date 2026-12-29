@@ -1652,3 +1652,16 @@ After an upload the portal can ask for a clearer copy and say why (blurred, dark
 - **Blur is not measured on real phone photos.** The samples are mostly scans and only 1 of the 243 was found blurred. How often real blurred photos are caught is unknown.
 - **Automatic refusals name the rule.** `GET /applications/:id/deficiencies` returns `gate_refusal`. The student sees their own value; officers see only the rule and its limit.
 - **Income and category cannot be corrected in the portal.** The student is told to contact the institute's helpdesk.
+
+### M88 - What the checks between documents can and cannot see (2026-12-29)
+
+Each document type now has a description (`documents/document-descriptions.ts`) and more rules (`document-verification.ts`, `document-cross-checks.ts`). A failed check sends the document or the application to an officer. It never rejects or holds anything.
+
+- **New checks on one document.** Marks against the percentage, year of passing against the scholarship year, the passbook against the student's name and registered account, the fee receipt's date, and the disability percentage on record. Passbooks, fee receipts, disability certificates and offer letters keep their confidence review as well.
+- **New checks across documents.** Years between the 10th class and the later examination, one marksheet in two rows, and the age at the 10th class. Only NFST and NOS ask for both marksheets, so only they get the comparison.
+- **An income certificate in a relative's name** still goes to an officer, but no longer counts as documents that disagree.
+- **Not read, so not compared.** The ml service reads no date of birth and no parent's name from any document, and no institution or course from a fee receipt or marksheet.
+- **The marks check rarely has two values to compare.** The ml service often computes the percentage from the marks. On the 36 sample marksheets where marks were read, nothing was flagged; those samples were used to tune the reader, so this says nothing about new documents.
+- **Some limits are our choice**, not from a guideline: 13 years at the 10th class, 2 years to the 12th and 5 to a degree, 1 percentage point on marks, and January to the following September for fees.
+- **RESOLVED: names were compared with an empty name.** Since the check of 2026-12-29 (names between documents), the background step could not read the applicant's name: `applicants` is protected by row-level security. It now reads the name as the SYSTEM actor, which an existing policy allows.
+- **OPEN: the eligibility cross-check has the same fault.** `compareWithEligibility`, when called by the background step, cannot read the applicant row, so it skips recorded fields (category, income, domicile) on documents uploaded after the gate has run. The check run right after the gate is not affected.

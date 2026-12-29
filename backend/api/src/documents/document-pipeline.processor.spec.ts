@@ -275,8 +275,13 @@ describe('DocumentPipelineProcessor document consistency', () => {
   };
 
   /** Every slot already read; the ml service answers with `ml`. */
-  async function run(names: Array<string | null>, ml: { value: object; confidence: object }) {
-    const slots = POST_MATRIC.config.required_documents;
+  async function run(
+    names: Array<string | null>,
+    ml: { value: object; confidence: object },
+    first = 'Income',
+  ) {
+    let asSystem = false;
+    const slots = [first, ...POST_MATRIC.config.required_documents.slice(1)];
     const client = {
       documentExtraction: {
         findFirst: jest.fn().mockResolvedValue({ id: 'e1' }),
@@ -293,11 +298,24 @@ describe('DocumentPipelineProcessor document consistency', () => {
           ),
         ),
       },
-      schemeVersion: { findUnique: jest.fn().mockResolvedValue(POST_MATRIC) },
+      schemeVersion: {
+        findUnique: jest.fn().mockResolvedValue({ config: { required_documents: slots } }),
+      },
+      // As row-level security answers: no row unless read as SYSTEM.
       applicant: {
-        findUnique: jest.fn().mockResolvedValue({ first_name: 'Asha Rajesh', last_name: 'Verma' }),
+        findUnique: jest.fn(() =>
+          Promise.resolve(asSystem ? { first_name: 'Asha Rajesh', last_name: 'Verma' } : null),
+        ),
       },
       $queryRaw: jest.fn().mockResolvedValue([{ updated: true }]),
+    };
+    const system = async (_requestId: string, fn: () => Promise<unknown>) => {
+      asSystem = true;
+      try {
+        return await fn();
+      } finally {
+        asSystem = false;
+      }
     };
     const events = { record: jest.fn() };
     const processor = new DocumentPipelineProcessor(
@@ -307,7 +325,7 @@ describe('DocumentPipelineProcessor document consistency', () => {
         engineLabel: 'ML_SERVICE',
         checkConsistency: jest.fn().mockResolvedValue({ ...ml, details: {} }),
       } as never,
-      { run: jest.fn((_requestId: string, fn: () => unknown) => fn()) } as never,
+      { run: jest.fn(system) } as never,
       { documents: { consistencyMinConfidence: 0.8 } } as never,
       events as never,
       { info: jest.fn() } as never,
@@ -345,6 +363,20 @@ describe('DocumentPipelineProcessor document consistency', () => {
       names_to_compare: ['Income'],
     });
     expect(JSON.stringify([r?.details, r?.event])).not.toContain('Verma');
+  });
+
+  it('an income certificate in a parent’s name does not contradict the other documents', async () => {
+    const names = ['Rajesh Verma', 'Asha Verma', 'Asha Rajesh Verma'];
+    const r = await run(names, { value: {}, confidence: {} }, 'Family Income Certificate');
+    expect(r?.status).toBe('CONSISTENT');
+    expect(r?.details.names_to_compare).toEqual([]);
+    // Someone outside the family is still a conflict.
+    const other = await run(
+      ['Sunita Munda', ...names.slice(1)],
+      { value: {}, confidence: {} },
+      'Family Income Certificate',
+    );
+    expect(other?.details.names_to_compare).toEqual(['Family Income Certificate']);
   });
 
   it('an own name given only as an initial is uncertain', async () => {
