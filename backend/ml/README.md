@@ -21,7 +21,7 @@ Cheaply evaluates whether an uploaded document image is usable before proceeding
 - **Resolution:** Checks pixel dimensions against minimum bounds (`MIN_WIDTH` x `MIN_HEIGHT`, default `400x400`).
 - **Glare / Overexposure:** Histogram analysis of saturated white regions (`GLARE_RATIO_THRESHOLD`, default `0.05`).
 - **Underexposure:** Luminance analysis detecting darkened/underexposed captures.
-- **Crop / Completeness:** Margin and border energy heuristics detecting cut-off document edges.
+- **Crop / Completeness:** Margin and border energy heuristics detecting cut-off document edges. `details.cut_sides` names the edges (`top`, `bottom`, `left`, `right`).
 
 ### Request
 ```http

@@ -397,7 +397,7 @@ export class DeficienciesService {
   }
 
   /** Deficiencies (with items) the caller may see; 404 outside scope (RLS). */
-  async list(applicationId: string) {
+  async list(actor: Actor, applicationId: string) {
     const app = await this.loadApp(applicationId);
     const now = new Date();
     const rows = await this.db.client.deficiency.findMany({
@@ -417,6 +417,8 @@ export class DeficienciesService {
       application_id: app.id,
       application_no: app.application_no,
       current_stage: app.current_stage,
+      /** Set when the automatic check, not an officer, returned the application. */
+      gate_refusal: await this.workflow.gateRefusal(app, actor.role === AppRole.APPLICANT),
       deficiencies: rows.map((d) => ({
         id: d.id,
         itemised: d.code === ITEMISED_DEFICIENCY.code,

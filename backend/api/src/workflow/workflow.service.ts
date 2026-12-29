@@ -9,6 +9,7 @@ import { applicationRef, DOMAIN_EVENTS, eventActor } from '../events/domain-even
 import { DomainEvents } from '../events/domain-events.service';
 import { Outcome } from '../schemes/eligibility-engine';
 import { EligibilityService, StorageReport } from '../schemes/eligibility.service';
+import { GateRefusal, refusedRules } from './gate-refusal';
 import { decideTransition, statesActionableBy, TransitionDecision, WorkflowError } from './engine';
 import { SystemActor } from './system-actor';
 import {
@@ -278,6 +279,50 @@ export class WorkflowService {
     });
   }
 
+  /** The answers given on the application form: kept on its frozen draft (owner-only by RLS). */
+  private async formAnswers(applicationId: string): Promise<unknown> {
+    const draft = await this.db.client.applicationDraft.findFirst({
+      where: { submitted_application_id: applicationId },
+      select: { declared: true },
+    });
+    return draft?.declared;
+  }
+
+  /**
+   * The rules the automatic gate returned this application for; null unless it
+   * is the gate (not an officer) that it is waiting on. The applicant also sees
+   * their own value and whether their details would pass now. The caller must
+   * already have loaded the application (RLS): this reads by its id.
+   */
+  async gateRefusal(
+    app: { id: string; current_stage: string },
+    forApplicant: boolean,
+  ): Promise<GateRefusal | null> {
+    if (app.current_stage !== 'DEFECTIVE') return null;
+    const client = this.db.client;
+    const last = await client.workflowTransition.findFirst({
+      where: { application_id: app.id, to_stage: 'DEFECTIVE' },
+      orderBy: { created_at: 'desc' },
+      select: { trigger_action: true, metadata: true, created_at: true },
+    });
+    const runId = (last?.metadata as { evaluation_run_id?: unknown } | null)?.evaluation_run_id;
+    if (last?.trigger_action !== T.INELIGIBLE || typeof runId !== 'string') return null;
+    const stored = await client.ruleEvaluation.findMany({
+      where: { application_id: app.id, evaluation_run_id: runId, verdict: 'FAIL' },
+      orderBy: { rule_id: 'asc' },
+      select: { rule_id: true, message_key: true, trace: true },
+    });
+    const today = forApplicant
+      ? (
+          await this.eligibility.prepareApplicationEvaluation(
+            app.id,
+            (await this.formAnswers(app.id)) ?? {},
+          )
+        ).evaluation.rules
+      : null;
+    return { returned_at: last.created_at.toISOString(), rules: refusedRules(stored, today) };
+  }
+
   /** A human action (verify / reject / mark_defective / resubmit / withdraw) on one application. */
   async act(
     actor: Actor,
@@ -415,7 +460,12 @@ export class WorkflowService {
     });
 
     // Re-entering SUBMITTED re-runs the automatic eligibility gate.
-    const gate = await this.runAutomatic(app.id, input.declared);
+    // With the answers given on the form unless new ones came with the request:
+    // without them, a rule the application failed would only look undecided.
+    const gate = await this.runAutomatic(
+      app.id,
+      input.declared ?? (applicant ? await this.formAnswers(app.id) : undefined),
+    );
     const now = new Date();
     const fresh = await this.load(app.id);
     return {

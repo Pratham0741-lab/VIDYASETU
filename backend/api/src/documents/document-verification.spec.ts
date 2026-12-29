@@ -533,3 +533,83 @@ describe('the verdict decides the checklist row', () => {
     ).toBe('RECEIVED_MANUAL');
   });
 });
+
+describe('a date outside its window says which way', () => {
+  const dateCheck = (issued_date: string) =>
+    verifyDocument(
+      'INCOME_CERTIFICATE',
+      { family_income_annual: 1, issued_date },
+      ctx,
+    )!.checks.find((c) => c.rule === 'income_validity')!;
+  const months = (n: number) => {
+    const d = new Date(ctx.now.getTime());
+    d.setUTCMonth(d.getUTCMonth() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  it('too old, in the future, or fine', () => {
+    expect(dateCheck(months(-14))).toMatchObject({ status: 'FAIL', reason: 'too_old' });
+    expect(dateCheck(months(2))).toMatchObject({ status: 'FAIL', reason: 'future_date' });
+    expect(dateCheck(months(-3))).toMatchObject({ status: 'PASS' });
+    expect(dateCheck(months(-3)).reason).toBeUndefined();
+  });
+  it('the same for a bonafide certificate', () => {
+    const bonafide = verifyDocument('BONAFIDE', { issued_date: months(-14) }, ctx)!;
+    expect(bonafide.checks.find((c) => c.rule === 'bonafide_recent')).toMatchObject({
+      reason: 'too_old',
+    });
+  });
+});
+
+describe('every reason is given, not only the first kind', () => {
+  const row = (fields: Record<string, unknown>, over: Partial<VerificationContext> = {}) =>
+    slotResult(
+      'Family Income Certificate',
+      {
+        state: 'NEEDS_REVIEW',
+        quality: { issues: [] },
+        extraction: {
+          status: 'COMPLETED',
+          classification: { type: 'INCOME_CERTIFICATE', confidence: 0.99, matches_slot: true },
+          review_status: 'NEEDS_REVIEW',
+          review_threshold: 0.85,
+          fields: Object.entries(fields).map(([name, value]) => ({ name, value, review: null })),
+          eligibility_mismatches: null,
+          processed_at: '2026-09-30T10:00:00.000Z',
+        },
+      },
+      false,
+      verifyDocument('INCOME_CERTIFICATE', fields, { ...ctx, ...over }),
+    );
+  it('a failed rule does not hide a value that could not be read', () => {
+    const r = row({ family_income_annual: null, applicant_name: 'Someone Else' });
+    expect(r.outcome).toBe('RECEIVED_FLAGGED');
+    expect(r.reasons.map((x) => x.code)).toEqual(['rule_failed', 'missing_fields']);
+    expect(r.review_fields).toEqual(['applicant_name', 'family_income_annual']);
+    expect(r.flags).toEqual(['name_match']);
+  });
+  it('a value that was read is not called unread when the application has nothing to compare', () => {
+    const r = slotResult(
+      'ST certificate',
+      {
+        state: 'NEEDS_REVIEW',
+        quality: { issues: [] },
+        extraction: {
+          status: 'COMPLETED',
+          classification: { type: 'CASTE_CERTIFICATE', confidence: 0.99, matches_slot: true },
+          review_status: 'NEEDS_REVIEW',
+          review_threshold: 0.85,
+          fields: [{ name: 'category', value: 'ST', review: null }],
+          eligibility_mismatches: null,
+          processed_at: '2026-09-30T10:00:00.000Z',
+        },
+      },
+      false,
+      verifyDocument('CASTE_CERTIFICATE', { category: 'ST' }, { ...ctx, category: null }),
+    );
+    expect(r).toMatchObject({
+      outcome: 'RECEIVED_REVIEW',
+      reasons: [{ code: 'not_on_application', fields: ['category'] }],
+      review_fields: ['category'],
+    });
+  });
+});

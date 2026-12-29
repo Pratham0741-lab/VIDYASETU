@@ -54,6 +54,8 @@ export type AttentionReason =
   | { code: 'not_read' }
   | { code: 'visual_check' }
   | { code: 'missing_fields'; fields: string[] }
+  /** Read, but the application has no value to compare it with. */
+  | { code: 'not_on_application'; fields: string[] }
   | { code: 'wrong_type'; detected: string | null }
   | { code: 'type_uncertain' }
   | { code: 'manual_check' }
@@ -65,7 +67,7 @@ export type AttentionReason =
       field: string;
       extracted: string | number | null;
       expected: string | number | null;
-      /** name_match only: which difference was found. */
+      /** name_match and the validity rules: which difference was found. */
       reason?: RuleCheck['reason'];
     };
 
@@ -108,32 +110,44 @@ function fromVerification(
   if (ext.review_status === 'OFFICER_CONFIRMED' || verification.result === 'VERIFIED') {
     return { outcome: 'VERIFIED', reasons: [], checks };
   }
+  const mandatory = (status: RuleCheck['status']) =>
+    [
+      ...new Set(checks.filter((c) => c.mandatory && c.status === status).map((c) => c.field)),
+    ].sort();
+  const unread = mandatory('NOT_READ');
+  const uncompared = mandatory('UNAVAILABLE');
+  const unsettled: AttentionReason[] = [
+    ...(unread.length > 0 ? [{ code: 'missing_fields' as const, fields: unread }] : []),
+    ...(uncompared.length > 0 ? [{ code: 'not_on_application' as const, fields: uncompared }] : []),
+  ];
   if (verification.result === 'FLAGGED') {
     const failed = checks.filter((c) => c.status === 'FAIL');
     return {
       outcome: 'RECEIVED_FLAGGED',
-      reasons: failed.map((c) => ({
-        code: 'rule_failed' as const,
-        rule: c.rule,
-        field: c.field,
-        extracted: c.extracted,
-        expected: c.expected,
-        ...(c.reason ? { reason: c.reason } : {}),
-      })),
-      review_fields: [...new Set(failed.map((c) => c.field))].sort(),
+      // A failed rule does not hide what could not be checked at all.
+      reasons: [
+        ...failed.map((c) => ({
+          code: 'rule_failed' as const,
+          rule: c.rule,
+          field: c.field,
+          extracted: c.extracted,
+          expected: c.expected,
+          ...(c.reason ? { reason: c.reason } : {}),
+        })),
+        ...unsettled,
+      ],
+      review_fields: [...new Set([...failed.map((c) => c.field), ...unread, ...uncompared])].sort(),
       checks,
       flags: failed.map((c) => c.rule),
     };
   }
-  const unread = checks.filter(
-    (c) => c.mandatory && (c.status === 'NOT_READ' || c.status === 'UNAVAILABLE'),
-  );
   const nothingRead = ext.fields.length > 0 && ext.fields.every((f) => !isRead(f.value));
-  const fields = [...new Set(unread.map((c) => c.field))].sort();
   return {
     outcome: nothingRead ? 'RECEIVED_MANUAL' : 'RECEIVED_REVIEW',
-    reasons: nothingRead ? [{ code: 'not_read' }] : [{ code: 'missing_fields', fields }],
-    review_fields: nothingRead ? ext.fields.map((f) => f.name) : fields,
+    reasons: nothingRead ? [{ code: 'not_read' }] : unsettled,
+    review_fields: nothingRead
+      ? ext.fields.map((f) => f.name)
+      : [...new Set([...unread, ...uncompared])].sort(),
     checks,
   };
 }

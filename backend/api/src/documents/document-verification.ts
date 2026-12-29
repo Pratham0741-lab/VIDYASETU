@@ -19,6 +19,9 @@ import { compareNames, type NameReason } from './name-compare';
 
 export type CheckStatus = 'PASS' | 'FAIL' | 'NOT_READ' | 'UNAVAILABLE' | 'SKIPPED';
 
+/** Date rules: why the date fails, so that nobody is told a future date is too old. */
+export type DateReason = 'too_old' | 'future_date';
+
 export interface RuleCheck {
   /** Rule code; the portals word it (doc.check.<rule>.<status>). */
   rule: string;
@@ -31,8 +34,8 @@ export interface RuleCheck {
   extracted: string | number | null;
   /** What it was compared with (application value or scheme limit). */
   expected: string | number | null;
-  /** name_match: why it passed or failed; the portals word it. */
-  reason?: NameReason;
+  /** name_match and the validity rules: why it passed or failed; the portals word it. */
+  reason?: NameReason | DateReason;
 }
 
 /** VERIFIED: every mandatory rule passed. FLAGGED: a rule failed on a clear value. UNREAD: a mandatory value is missing. */
@@ -313,6 +316,21 @@ function nameCheck(
   };
 }
 
+/** A date that must lie within the last `months`; a failure says which way it is out. */
+function recentDate(
+  rule: string,
+  issued: Date,
+  months: number,
+  ctx: VerificationContext,
+): RuleCheck {
+  const reason: DateReason | null =
+    issued > ctx.now ? 'future_date' : issued < monthsBefore(ctx.now, months) ? 'too_old' : null;
+  return {
+    ...check(rule, 'issued_date', false, reason ? 'FAIL' : 'PASS', isoDate(issued), months),
+    ...(reason ? { reason } : {}),
+  };
+}
+
 /** Certificate number: optional, recorded for the officer, never decides. */
 function certificateNumber(field: string, fields: Readonly<Record<string, unknown>>): RuleCheck {
   const read = text(fields[field]);
@@ -378,18 +396,7 @@ function income(fields: Readonly<Record<string, unknown>>, ctx: VerificationCont
       ),
     );
   } else {
-    const from = monthsBefore(ctx.now, ctx.income_validity_months);
-    const ok = issued >= from && issued <= ctx.now;
-    checks.push(
-      check(
-        'income_validity',
-        'issued_date',
-        false,
-        ok ? 'PASS' : 'FAIL',
-        isoDate(issued),
-        ctx.income_validity_months,
-      ),
-    );
+    checks.push(recentDate('income_validity', issued, ctx.income_validity_months, ctx));
   }
   checks.push(nameCheck('applicant_name', fields, ctx));
   checks.push(certificateNumber('certificate_number', fields));
@@ -552,17 +559,7 @@ function bonafide(
       ),
     );
   } else {
-    const ok = issued >= monthsBefore(ctx.now, BONAFIDE_VALIDITY_MONTHS) && issued <= ctx.now;
-    checks.push(
-      check(
-        'bonafide_recent',
-        'issued_date',
-        false,
-        ok ? 'PASS' : 'FAIL',
-        isoDate(issued),
-        BONAFIDE_VALIDITY_MONTHS,
-      ),
-    );
+    checks.push(recentDate('bonafide_recent', issued, BONAFIDE_VALIDITY_MONTHS, ctx));
   }
   return checks;
 }

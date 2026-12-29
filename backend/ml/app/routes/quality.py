@@ -29,6 +29,10 @@ class QualityDetails(BaseModel):
     blur_score: float = Field(..., description="Laplacian variance blur measure")
     resolution: List[int] = Field(..., description="[width, height] dimensions in pixels")
     glare_ratio: float = Field(..., description="Proportion of saturated white pixels")
+    cut_sides: List[str] = Field(
+        default_factory=list,
+        description="Edges that printed content runs over ('top', 'bottom', 'left', 'right'): names the side in 'cut_off_edge'",
+    )
     pdf: Optional[dict] = Field(
         default=None,
         description="Phase 13E, PDFs only: {page_count, page_used, page_size_pt, dpi} - only page 1 is read",
