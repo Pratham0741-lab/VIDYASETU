@@ -236,17 +236,29 @@ export function runConsistencyCheck(
   );
 }
 
-/** Consistency evidence from applications.document_consistency_details (mock / ml shape). */
+/**
+ * Consistency evidence from applications.document_consistency_details. A check
+ * below the minimum confidence it was judged with is unknown (null), not
+ * failed: the student is not told that documents differ on a guess.
+ */
 export function consistencyEvidence(
   details: Prisma.JsonValue | null,
   checkedAt: Date | null,
 ): ConsistencyEvidence {
-  const checks = (details as { checks?: Record<string, unknown> } | null)?.checks ?? {};
-  const bool = (v: unknown) => (typeof v === 'boolean' ? v : null);
+  const stored = details as {
+    checks?: Record<string, unknown>;
+    confidence?: Record<string, number>;
+    min_confidence?: number;
+  } | null;
+  const verdict = (key: string): boolean | null => {
+    const v = stored?.checks?.[key];
+    const sure = (stored?.confidence?.[key] ?? 1) >= (stored?.min_confidence ?? 0);
+    return typeof v === 'boolean' && sure ? v : null;
+  };
   return {
     checked_at: checkedAt,
-    names_match: bool(checks.names_match),
-    dob_match: bool(checks.dob_match),
+    names_match: verdict('names_match'),
+    dob_match: verdict('dob_match'),
   };
 }
 

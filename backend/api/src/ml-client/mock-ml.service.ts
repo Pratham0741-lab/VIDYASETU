@@ -36,6 +36,9 @@ import type {
  *   one name an initialled/partial form of another -> UNCERTAIN (confidence 0.5)
  *   otherwise different names                      -> names_match false (0.95)
  *
+ * The document pipeline no longer uses names_match, from here or from the real
+ * service: it compares the names itself (documents/document-names.ts).
+ *
  * Only ml-client.module.ts may reference this class (provider factory).
  * getHealth() is inherited unchanged, so health checks still hit the real
  * ml service.

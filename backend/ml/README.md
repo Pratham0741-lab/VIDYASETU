@@ -372,6 +372,8 @@ curl -X POST http://127.0.0.1:8000/extract \
 
 Evaluates whether two or more documents submitted as part of the same scholarship application belong to the same applicant (name matching, date-of-birth matching).
 
+> The api uses this endpoint for dates of birth only. It compares the names itself (`api/src/documents/document-names.ts`), with the same rules it uses for each document, so `names_match` below is not used by the portal.
+
 ### Approach & Architecture
 - **Multi-Factor Indian Name Matching:**
   - **Spacing / Compounding:** Handles common name concatenations (e.g., `"Ram Kumar"` $\leftrightarrow$ `"Ramkumar"` $\to 0.95$).

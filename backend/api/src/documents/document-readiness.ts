@@ -284,7 +284,7 @@ export interface Readiness {
 
 /**
  * The application-level summary. The pipeline runs the cross-document check
- * once every checklist slot has a completed extraction; if that is the case,
+ * once every required slot has a completed extraction; if that is the case,
  * readiness waits for its result (bounded by CONSISTENCY_WAIT_MS, so a failed
  * check never holds an application forever).
  */
@@ -312,9 +312,12 @@ export function readiness(
     if (results[s]?.flags?.length) flags[s] = results[s].flags!;
   }
 
-  const processed = checklist.map((s) => latestProcessedAt[s] ?? null);
+  // As the pipeline counts: an optional document only once it is read.
+  const processed = checklist
+    .filter((s) => required.includes(s) || latestProcessedAt[s])
+    .map((s) => latestProcessedAt[s] ?? null);
   let consistencyPending = false;
-  if (processed.every((p) => p !== null)) {
+  if (processed.length > 0 && processed.every((p) => p !== null)) {
     const last = Math.max(...processed.map((p) => Date.parse(p)));
     const checked = consistency.checked_at?.getTime() ?? 0;
     consistencyPending = checked < last && now.getTime() - last < CONSISTENCY_WAIT_MS;

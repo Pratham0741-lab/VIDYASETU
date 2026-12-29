@@ -111,6 +111,22 @@ describe('deficiency checks (Phase 13C)', () => {
     );
   });
 
+  it('a comparison below the minimum confidence is for the officer, not a failed item', () => {
+    const c = consistencyEvidence(
+      {
+        checks: { names_match: false, dob_match: false },
+        confidence: { names_match: 0.5, dob_match: 0.95 },
+        min_confidence: 0.8,
+      },
+      NOW,
+    );
+    expect(runConsistencyCheck('NAME_CONSISTENCY', c, null)).toMatchObject({
+      outcome: 'PENDING',
+      note: 'consistency_uncertain',
+    });
+    expect(failedChecks([], c, policy).map((x) => x.check)).toEqual(['DOB_CONSISTENCY']);
+  });
+
   it('failedChecks: one item per failing slot plus failing consistency checks', () => {
     const r = failedChecks(
       [

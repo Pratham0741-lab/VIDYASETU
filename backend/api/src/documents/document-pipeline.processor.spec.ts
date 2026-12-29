@@ -266,3 +266,109 @@ describe('ML_MODE=real: document types the ml service does not know', () => {
     );
   });
 });
+
+describe('DocumentPipelineProcessor document consistency', () => {
+  const POST_MATRIC = {
+    config: {
+      required_documents: ['Income', 'Marks', 'Caste', 'Disability certificate (if applicable)'],
+    },
+  };
+
+  /** Every slot already read; the ml service answers with `ml`. */
+  async function run(names: Array<string | null>, ml: { value: object; confidence: object }) {
+    const slots = POST_MATRIC.config.required_documents;
+    const client = {
+      documentExtraction: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'e1' }),
+        findMany: jest.fn().mockResolvedValue(
+          slots.flatMap((document_slot, i) =>
+            names[i]
+              ? [
+                  {
+                    document_slot,
+                    extracted_data: { applicant_name: names[i], income: { redacted: true } },
+                  },
+                ]
+              : [],
+          ),
+        ),
+      },
+      schemeVersion: { findUnique: jest.fn().mockResolvedValue(POST_MATRIC) },
+      applicant: {
+        findUnique: jest.fn().mockResolvedValue({ first_name: 'Asha Rajesh', last_name: 'Verma' }),
+      },
+      $queryRaw: jest.fn().mockResolvedValue([{ updated: true }]),
+    };
+    const events = { record: jest.fn() };
+    const processor = new DocumentPipelineProcessor(
+      { client } as never,
+      {} as never,
+      {
+        engineLabel: 'ML_SERVICE',
+        checkConsistency: jest.fn().mockResolvedValue({ ...ml, details: {} }),
+      } as never,
+      { run: jest.fn((_requestId: string, fn: () => unknown) => fn()) } as never,
+      { documents: { consistencyMinConfidence: 0.8 } } as never,
+      events as never,
+      { info: jest.fn() } as never,
+    );
+    await processor.process(job, { attempt: 1, finalAttempt: true });
+    if (flagCalls(client).length === 0) return null;
+    const [, , status, details] = flagCalls(client)[0];
+    return {
+      status,
+      details: JSON.parse(details as string) as Record<string, unknown>,
+      event: (events.record.mock.calls as unknown[][])[0][1],
+    };
+  }
+
+  it('compares the names itself: Hindi and short forms agree, whatever the ml service says', async () => {
+    const r = await run(['आशा राजेश वर्मा', 'Asha Verma', 'VERMA ASHA'], {
+      value: { names_match: false, dob_match: true },
+      confidence: { names_match: 0.97, dob_match: 0.99 },
+    });
+    expect(r?.status).toBe('CONSISTENT');
+    expect(r?.details).toMatchObject({
+      checks: { names_match: true, dob_match: true },
+      names_to_compare: [],
+    });
+  });
+
+  it('names the document that belongs to someone else, by slot and never by name', async () => {
+    const r = await run(['Rajesh Verma', 'Asha Verma', 'Asha Rajesh Verma'], {
+      value: { names_match: true },
+      confidence: { names_match: 0.99 },
+    });
+    expect(r?.status).toBe('INCONSISTENT');
+    expect(r?.details).toMatchObject({
+      checks: { names_match: false },
+      names_to_compare: ['Income'],
+    });
+    expect(JSON.stringify([r?.details, r?.event])).not.toContain('Verma');
+  });
+
+  it('an own name given only as an initial is uncertain', async () => {
+    const r = await run(['A. R. Verma', 'Asha Verma', 'Asha Verma'], { value: {}, confidence: {} });
+    expect(r?.status).toBe('UNCERTAIN');
+    expect(r?.details.names_to_compare).toEqual(['Income']);
+  });
+
+  it('runs without an empty "(if applicable)" document, and with one that was uploaded', async () => {
+    const own = ['Asha Verma', 'Asha Verma', 'Asha Verma'];
+    const ml = { value: {}, confidence: {} };
+    expect((await run([...own, null], ml))?.details).toMatchObject({
+      checks: { names_match: true },
+      documents_compared: 3,
+    });
+    const uploaded = await run([...own, 'Sunita Munda'], ml);
+    expect(uploaded?.status).toBe('INCONSISTENT');
+    expect(uploaded?.details).toMatchObject({
+      names_to_compare: ['Disability certificate (if applicable)'],
+      documents_compared: 4,
+    });
+  });
+
+  it('still waits for a required document', async () => {
+    expect(await run(['Asha Verma', null, 'Asha Verma'], { value: {}, confidence: {} })).toBeNull();
+  });
+});

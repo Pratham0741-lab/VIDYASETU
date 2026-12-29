@@ -18,7 +18,8 @@ import {
   thresholdFor,
 } from './review-routing';
 import { SystemTransactionRunner } from '../database/system-transaction.runner';
-import { canonicalTypeForSlot, slotForClassified } from './document-types';
+import { compareDocumentNames, documentName, namesCheck } from './document-names';
+import { canonicalTypeForSlot, isOptionalSlot, slotForClassified } from './document-types';
 import { compareWithEligibility, EligibilityMismatch } from './eligibility-cross-check';
 
 /** Everything the worker needs; it runs as SYSTEM and cannot read RLS-protected rows. */
@@ -240,9 +241,12 @@ export class DocumentPipelineProcessor {
   }
 
   /**
-   * Once every checklist slot (Phase 3's derivation) has a completed
-   * extraction, ask for cross-document consistency and record the flag.
-   * Only non-sensitive extracted values are sent.
+   * Once every required checklist slot (Phase 3's derivation) has a completed
+   * extraction, check that the documents agree with each other and record the
+   * flag. The names are compared here, with the rules each document's own name
+   * check uses; the ml service compares the dates of birth (its names_match is
+   * not used). An "(if applicable)" document counts once it is read; its own
+   * job then runs the check again. Only non-sensitive extracted values are sent.
    */
   private async maybeCheckConsistency(job: PipelineJob): Promise<void> {
     const version = await this.db.client.schemeVersion.findUnique({
@@ -262,9 +266,10 @@ export class DocumentPipelineProcessor {
         latest.set(r.document_slot, r.extracted_data as Record<string, unknown>);
       }
     }
-    if (!checklist.every((slot) => latest.has(slot))) return;
+    if (!checklist.every((slot) => latest.has(slot) || isOptionalSlot(slot))) return;
 
-    const inputs = checklist.map((slot) => {
+    const read = checklist.filter((slot) => latest.has(slot));
+    const inputs = read.map((slot) => {
       const plain = Object.fromEntries(
         Object.entries(latest.get(slot)!).filter(
           ([, v]) => !(typeof v === 'object' && v !== null && 'redacted' in v),
@@ -273,14 +278,26 @@ export class DocumentPipelineProcessor {
       return { document_slot: slot, ...plain };
     });
     const result = await this.ml.checkConsistency(inputs);
+    const checks = { ...result.value };
+    const confidence = { ...result.confidence };
+    delete checks.names_match;
+    delete confidence.names_match;
+    const names = await this.compareNames(job.applicantId, inputs);
+    if (names) {
+      const { value, confidence: certainty } = namesCheck(names);
+      checks.names_match = value;
+      confidence.names_match = certainty;
+    }
     const status = consistencyStatus(
-      result.value,
-      result.confidence,
+      checks,
+      confidence,
       this.config.documents.consistencyMinConfidence,
     );
     const details = {
-      checks: result.value,
-      confidence: result.confidence,
+      checks,
+      confidence,
+      // Slots only: the names stay in the extractions.
+      names_to_compare: names?.slots ?? [],
       documents_compared: inputs.length,
       engine: this.ml.engineLabel,
       min_confidence: this.config.documents.consistencyMinConfidence,
@@ -296,11 +313,29 @@ export class DocumentPipelineProcessor {
       ...jobApplicationRef(job),
       current_stage: job.currentStage,
       status,
-      checks: result.value,
-      confidence: result.confidence,
+      checks,
+      confidence,
       documents_compared: inputs.length,
       ml_engine: this.ml.engineLabel,
       occurred_at: new Date().toISOString(),
     });
+  }
+
+  private async compareNames(
+    applicantId: string,
+    documents: Array<{ document_slot: string } & Record<string, unknown>>,
+  ) {
+    const applicant = await this.db.client.applicant.findUnique({
+      where: { id: applicantId },
+      select: { first_name: true, last_name: true },
+    });
+    const named = documents.flatMap((d) => {
+      const name = documentName(d);
+      return name ? [{ slot: d.document_slot, name }] : [];
+    });
+    return compareDocumentNames(
+      named,
+      [applicant?.first_name, applicant?.last_name].filter(Boolean).join(' '),
+    );
   }
 }

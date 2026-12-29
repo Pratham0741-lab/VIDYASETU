@@ -60,6 +60,23 @@ names. The `final` names have now been used once to score the rules. The rules
 were not changed to fit the misses: for example, "Sach1n" (a digit read inside
 the student's own name) still goes to an officer.
 
+### Documents compared with each other (`api/src/documents/document-names.ts`), 2026-12-29
+
+Each case as two documents, one carrying each name. The old check is
+`judge_name_pair` in `app/services/consistency_service.py`.
+
+| 200 name cases | old check | new check, `practice` (67) | new check, `final` (133) |
+|---|---|---|---|
+| different people called the same | 0 of 60 | 0 of 20 | 0 of 40 |
+| different people left as uncertain | 10 of 60 | 0 of 20 | 0 of 40 |
+| `unclear` called the same | 0 of 35 | 0 of 11 | 0 of 24 |
+| `same` called different | 25 of 58 | 0 of 19 | 0 of 39 |
+| `probably_same` called different | 15 of 47 | 0 of 17 | 1 of 30 |
+
+The practice cases were used while writing it; the `final` cases were scored
+once, after it was finished. One `unclear` case there is called different. Neither
+miss was tuned away.
+
 ### Language models, `practice` cases only, 2026-12-28
 
 Thinking mode off, one set of written instructions, made by the author of the

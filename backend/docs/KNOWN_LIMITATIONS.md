@@ -1634,3 +1634,11 @@ Numbers and method: `ml/README.md`, section 3.
 - **The photo situations were simulated from scans.** Real phone photographs have not been measured.
 - **Package versions float.** The image build does not use `ml/constraints.txt`, so a rebuild without cache brings newer packages than the last one. The rebuild of 2026-12-23 (RapidFuzz 4) passed the ML tests and the accuracy run.
 - **ACCEPTED.**
+
+### M86 - The check between documents waited for optional ones (RESOLVED 2026-12-29)
+
+The pipeline compared an application's documents with each other (names, dates of birth) only when every checklist row had a completed reading.
+
+- **"(if applicable)" rows counted too.** A student who left the disability certificate empty, as most do, was never checked. This affected POST_MATRIC, PRE_MATRIC, NFST and NOS.
+- **RESOLVED.** Empty optional rows are left out, in `document-pipeline.processor.ts` and in `readiness()`. An optional document that is uploaded counts once it is read, and the check runs again.
+- **Older applications are not checked afterwards.** They keep "Not checked yet" until one of their documents is uploaded again.
