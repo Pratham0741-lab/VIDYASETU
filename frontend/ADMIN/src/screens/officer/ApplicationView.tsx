@@ -358,7 +358,11 @@ function Eligibility({ app, docs }: { app: ApplicationDetail; docs: ApplicationD
   const i18n = useI18n();
   const { t, tk, formatDate } = i18n;
   const consistency = docs?.flags.document_consistency_status ?? null;
-  const checks = docs?.flags.document_consistency_details?.checks ?? {};
+  const details = docs?.flags.document_consistency_details;
+  const checks = details?.checks ?? {};
+  // Below the minimum confidence the check could not decide: neither a pass nor a fail.
+  const unsure = (k: string) => (details?.confidence?.[k] ?? 1) < (details?.min_confidence ?? 0);
+  const compare = (details?.names_to_compare ?? []).map((s) => tk(`slot.${s}`, s.replace(/_/g, " ")));
   return (
     <>
       <dl className="vs-kv">
@@ -385,7 +389,13 @@ function Eligibility({ app, docs }: { app: ApplicationDetail; docs: ApplicationD
         <ul className="o3-elig-list">
           {Object.entries(checks).map(([k, ok]) => (
             <li key={k}>
-              <StatusBadge tone={ok ? "green" : "red"} label={ok ? t("o.check.pass") : t("o.check.fail")} /> {tk(`o.consistencyCheck.${k}`, k.replace(/_/g, " "))}
+              {unsure(k) ? (
+                <StatusBadge tone="amber" label={t("o.check.review")} />
+              ) : (
+                <StatusBadge tone={ok ? "green" : "red"} label={ok ? t("o.check.pass") : t("o.check.fail")} />
+              )}{" "}
+              {tk(`o.consistencyCheck.${k}`, k.replace(/_/g, " "))}
+              {k === "names_match" && compare.length > 0 && <p className="o3-sub">{t("o.consistencyCheck.compare", { docs: compare.join("; ") })}</p>}
             </li>
           ))}
         </ul>

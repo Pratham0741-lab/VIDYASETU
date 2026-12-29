@@ -191,9 +191,10 @@ describe('readiness: may the application move on?', () => {
     'Disability certificate (if applicable)': null,
   };
   const noCheck = { status: null, checked_at: null };
+  const agreed = { status: 'CONSISTENT', checked_at: new Date('2026-09-30T10:00:05.000Z') };
 
   it('an optional slot may stay empty; a required one may not', () => {
-    const r = readiness(checklist, { 'Family Income Certificate': verified }, at, noCheck, now);
+    const r = readiness(checklist, { 'Family Income Certificate': verified }, at, agreed, now);
     expect(r).toMatchObject({
       required_slots: ['Family Income Certificate'],
       ready: true,
@@ -221,7 +222,7 @@ describe('readiness: may the application move on?', () => {
         },
       },
       at,
-      noCheck,
+      agreed,
       now,
     );
     expect(attention).toMatchObject({
@@ -246,7 +247,7 @@ describe('readiness: may the application move on?', () => {
         },
       },
       { ...at, 'Disability certificate (if applicable)': null },
-      noCheck,
+      agreed,
       now,
     );
     expect(r).toMatchObject({
@@ -260,6 +261,21 @@ describe('readiness: may the application move on?', () => {
       ready: true,
       verified: false,
     });
+  });
+
+  it('the cross-document check does not wait for an empty optional document, and runs again once one is read', () => {
+    const optional = 'Disability certificate (if applicable)';
+    const pending = (optionalReadAt: string | null, checkedAt: string | null) =>
+      readiness(
+        checklist,
+        { 'Family Income Certificate': verified },
+        { ...at, [optional]: optionalReadAt },
+        { status: checkedAt && 'CONSISTENT', checked_at: checkedAt ? new Date(checkedAt) : null },
+        now,
+      ).consistency_pending;
+    expect(pending(null, null)).toBe(true);
+    expect(pending(null, '2026-09-30T10:00:01.000Z')).toBe(false);
+    expect(pending('2026-09-30T10:00:02.000Z', '2026-09-30T10:00:01.000Z')).toBe(true);
   });
 
   it('waits (bounded) for the cross-document check once every slot has an extraction', () => {

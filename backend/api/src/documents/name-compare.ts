@@ -356,6 +356,14 @@ function compareWords(docWords: string[], appWords: string[]): NameComparison {
   return result('SAME', surnameFirst ? 'word_order' : 'exact');
 }
 
+/** Does the document's name hold a word the application's does not (a middle name, say)? */
+export function addsWords(document: string, application: string): boolean {
+  const app = words(application);
+  const doc = joinSplitWords(words(document), app);
+  const known = joinSplitWords(app, doc);
+  return doc.some((d) => known.every((a) => relation(a, d) === 'none'));
+}
+
 const RANK: Record<NameVerdict, number> = { SAME: 3, LIKELY: 2, UNCLEAR: 1, DIFFERENT: 0 };
 
 /** The name read from a document against the applicant's name on record. */
