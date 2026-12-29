@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import * as ep from "../../api/endpoints";
-import type { ActiveScheme, ApplicationDetail, ApplicationDocuments, DeficiencyList, DocumentView, FraudFlags, RuleCheck } from "../../api/responses";
+import type { ActiveScheme, ApplicationDetail, ApplicationDocuments, AttentionReason, DeficiencyList, DocumentView, FraudFlags, RuleCheck } from "../../api/responses";
 import type { OfficerItemDto } from "../../api/types";
 import { useAuth } from "../../auth/AuthProvider";
 import { can } from "../../auth/permissions";
@@ -148,6 +148,8 @@ export default function ApplicationView() {
         </Notice>
       )}
 
+      {docs && <WhatToLookAt docs={docs} stage={app.current_stage} />}
+
       <Accordion
         headingLevel={2}
         defaultOpen="summary"
@@ -213,6 +215,76 @@ export default function ApplicationView() {
       <ActionBar app={app} docs={docs} flags={flags} verifiable={verifiable} canRelease={can(me?.role, "fraud.act") && held} onDone={changed} />
     </div>
   );
+}
+
+/** Past the institute an officer has accepted the documents (backend OFFICER_ACCEPTED_STAGES). */
+const ACCEPTED_STAGES = ["DNO_VERIFIED", "SNO_VERIFIED", "MINISTRY_APPROVED", "DISBURSED"];
+
+/**
+ * Every problem the automatic checks found, gathered by document. Put
+ * together from the api's own reason codes, so it says neither more nor less
+ * than the checks below. Nothing found: nothing shown.
+ */
+function WhatToLookAt({ docs, stage }: { docs: ApplicationDocuments; stage: string }) {
+  const i18n = useI18n();
+  const { t, tk } = i18n;
+  const slotName = (s: string) => tk(`slot.${s}`, s.replace(/_/g, " "));
+  const groups = docs.slots.map((s) => ({ title: slotName(s.slot), lines: (s.reasons ?? []).map((r) => lookText(i18n, r)).filter(Boolean) }));
+  if (!ACCEPTED_STAGES.includes(stage)) {
+    const across = (docs.cross_checks ?? [])
+      .filter((c) => c.status === "FAIL")
+      .map((c) => {
+        const values = { a: String(c.values[0] ?? ""), b: String(c.values[1] ?? ""), docs: c.slots.map(slotName).join("; ") };
+        return tk(`o.look.${c.code}`, tk(`o.cross.${c.code}.detail`, "", values), values);
+      })
+      .filter(Boolean);
+    // Said once: a name that failed its own check is listed under its document.
+    const said = new Set(docs.slots.filter((s) => s.reasons?.some((r) => r.code === "rule_failed" && r.rule === "name_match")).map((s) => s.slot));
+    const names = (docs.flags.document_consistency_details?.names_to_compare ?? []).filter((s) => !said.has(s)).map(slotName);
+    if (names.length > 0) across.push(t("o.consistencyCheck.compare", { docs: names.join("; ") }));
+    groups.push({ title: t("o.look.across"), lines: across });
+  }
+  const found = groups.filter((g) => g.lines.length > 0);
+  if (found.length === 0) return null;
+  return (
+    <Notice tone="blue" title={t("o.look.title")}>
+      <ul className="o3-look">
+        {found.map((g) => (
+          <li key={g.title}>
+            <strong>{g.title}</strong>
+            <ul>
+              {g.lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      <p className="o3-sub">{t("o.look.note")}</p>
+    </Notice>
+  );
+}
+
+/** One problem in words; "" for a row an officer always checks by eye, which says so itself. */
+function lookText(i18n: ReturnType<typeof useI18n>, r: AttentionReason): string {
+  const { t, tk } = i18n;
+  switch (r.code) {
+    case "rule_failed":
+      return reasonText(i18n, { ...r, mandatory: true, status: "FAIL" }, "fail", true);
+    case "missing_fields":
+    case "low_confidence":
+    case "not_on_application":
+    case "profile_mismatch":
+      return t(`o.look.${r.code}`, { fields: [...new Set(r.fields.map((f) => tk(`docField.${f}`, f.replace(/_/g, " "))))].join(", ") });
+    case "wrong_type":
+      return r.detected ? t("o.look.wrong_type", { type: tk(`docType.${r.detected}`, r.detected.replace(/_/g, " ").toLowerCase()) }) : t("o.look.type_uncertain");
+    case "unreadable":
+    case "not_read":
+    case "type_uncertain":
+      return t(`o.look.${r.code}`);
+    default:
+      return "";
+  }
 }
 
 /** One rule the automatic check returned the application for, with the scheme's limit. */

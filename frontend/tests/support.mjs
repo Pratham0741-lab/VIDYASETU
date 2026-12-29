@@ -76,6 +76,23 @@ export class Person {
     if ((await en.count()) && (await en.getAttribute("aria-pressed")) !== "true") await en.click();
     await this.page.waitForFunction(() => document.documentElement.lang === "en");
   }
+  /**
+   * From now on this window's language is its own. The server saves it per account, so tests that
+   * run at the same time with one account would otherwise switch each other's language.
+   */
+  async ownLanguage() {
+    let mine = null;
+    await this.page.route(/\/(officers\/me\/preferences|applicants\/me)$/, async (route) => {
+      const request = route.request();
+      const sent = ["PUT", "PATCH"].includes(request.method()) ? request.postDataJSON() : null;
+      if (sent && Object.keys(sent).join() !== "preferred_language") return route.continue();
+      if (sent) mine = sent.preferred_language;
+      if (!mine) return route.continue(); // nothing chosen yet, or an auditor, who saves nothing
+      const { status, body } = await this.api("GET", new URL(request.url()).pathname.replace("/api/v1", ""));
+      const headers = { "access-control-allow-origin": this.base, "access-control-allow-credentials": "true" };
+      return route.fulfill({ status, headers, json: status === 200 ? { ...body, preferred_language: mine, is_default: false } : body });
+    });
+  }
   /** A direct api call with this person's own session: for what a screen does not offer. */
   async api(method, path, body) {
     const form = body instanceof FormData;

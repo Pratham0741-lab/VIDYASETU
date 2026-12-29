@@ -48,6 +48,7 @@ const people = [
 for (const [name, enter, paths] of people)
   test(`${name}: pages are accessible in English and Hindi`, { timeout: 120_000 }, async () => {
     const who = await enter();
+    await who.ownLanguage();
     for (const lang of ["en", "hi"]) {
       await who.page.getByRole("button", { name: lang === "en" ? /^(EN|English)$/ : /हि/ }).first().click();
       for (const path of paths) {

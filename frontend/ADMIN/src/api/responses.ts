@@ -220,6 +220,14 @@ export interface DocumentView {
   mock_notice?: string;
 }
 
+/** Why a document needs a look (backend AttentionReason). */
+export type AttentionReason =
+  | { code: 'unreadable' | 'not_read' | 'type_uncertain' | 'manual_check' | 'visual_check' }
+  | { code: 'quality'; issues: string[] }
+  | { code: 'missing_fields' | 'low_confidence' | 'not_on_application' | 'profile_mismatch'; fields: string[] }
+  | { code: 'wrong_type'; detected: string | null }
+  | { code: 'rule_failed'; rule: string; field: string; extracted: string | number | null; expected: string | number | null; reason?: string };
+
 /** GET /applications/:id/documents */
 export interface ApplicationDocuments {
   application_id: string;
@@ -235,7 +243,7 @@ export interface ApplicationDocuments {
   checklist: string[];
   /** Checks across documents. Absent from older api builds. */
   cross_checks?: Array<{ code: string; status: 'PASS' | 'FAIL'; slots: string[]; values: number[] }>;
-  slots: Array<{ slot: string; about?: { type: string; holder: string } | null; document_id: string | null; state: string; outcome?: string; retake?: { issues: string[]; cut_sides: string[] } | null }>;
+  slots: Array<{ slot: string; about?: { type: string; holder: string } | null; document_id: string | null; state: string; outcome?: string; reasons?: AttentionReason[]; retake?: { issues: string[]; cut_sides: string[] } | null }>;
   documents: DocumentView[];
 }
 

@@ -65,6 +65,8 @@
 .o3-checks th[scope="row"] { background: transparent; color: var(--vs-ink); font-weight: 600; white-space: normal; }
 .o3-checks td { overflow-wrap: anywhere; }
 .o3-viewer { width: 100%; border: 1px solid var(--vs-border); border-radius: var(--vs-radius-sm); padding: var(--vs-sp-2); overflow: auto; }
+.o3-look { list-style: none; margin: 0 0 var(--vs-sp-2); padding: 0; display: flex; flex-direction: column; gap: var(--vs-sp-2); overflow-wrap: anywhere; }
+.o3-look ul { list-style: disc; margin: 0; padding-inline-start: 1.25em; }
 .o3-elig-list { list-style: none; margin: var(--vs-sp-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--vs-sp-2); }
 
 /* Sticky action bar */
