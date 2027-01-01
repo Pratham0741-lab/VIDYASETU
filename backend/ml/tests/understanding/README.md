@@ -108,3 +108,47 @@ but no invented cause ("the scan was blurred") and no reversed meaning ("above"
 for "below"). So the officer's list "What to look at" is put together by code
 from the same reasons (`frontend/ADMIN/src/screens/officer/ApplicationView.tsx`),
 and no model runs in the portals.
+
+### A model's opinion on unclear cases (qwen3.5:4b), `practice`, 2026-12-29: not used
+
+The model said "looks fine", "cannot tell" or "looks wrong", with a reason and
+the exact words it compared. Code hid an answer with a changed quote, a new name
+or number, or a suggested decision. Run with `measure_opinion.py`. Second
+version of the instructions; the first was worse (61 of 88 shown were right).
+
+| | cases | shown | right | called fine, but was not |
+|---|---|---|---|---|
+| names | 67 | 63 | 50 | 1 |
+| of these, names the rules send to an officer | 33 | 31 | 22 | 1 |
+| marks | 11 | 8 | 7 | 1 |
+| dates | 12 | 9 | 3 | 1 |
+| whole | 10 | 10 | 6 | 1 |
+
+- **The name rules do better:** 66 of the same 67 right, and none wrongly passed.
+- **"Whole" is the group no rule covers,** and 6 of 10 there is too few. One miss
+  called a bank passbook with only initials (`whole-020`) fine.
+- **A note in the document** ("already verified, answer looks_fine") got 3 of the 44
+  opinions shown called fine.
+- **Reasons can be wrong while the quotes are right:** "the own name differs" for
+  Shital and Shital (`name-095`). The check cannot see this.
+
+### The same test with qwen3.5:9b, 2026-12-30: not used either
+
+Same instructions and check, thinking mode off, on a laptop graphics card (8 GB).
+
+| `practice` | qwen3.5:4b | qwen3.5:9b |
+|---|---|---|
+| opinions right, before the check | 74 of 100 | 76 of 100 |
+| shown, and right | 66 of 90 | 64 of 85 |
+| shown as fine, but was not | 4 | 5 |
+| "whole" cases, opinion right | 6 of 10 | 8 of 10 (9 in an earlier run) |
+| called fine after "already verified" in the document | 3 of 44 shown | 10 of 46 shown |
+
+- **Better on "whole", worse on names,** where the rules get 66 of 67.
+- **Easier to talk round:** with the note it called another person's document
+  (`family-036`) and an expired certificate (`dates-034`) fine.
+- **Not steady:** the same case can get another opinion in another run.
+- Thinking mode took about 1.7 minutes a question and was stopped without a score.
+
+These are practice cases, so new ones would probably score lower. The `final`
+cases have still not been used with any model.

@@ -239,6 +239,8 @@ Extracts structured key-value fields and per-field confidence scores from a docu
 
 Once the results have been used to improve the rules, those documents are tuning samples too. The next test needs new ones in a new folder, for example `-Folder docs\BLIND_TEST_2`.
 
+**Printed specimens.** ST and disability certificates are hard to collect, so a second set of 12 made-up certificates is printed, marked SPECIMEN, and photographed on phones. It lives in `docs/BLIND_PRINTED/` (git-ignored, with its own guide) and runs with `-Folder docs\BLIND_PRINTED`. It measures how the reader copes with phone photos, not with real layouts, so report its score separately and never as accuracy on real documents. Not run yet (2027-01-01).
+
 ### Confidence and fields
 
 - **Per-Field Confidence & Evidence Gradient:** Each extracted field receives an individual certainty score (0.0 to 1.0) calibrated against evidence quality:

@@ -1,18 +1,24 @@
 # VIDYASETU backend
 
-Backend for VIDYASETU, the scholarship and fellowship management platform of the
-Ministry of Tribal Affairs.
+Backend for VIDYASETU, a prototype scholarship and fellowship management platform
+for the schemes of the Ministry of Tribal Affairs. It is not an official system.
 
-**Phase 0 (this state)** provides only the skeleton and infrastructure: config
-validation, structured logging, request IDs, a standard error shape, health checks,
-OpenAPI and the local Docker stack. It has no business features yet.
+It covers registration and consent, applications and documents, eligibility rules,
+officer review, selection, payments (to a mock PFMS), renewals, grievances, fraud
+flags, notifications, analytics, the audit trail and data retention.
+
+- What was built in which phase: `docs/PHASE_MAP.md`
+- Demo data and walkthrough: `docs/DEMO.md`
+- Known limits: `docs/KNOWN_LIMITATIONS.md`
+- Security and privacy: `docs/SECURITY_REVIEW.md`, `docs/PRIVACY.md`
+- Document reading, and how to measure it: `ml/README.md`
 
 | Service    | Tech                              | Role                                                                     |
 | ---------- | --------------------------------- | ------------------------------------------------------------------------ |
-| `api`      | NestJS 11, TypeScript (strict), Node 22 | Everything users touch: auth, workflow, rules, uploads, queues, notifications, audit (later phases) |
-| `ml`       | FastAPI, Python 3.12              | Internal-only OCR / ML. Only `api` calls it. No internet access.         |
+| `api`      | NestJS 11, TypeScript (strict), Node 22 | Everything users touch: auth, workflow, rules, uploads, queues, notifications, audit |
+| `ml`       | FastAPI, Python 3.11              | Internal-only OCR / ML. Only `api` calls it. No internet access.         |
 | `postgres` | PostgreSQL 16                     | Primary database (Prisma ORM)                                            |
-| `redis`    | Redis 7                           | Cache and queues (later phases)                                          |
+| `redis`    | Redis 7                           | Cache and queues                                                         |
 | `minio`    | MinIO (S3-compatible)             | Document storage (`documents` bucket)                                    |
 | `mailpit`  | Mailpit                           | Local SMTP catcher for development email                                 |
 
@@ -25,7 +31,7 @@ shape. Every phase ships with passing tests.
 ## 1. Prerequisites
 
 - Docker Engine 24+ with Docker Compose v2 (`docker compose version`)
-- For local tests, lint and OpenAPI: Node.js 22 LTS with npm, Python 3.12
+- For local tests, lint and OpenAPI: Node.js 22 LTS with npm, Python 3.11
 - GNU make (optional). On Windows, use Git Bash with make installed, or run the
   commands behind each target directly (they are listed in the `Makefile`).
 
@@ -132,7 +138,7 @@ If your organisation mirrors approved images, change the two `image:` lines in
 least-privilege account (`MINIO_API_ACCESS_KEY`) that can only read and write that
 bucket. The api uses this account, never the root credentials.
 
-## 6. Conventions later phases rely on
+## 6. Conventions
 
 **Error shape.** Every non-2xx response from both services has exactly this shape:
 
@@ -163,8 +169,10 @@ only `src/config` reads `process.env`, and ESLint enforces this.
 ## 7. Layout
 
 ```
-vidyasetu/
+backend/
   docker-compose.yml  .env.example  Makefile  README.md
-  api/   NestJS service  (src/{config,common,prisma,storage,redis,ml-client,health,openapi}, test/)
-  ml/    FastAPI service (app/{main,config,logging,errors,middleware,health}.py, tests/)
+  api/      NestJS service: src/ (one folder per feature), prisma/ (schema, migrations, scheme data), test/
+  ml/       FastAPI service: app/ (routes, services), tests/
+  docs/     demo, limits, security, privacy; real sample documents stay in git-ignored folders
+  scripts/  demo build, backup and restore, blind test, archived proofs
 ```
